@@ -1,0 +1,500 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { cn } from '@/lib/utils'
+import { useState } from 'react'
+import {
+  LayoutDashboard, Users, Building2, ShieldCheck, LogOut, Shield,
+  ChevronDown, ChevronRight, Settings, HardDrive,
+  Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
+  Search, Truck, Warehouse, FileText, Box,
+  Eye, FileSpreadsheet, Cog, Cpu, Wrench,
+} from 'lucide-react'
+import { useAuthStore } from '@/store/authStore'
+import { Modal } from '@/components/ui/Modal'
+import { Button } from '@/components/ui/Button'
+import { Logo } from '@/components/ui/Logo'
+
+const adminItems = [
+  { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS' },
+  { href: '/dashboard/departments', label: 'Departments', icon: Building2, modulePrefix: 'DEPARTMENTS' },
+  { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES' },
+  { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS' },
+]
+
+const salesItems = [
+  { href: '/dashboard/sales/customer-detail', label: 'Customer Detail', icon: Users, modulePrefix: 'SALES_CUSTOMER' },
+  { href: '/dashboard/sales/quotation', label: 'Quotation', icon: FileText, modulePrefix: 'SALES_QUOTATION' },
+  { href: '/dashboard/sales/customer-order', label: 'Customer Order', icon: ShoppingCart, modulePrefix: 'SALES_CUSTOMER_ORDER' },
+  { href: '/dashboard/sales/work-order', label: 'Work Order / Sale Order', icon: ClipboardList, modulePrefix: 'SALES_WORK_ORDER' },
+  { href: '/dashboard/sales/sale-invoice', label: 'Sale Invoice', icon: FileSpreadsheet, modulePrefix: 'SALES_SALE_INVOICE' },
+]
+
+const engineeringItems = [
+  { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENG_PRODUCT' },
+  { href: '/dashboard/engineering/part-detail', label: 'Part Detail', icon: Cog, modulePrefix: 'ENG_PART' },
+  { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENG_BOM' },
+  { href: '/dashboard/engineering/engineering-change-note', label: 'Engineering Change Note', icon: FileText, modulePrefix: 'ENG_ECN' },
+  { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS' },
+  { href: '/dashboard/engineering/process-machine-mapping', label: 'Process & Machine Mapping', icon: Settings, modulePrefix: 'ENG_MACHINE_MAP' },
+]
+
+const materialItems = [
+  { href: '/dashboard/material-management/supplier-detail', label: 'Supplier Detail', icon: Building2, modulePrefix: 'MATERIAL_SUPPLIER' },
+  { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'MATERIAL_PO' },
+  { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD' },
+  { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK' },
+  { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUE' },
+  { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'MATERIAL_REJECTION' },
+]
+
+const productionItems = [
+  { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD' },
+  { href: '/dashboard/production/machine-schedule', label: 'Machine Schedule', icon: Settings, modulePrefix: 'PROD_MACHINE_SCHEDULE' },
+  { href: '/dashboard/production/log-entry', label: 'Log Entry', icon: FileText, modulePrefix: 'PROD_LOG_ENTRY' },
+  { href: '/dashboard/production/fixture-detail', label: 'Fixture Detail', icon: Wrench, modulePrefix: 'PROD_FIXTURE' },
+]
+
+const maintenanceItems = [
+  { href: '/dashboard/maintenance/machine-detail', label: 'Machine Detail', icon: Settings, modulePrefix: 'MAINT_MACHINE' },
+  { href: '/dashboard/maintenance/planned-maintenance', label: 'Planned Maintenance', icon: ClipboardList, modulePrefix: 'MAINT_PLANNED' },
+  { href: '/dashboard/maintenance/maintenance-detail', label: 'Maintenance Detail', icon: FileText, modulePrefix: 'MAINT_DETAIL' },
+  { href: '/dashboard/maintenance/spares-management', label: 'Spares Management', icon: Box, modulePrefix: 'MAINT_SPARES' },
+]
+
+const qualityItems = [
+  { href: '/dashboard/quality/quality-plan', label: 'Quality Plan', icon: ClipboardList, modulePrefix: 'QUALITY_PLAN' },
+  { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING' },
+  { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS' },
+  { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL' },
+  { href: '/dashboard/quality/fai-report', label: 'FAI Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_FAI' },
+  { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION' },
+  { href: '/dashboard/quality/instrument', label: 'Instrument', icon: Settings, modulePrefix: 'QUALITY_INSTRUMENT' },
+  { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION' },
+]
+
+export function Sidebar() {
+  const pathname = usePathname()
+  const logout = useAuthStore((s) => s.logout)
+  const canManageRBAC = useAuthStore((s) => s.canManageRBAC)
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const hasModuleAccess = useAuthStore((s) => s.hasModuleAccess)
+  const user = useAuthStore((s) => s.user)
+  const hasRBAC = isSuperAdmin() || canManageRBAC()
+  const [salesOpen, setSalesOpen] = useState(true)
+  const [engineeringOpen, setEngineeringOpen] = useState(true)
+  const [adminOpen, setAdminOpen] = useState(true)
+  const [sysConfigOpen, setSysConfigOpen] = useState(true)
+  const [materialOpen, setMaterialOpen] = useState(true)
+  const [productionOpen, setProductionOpen] = useState(true)
+  const [maintenanceOpen, setMaintenanceOpen] = useState(true)
+  const [qualityOpen, setQualityOpen] = useState(true)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+
+  const sa = isSuperAdmin()
+  const visibleSales = salesItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleAdmin = adminItems.filter((item) =>
+    hasRBAC || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleEngineering = engineeringItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleMaterial = materialItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleProduction = productionItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleMaintenance = maintenanceItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const visibleQuality = qualityItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
+  const inSales = visibleSales.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inEngineering = visibleEngineering.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inMaterial = visibleMaterial.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inProduction = visibleProduction.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inMaintenance = visibleMaintenance.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inQuality = visibleQuality.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const sysConfigItems = [
+    { href: '/dashboard/system-configuration/storage', label: 'File Storage', icon: HardDrive },
+  ]
+
+  return (
+    <aside className="w-64 bg-sidebar text-text-primary flex flex-col h-screen sticky top-0 border-r border-border">
+      <div className="px-4 py-3 border-b border-border">
+        <Link href="/dashboard">
+          <Logo className="w-50" />
+        </Link>
+      </div>
+
+      <div className="px-4 py-2.5 border-b border-border">
+        <p className="text-xs font-medium text-text-primary truncate">
+          {user?.firstName} {user?.lastName}
+        </p>
+        <p className="text-xs text-text-muted truncate">{user?.role?.name || user?.roleSlug}</p>
+      </div>
+
+      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+        <Link
+          href="/dashboard"
+          className={cn(
+            'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+            pathname === '/dashboard' ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+          )}
+        >
+          <LayoutDashboard className="w-4 h-4" />
+          Dashboard
+        </Link>
+
+        {visibleSales.length > 0 && (
+          <>
+            <button
+              onClick={() => setSalesOpen(!salesOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inSales ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <FileText className="w-4 h-4" />
+                Sales / Marketing
+              </div>
+              {salesOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {salesOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleSales.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleMaterial.length > 0 && (
+          <>
+            <button
+              onClick={() => setMaterialOpen(!materialOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inMaterial ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Box className="w-4 h-4" />
+                Material Management
+              </div>
+              {materialOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {materialOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleMaterial.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleProduction.length > 0 && (
+          <>
+            <button
+              onClick={() => setProductionOpen(!productionOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inProduction ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Wrench className="w-4 h-4" />
+                Production
+              </div>
+              {productionOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {productionOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleProduction.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleMaintenance.length > 0 && (
+          <>
+            <button
+              onClick={() => setMaintenanceOpen(!maintenanceOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inMaintenance ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Settings className="w-4 h-4" />
+                Maintenance
+              </div>
+              {maintenanceOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {maintenanceOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleMaintenance.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleQuality.length > 0 && (
+          <>
+            <button
+              onClick={() => setQualityOpen(!qualityOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inQuality ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <ClipboardList className="w-4 h-4" />
+                Quality
+              </div>
+              {qualityOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {qualityOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleQuality.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleEngineering.length > 0 && (
+          <>
+            <button
+              onClick={() => setEngineeringOpen(!engineeringOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inEngineering ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Cpu className="w-4 h-4" />
+                Engineering / Planning
+              </div>
+              {engineeringOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {engineeringOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleEngineering.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleAdmin.length > 0 && (
+          <>
+            <button
+              onClick={() => setAdminOpen(!adminOpen)}
+              className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-text-primary transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <Settings className="w-4 h-4" />
+                Administration
+              </div>
+              {adminOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {adminOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleAdmin.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {sa && (
+          <>
+            <button
+              onClick={() => setSysConfigOpen(!sysConfigOpen)}
+              className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-text-primary transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <Settings className="w-4 h-4" />
+                System Configuration
+              </div>
+              {sysConfigOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {sysConfigOpen && (
+              <div className="ml-1 space-y-0.5">
+                {sysConfigItems.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </nav>
+
+      <div className="px-3 py-3 border-t border-border">
+        <button
+          onClick={() => setShowLogoutConfirm(true)}
+          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-error w-full transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign Out
+        </button>
+      </div>
+
+      <Modal open={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} title="Sign Out">
+        <p className="text-xs text-text-muted mb-4">Are you sure you want to sign out?</p>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setShowLogoutConfirm(false)}>Cancel</Button>
+          <Button variant="danger" onClick={async () => { setShowLogoutConfirm(false); await logout(); window.location.href = '/login' }}>Sign Out</Button>
+        </div>
+      </Modal>
+    </aside>
+  )
+}

@@ -1,0 +1,115 @@
+import { create } from 'zustand'
+import type { RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail } from '@/types'
+import * as api from '@/lib/api'
+
+interface ProductionStore {
+  routeCards: RouteCard[]
+  routeCardLines: RouteCardLine[]
+  machineSchedules: MachineSchedule[]
+  logEntries: LogEntry[]
+  fixtureDetails: FixtureDetail[]
+  loading: boolean
+
+  fetchRouteCards: (params?: Record<string, string>) => Promise<void>
+  fetchMachineSchedules: (params?: Record<string, string>) => Promise<void>
+  fetchLogEntries: (params?: Record<string, string>) => Promise<void>
+  fetchFixtureDetails: (params?: Record<string, string>) => Promise<void>
+
+  addRouteCard: (data: { header: Omit<RouteCard, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<RouteCard>
+  updateRouteCard: (id: string, data: { header: Partial<RouteCard>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<void>
+  deleteRouteCard: (id: string) => Promise<void>
+
+  addMachineSchedule: (data: Omit<MachineSchedule, 'id' | 'createdAt' | 'updatedAt'>) => Promise<MachineSchedule>
+  updateMachineSchedule: (id: string, data: Partial<MachineSchedule>) => Promise<void>
+  deleteMachineSchedule: (id: string) => Promise<void>
+
+  addLogEntry: (data: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>) => Promise<LogEntry>
+  updateLogEntry: (id: string, data: Partial<LogEntry>) => Promise<void>
+  deleteLogEntry: (id: string) => Promise<void>
+
+  addFixtureDetail: (data: Omit<FixtureDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<FixtureDetail>
+  updateFixtureDetail: (id: string, data: Partial<FixtureDetail>) => Promise<void>
+  deleteFixtureDetail: (id: string) => Promise<void>
+}
+
+export const useProductionStore = create<ProductionStore>((set) => ({
+  routeCards: [],
+  routeCardLines: [],
+  machineSchedules: [],
+  logEntries: [],
+  fixtureDetails: [],
+  loading: false,
+
+  fetchRouteCards: async (params) => {
+    const res = await api.getRouteCards(params)
+    set({ routeCards: res.data as RouteCard[], routeCardLines: [] })
+  },
+  fetchMachineSchedules: async (params) => {
+    const res = await api.getMachineSchedules(params)
+    set({ machineSchedules: res.data as MachineSchedule[] })
+  },
+  fetchLogEntries: async (params) => {
+    const res = await api.getLogEntries(params)
+    set({ logEntries: res.data as LogEntry[] })
+  },
+  fetchFixtureDetails: async (params) => {
+    const res = await api.getFixtureDetails(params)
+    set({ fixtureDetails: res.data as FixtureDetail[] })
+  },
+
+  addRouteCard: async (data) => {
+    const rc = await api.createRouteCard(data as any)
+    set((s) => ({ routeCards: [...s.routeCards, rc] }))
+    return rc
+  },
+  updateRouteCard: async (id, data) => {
+    const rc = await api.updateRouteCard(id, data as any)
+    set((s) => ({ routeCards: s.routeCards.map((r) => (r.id === id ? rc : r)) }))
+  },
+  deleteRouteCard: async (id) => {
+    await api.deleteRouteCard(id)
+    set((s) => ({ routeCards: s.routeCards.filter((r) => r.id !== id), routeCardLines: s.routeCardLines.filter((l) => l.routeCardId !== id) }))
+  },
+
+  addMachineSchedule: async (data) => {
+    const record = await api.createMachineSchedule(data as Partial<MachineSchedule>)
+    set((s) => ({ machineSchedules: [...s.machineSchedules, record] }))
+    return record
+  },
+  updateMachineSchedule: async (id, data) => {
+    const record = await api.updateMachineSchedule(id, data)
+    set((s) => ({ machineSchedules: s.machineSchedules.map((m) => (m.id === id ? record : m)) }))
+  },
+  deleteMachineSchedule: async (id) => {
+    await api.deleteMachineSchedule(id)
+    set((s) => ({ machineSchedules: s.machineSchedules.filter((m) => m.id !== id) }))
+  },
+
+  addLogEntry: async (data) => {
+    const record = await api.createLogEntry(data as Partial<LogEntry>)
+    set((s) => ({ logEntries: [...s.logEntries, record] }))
+    return record
+  },
+  updateLogEntry: async (id, data) => {
+    const record = await api.updateLogEntry(id, data)
+    set((s) => ({ logEntries: s.logEntries.map((l) => (l.id === id ? record : l)) }))
+  },
+  deleteLogEntry: async (id) => {
+    await api.deleteLogEntry(id)
+    set((s) => ({ logEntries: s.logEntries.filter((l) => l.id !== id) }))
+  },
+
+  addFixtureDetail: async (data) => {
+    const record = await api.createFixtureDetail(data as Partial<FixtureDetail>)
+    set((s) => ({ fixtureDetails: [...s.fixtureDetails, record] }))
+    return record
+  },
+  updateFixtureDetail: async (id, data) => {
+    const record = await api.updateFixtureDetail(id, data)
+    set((s) => ({ fixtureDetails: s.fixtureDetails.map((f) => (f.id === id ? record : f)) }))
+  },
+  deleteFixtureDetail: async (id) => {
+    await api.deleteFixtureDetail(id)
+    set((s) => ({ fixtureDetails: s.fixtureDetails.filter((f) => f.id !== id) }))
+  },
+}))

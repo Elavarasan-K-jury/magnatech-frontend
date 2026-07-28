@@ -1,0 +1,163 @@
+import { create } from 'zustand'
+import type { ProductDetail, PartDetail, BOM, EngineeringChangeNote, ProcessDetail, ProcessMachineMapping } from '@/types'
+import * as api from '@/lib/api'
+
+interface EngineeringStore {
+  products: ProductDetail[]
+  parts: PartDetail[]
+  boms: BOM[]
+  ecns: EngineeringChangeNote[]
+  processDetails: ProcessDetail[]
+  processMachineMappings: ProcessMachineMapping[]
+  loading: boolean
+
+  fetchProducts: (params?: Record<string, string>) => Promise<void>
+  fetchParts: (params?: Record<string, string>) => Promise<void>
+  fetchBoms: (params?: Record<string, string>) => Promise<void>
+  fetchEcns: (params?: Record<string, string>) => Promise<void>
+  fetchProcessDetails: (params?: Record<string, string>) => Promise<void>
+  fetchProcessMachineMappings: (params?: Record<string, string>) => Promise<void>
+
+  addProduct: (data: Omit<ProductDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProductDetail>
+  updateProduct: (id: string, data: Partial<ProductDetail>) => Promise<void>
+  deleteProduct: (id: string) => Promise<void>
+
+  addPart: (data: Omit<PartDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<PartDetail>
+  updatePart: (id: string, data: Partial<PartDetail>) => Promise<void>
+  deletePart: (id: string) => Promise<void>
+
+  addBOM: (data: Omit<BOM, 'id' | 'createdAt' | 'updatedAt'>) => Promise<BOM>
+  updateBOM: (id: string, data: Partial<BOM>) => Promise<void>
+  deleteBOM: (id: string) => Promise<void>
+
+  addECN: (data: Omit<EngineeringChangeNote, 'id' | 'createdAt' | 'updatedAt'>) => Promise<EngineeringChangeNote>
+  updateECN: (id: string, data: Partial<EngineeringChangeNote>) => Promise<void>
+  deleteECN: (id: string) => Promise<void>
+
+  addProcessDetail: (data: Omit<ProcessDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProcessDetail>
+  updateProcessDetail: (id: string, data: Partial<ProcessDetail>) => Promise<void>
+  deleteProcessDetail: (id: string) => Promise<void>
+
+  addProcessMachineMapping: (data: Omit<ProcessMachineMapping, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProcessMachineMapping>
+  updateProcessMachineMapping: (id: string, data: Partial<ProcessMachineMapping>) => Promise<void>
+  deleteProcessMachineMapping: (id: string) => Promise<void>
+}
+
+export const useEngineeringStore = create<EngineeringStore>((set) => ({
+  products: [],
+  parts: [],
+  boms: [],
+  ecns: [],
+  processDetails: [],
+  processMachineMappings: [],
+  loading: false,
+
+  fetchProducts: async (params) => {
+    const res = await api.getProducts(params)
+    set({ products: res.data as ProductDetail[] })
+  },
+  fetchParts: async (params) => {
+    const res = await api.getParts(params)
+    set({ parts: res.data as PartDetail[] })
+  },
+  fetchBoms: async (params) => {
+    const res = await api.getBoms(params)
+    set({ boms: res.data as BOM[] })
+  },
+  fetchEcns: async (params) => {
+    const res = await api.getEcns(params)
+    set({ ecns: res.data as EngineeringChangeNote[] })
+  },
+  fetchProcessDetails: async (params) => {
+    const res = await api.getProcessDetails(params)
+    set({ processDetails: res.data as ProcessDetail[] })
+  },
+  fetchProcessMachineMappings: async (params) => {
+    const res = await api.getProcessMachineMappings(params)
+    set({ processMachineMappings: res.data as ProcessMachineMapping[] })
+  },
+
+  addProduct: async (data) => {
+    const record = await api.createProduct(data as Partial<ProductDetail>)
+    set((s) => ({ products: [...s.products, record] }))
+    return record
+  },
+  updateProduct: async (id, data) => {
+    const record = await api.updateProduct(id, data)
+    set((s) => ({ products: s.products.map((p) => (p.id === id ? record : p)) }))
+  },
+  deleteProduct: async (id) => {
+    await api.deleteProduct(id)
+    set((s) => ({ products: s.products.filter((p) => p.id !== id) }))
+  },
+
+  addPart: async (data) => {
+    const record = await api.createPart(data as Partial<PartDetail>)
+    set((s) => ({ parts: [...s.parts, record] }))
+    return record
+  },
+  updatePart: async (id, data) => {
+    const record = await api.updatePart(id, data)
+    set((s) => ({ parts: s.parts.map((p) => (p.id === id ? record : p)) }))
+  },
+  deletePart: async (id) => {
+    await api.deletePart(id)
+    set((s) => ({ parts: s.parts.filter((p) => p.id !== id) }))
+  },
+
+  addBOM: async (data) => {
+    const record = await api.createBom(data as Partial<BOM>)
+    set((s) => ({ boms: [...s.boms, record] }))
+    return record
+  },
+  updateBOM: async (id, data) => {
+    const record = await api.updateBom(id, data)
+    set((s) => ({ boms: s.boms.map((b) => (b.id === id ? record : b)) }))
+  },
+  deleteBOM: async (id) => {
+    await api.deleteBom(id)
+    set((s) => ({ boms: s.boms.filter((b) => b.id !== id) }))
+  },
+
+  addECN: async (data) => {
+    const record = await api.createEcn(data as Partial<EngineeringChangeNote>)
+    set((s) => ({ ecns: [...s.ecns, record] }))
+    return record
+  },
+  updateECN: async (id, data) => {
+    const record = await api.updateEcn(id, data)
+    set((s) => ({ ecns: s.ecns.map((e) => (e.id === id ? record : e)) }))
+  },
+  deleteECN: async (id) => {
+    await api.deleteEcn(id)
+    set((s) => ({ ecns: s.ecns.filter((e) => e.id !== id) }))
+  },
+
+  addProcessDetail: async (data) => {
+    const record = await api.createProcessDetail(data as Partial<ProcessDetail>)
+    set((s) => ({ processDetails: [...s.processDetails, record] }))
+    return record
+  },
+  updateProcessDetail: async (id, data) => {
+    const record = await api.updateProcessDetail(id, data)
+    set((s) => ({ processDetails: s.processDetails.map((p) => (p.id === id ? record : p)) }))
+  },
+  deleteProcessDetail: async (id) => {
+    await api.deleteProcessDetail(id)
+    set((s) => ({ processDetails: s.processDetails.filter((p) => p.id !== id) }))
+  },
+
+  addProcessMachineMapping: async (data) => {
+    const record = await api.createProcessMachineMapping(data as Partial<ProcessMachineMapping>)
+    set((s) => ({ processMachineMappings: [...s.processMachineMappings, record] }))
+    return record
+  },
+  updateProcessMachineMapping: async (id, data) => {
+    const record = await api.updateProcessMachineMapping(id, data)
+    set((s) => ({ processMachineMappings: s.processMachineMappings.map((m) => (m.id === id ? record : m)) }))
+  },
+  deleteProcessMachineMapping: async (id) => {
+    await api.deleteProcessMachineMapping(id)
+    set((s) => ({ processMachineMappings: s.processMachineMappings.filter((m) => m.id !== id) }))
+  },
+}))

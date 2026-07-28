@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #0B0F14;
+  --color-surface: #141A21;
+  --color-primary: #D4AF37;
+  --color-secondary: #4A90D9;
+  --color-text-primary: #E8E8E8;
+  --color-text-muted: #8A94A0;
+  --color-success: #3FB950;
+  --color-warning: #E3B341;
+  --color-error: #F0555C;
+  --color-border: #1E2833;
+  --color-sidebar: #0D1117;
+  --color-sidebar-hover: #1A2332;
+  --color-sidebar-active: #D4AF37;
+  --color-primary-hover: #C9A32E;
+  --color-danger: #F0555C;
+}
+
+:root {
+  --background: #0B0F14;
+  --foreground: #E8E8E8;
+  --muted: #8A94A0;
+  --border: #1E2833;
+  --sidebar: #0D1117;
+  --sidebar-hover: #1A2332;
+  --sidebar-active: #D4AF37;
+  --primary: #D4AF37;
+  --primary-hover: #C9A32E;
+  --success: #3FB950;
+  --warning: #E3B341;
+  --danger: #F0555C;
+  --surface: #141A21;
+}
+
+[data-theme="light"] {
+  --color-background: #F8F9FA;
+  --color-surface: #FFFFFF;
+  --color-primary: #B8960F;
+  --color-secondary: #2563EB;
+  --color-text-primary: #1A1A2E;
+  --color-text-muted: #6B7280;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-error: #DC2626;
+  --color-border: #E5E7EB;
+  --color-sidebar: #F1F5F9;
+  --color-sidebar-hover: #E2E8F0;
+  --color-sidebar-active: #B8960F;
+  --color-primary-hover: #A3830E;
+  --color-danger: #DC2626;
+
+  --background: #F8F9FA;
+  --foreground: #1A1A2E;
+  --muted: #6B7280;
+  --border: #E5E7EB;
+  --sidebar: #F1F5F9;
+  --sidebar-hover: #E2E8F0;
+  --sidebar-active: #B8960F;
+  --primary: #B8960F;
+  --primary-hover: #A3830E;
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --surface: #FFFFFF;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.bg-background { background-color: var(--color-background) !important; }
+.bg-surface { background-color: var(--color-surface) !important; }
+.bg-sidebar { background-color: var(--color-sidebar) !important; }
+.bg-sidebar-hover { background-color: var(--color-sidebar-hover) !important; }
+.bg-primary { background-color: var(--color-primary) !important; }
+.bg-primary-hover { background-color: var(--color-primary-hover) !important; }
+.bg-error { background-color: var(--color-error) !important; }
+.bg-success { background-color: var(--color-success) !important; }
+.text-text-primary { color: var(--color-text-primary) !important; }
+.text-text-muted { color: var(--color-text-muted) !important; }
+.text-primary { color: var(--color-primary) !important; }
+.text-primary-hover { color: var(--color-primary-hover) !important; }
+.text-secondary { color: var(--color-secondary) !important; }
+.text-error { color: var(--color-error) !important; }
+.text-success { color: var(--color-success) !important; }
+.text-warning { color: var(--color-warning) !important; }
+.text-background { color: var(--color-background) !important; }
+.border-border { border-color: var(--color-border) !important; }
+.border-primary { border-color: var(--color-primary) !important; }
+.border-error { border-color: var(--color-error) !important; }
+.hover\:bg-sidebar-hover:hover { background-color: var(--color-sidebar-hover) !important; }
+.hover\:text-error:hover { color: var(--color-error) !important; }
+.hover\:text-primary:hover { color: var(--color-primary) !important; }
+.hover\:text-primary-hover:hover { color: var(--color-primary-hover) !important; }
+.hover\:text-text-primary:hover { color: var(--color-text-primary) !important; }
+.hover\:border-primary:hover { border-color: var(--color-primary) !important; }
+.placeholder\:text-text-muted::placeholder { color: var(--color-text-muted) !important; }
+.placeholder\:text-text-muted\/40::placeholder { color: color-mix(in srgb, var(--color-text-muted) 40%, transparent) !important; }
+
+.bg-background\/80 { background-color: color-mix(in srgb, var(--color-background) 80%, transparent) !important; }
+.bg-primary\/5 { background-color: color-mix(in srgb, var(--color-primary) 5%, transparent) !important; }
+.bg-primary\/10 { background-color: color-mix(in srgb, var(--color-primary) 10%, transparent) !important; }
+.bg-primary\/20 { background-color: color-mix(in srgb, var(--color-primary) 20%, transparent) !important; }
+.bg-secondary\/10 { background-color: color-mix(in srgb, var(--color-secondary) 10%, transparent) !important; }
+.bg-secondary\/15 { background-color: color-mix(in srgb, var(--color-secondary) 15%, transparent) !important; }
+.bg-secondary\/20 { background-color: color-mix(in srgb, var(--color-secondary) 20%, transparent) !important; }
+.bg-success\/10 { background-color: color-mix(in srgb, var(--color-success) 10%, transparent) !important; }
+.bg-success\/15 { background-color: color-mix(in srgb, var(--color-success) 15%, transparent) !important; }
+.bg-success\/20 { background-color: color-mix(in srgb, var(--color-success) 20%, transparent) !important; }
+.bg-error\/10 { background-color: color-mix(in srgb, var(--color-error) 10%, transparent) !important; }
+.bg-error\/15 { background-color: color-mix(in srgb, var(--color-error) 15%, transparent) !important; }
+.bg-warning\/10 { background-color: color-mix(in srgb, var(--color-warning) 10%, transparent) !important; }
+.bg-warning\/15 { background-color: color-mix(in srgb, var(--color-warning) 15%, transparent) !important; }
+.bg-warning\/20 { background-color: color-mix(in srgb, var(--color-warning) 20%, transparent) !important; }
+.bg-sidebar-active\/10 { background-color: color-mix(in srgb, var(--color-sidebar-active) 10%, transparent) !important; }
+.bg-sidebar-hover\/50 { background-color: color-mix(in srgb, var(--color-sidebar-hover) 50%, transparent) !important; }
+.bg-text-muted\/40 { background-color: color-mix(in srgb, var(--color-text-muted) 40%, transparent) !important; }
+.text-text-muted\/50 { color: color-mix(in srgb, var(--color-text-muted) 50%, transparent) !important; }
+.text-text-muted\/60 { color: color-mix(in srgb, var(--color-text-muted) 60%, transparent) !important; }
+.border-primary\/20 { border-color: color-mix(in srgb, var(--color-primary) 20%, transparent) !important; }
+.border-primary\/50 { border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important; }
+.border-error\/30 { border-color: color-mix(in srgb, var(--color-error) 30%, transparent) !important; }
+.border-success\/30 { border-color: color-mix(in srgb, var(--color-success) 30%, transparent) !important; }
+.hover\:bg-primary\/10:hover { background-color: color-mix(in srgb, var(--color-primary) 10%, transparent) !important; }
+.hover\:bg-error\/10:hover { background-color: color-mix(in srgb, var(--color-error) 10%, transparent) !important; }
+.hover\:bg-success\/10:hover { background-color: color-mix(in srgb, var(--color-success) 10%, transparent) !important; }
+.hover\:bg-sidebar-hover\/50:hover { background-color: color-mix(in srgb, var(--color-sidebar-hover) 50%, transparent) !important; }
+.peer-hover\:border-primary\/50:is(:where(.peer):hover~*) { border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important; }
+.focus\:border-primary:focus { border-color: var(--color-primary) !important; }
+.focus\:ring-primary:focus { --tw-ring-color: var(--color-primary) !important; }
+
+[data-theme="dark"] .logo-theme-dark { display: block !important; }
+[data-theme="system"] .logo-theme-dark { display: block !important; }
+[data-theme="light"] .logo-theme-dark { display: none !important; }
+[data-theme="light"] .logo-theme-light { display: block !important; }
+[data-theme="dark"] .logo-theme-light { display: none !important; }
+[data-theme="system"] .logo-theme-light { display: none !important; }

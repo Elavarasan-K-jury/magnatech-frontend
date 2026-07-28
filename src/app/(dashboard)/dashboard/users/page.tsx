@@ -1,0 +1,389 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/Button'
+import { Card, CardHeader, CardContent } from '@/components/ui/Card'
+import { Table } from '@/components/ui/Table'
+import { Badge } from '@/components/ui/Badge'
+import { Modal } from '@/components/ui/Modal'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartments, getRoles, getRole, getModulesWithActions, updateUser } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
+import type { User, Permission, PermissionAction } from '@/types'
+import { Plus, Pencil, Trash2, ToggleRight, Search, Check } from 'lucide-react'
+
+const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
+const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
+
+function groupPerms(perms: Permission[]) {
+  const groups: Record<string, { module: string; crud: Record<string, Permission[]>; others: Permission[] }> = {}
+  for (const p of perms) {
+    if (!groups[p.module]) groups[p.module] = { module: p.module, crud: {}, others: [] }
+    const action = ACTIONS.find((a) => p.slug.endsWith(`_${a}`))
+    if (action) {
+      const base = p.slug.slice(0, -`_${action}`.length)
+      if (!groups[p.module].crud[base]) groups[p.module].crud[base] = []
+      groups[p.module].crud[base].push(p)
+    } else {
+      groups[p.module].others.push(p)
+    }
+  }
+  return Object.values(groups)
+}
+
+export default function UsersPage() {
+  const router = useRouter()
+  const can = useAuthStore((s) => s.can)
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [toggleId, setToggleId] = useState<string | null>(null)
+  const [editUser, setEditUser] = useState<User | null>(null)
+  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', departmentId: '', roleId: '' })
+  const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
+  const [allRoles, setAllRoles] = useState<{ id: string; name: string; departmentId: string }[]>([])
+  const [showCreate, setShowCreate] = useState(false)
+  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
+  const [rolePerms, setRolePerms] = useState<Permission[]>([])
+  const [roleHasAll, setRoleHasAll] = useState(false)
+  const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
+
+  const filteredRoles = allRoles
+    .filter(r => !createForm.departmentId || r.departmentId === createForm.departmentId)
+    .map(r => ({ value: r.id, label: r.name }))
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params: Record<string, string> = {}
+      if (search) params.search = search
+      const res = await getUsers(params)
+      setUsers(res.data)
+    } finally {
+      setLoading(false)
+    }
+  }, [search])
+
+  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    getDepartments().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
+    getRoles().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name, departmentId: x.departmentId }))))
+  }, [])
+
+  useEffect(() => {
+    if (!createForm.roleId) {
+      setRolePerms([])
+      setRoleHasAll(false)
+      setActionSelections({})
+      return
+    }
+    getRole(createForm.roleId).then(role => {
+      const perms = role.permissions || []
+      setRolePerms(perms)
+      const hasAll = perms.some(p => p.module === 'All')
+      setRoleHasAll(hasAll)
+      if (!hasAll) {
+        const init: Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }> = {}
+        for (const p of perms) {
+          const action = p.slug.split('_').pop()
+          const key = ACTION_MAP[action as keyof typeof ACTION_MAP]
+          if (key) {
+            init[p.id] = { canCreate: false, canView: false, canEdit: false, canDelete: false, [key]: true }
+          } else {
+            init[p.id] = { canCreate: true, canView: true, canEdit: true, canDelete: true }
+          }
+        }
+        setActionSelections(init)
+      } else {
+        setActionSelections({})
+      }
+    })
+  }, [createForm.roleId])
+
+  function setAction(permId: string, key: string, value: boolean) {
+    setActionSelections(prev => ({
+      ...prev,
+      [permId]: { ...prev[permId], [key]: value },
+    }))
+  }
+
+  function setAllPermActions(permId: string, value: boolean) {
+    setActionSelections(prev => ({
+      ...prev,
+      [permId]: { canCreate: value, canView: value, canEdit: value, canDelete: value },
+    }))
+  }
+
+  function toggleAllModulePerms(modulePerms: Permission[], checked: boolean) {
+    setActionSelections(prev => {
+      const next = { ...prev }
+      for (const p of modulePerms) {
+        next[p.id] = { canCreate: checked, canView: checked, canEdit: checked, canDelete: checked }
+      }
+      return next
+    })
+  }
+
+  const permGroups = groupPerms(rolePerms)
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault()
+    const { password, ...rest } = createForm
+    const payload: Record<string, unknown> = { ...rest, password: password || undefined }
+    if (!roleHasAll && Object.keys(actionSelections).length > 0) {
+      payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
+    }
+    await createUser(payload as Parameters<typeof createUser>[0])
+    setShowCreate(false)
+    setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
+    setRolePerms([])
+    setRoleHasAll(false)
+    setActionSelections({})
+    load()
+  }
+
+  async function handleToggle() {
+    if (!toggleId) return
+    await toggleUserStatus(toggleId)
+    setToggleId(null)
+    load()
+  }
+
+  async function handleDelete() {
+    if (!deleteId) return
+    await deleteUser(deleteId)
+    setDeleteId(null)
+    load()
+  }
+
+  function openEdit(u: User) {
+    setEditUser(u)
+    setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', departmentId: u.departmentId, roleId: u.roleId })
+  }
+
+  async function handleEditSave() {
+    if (!editUser) return
+    const { employeeCode, ...rest } = editForm
+    await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined })
+    setEditUser(null)
+    load()
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-bold text-text-primary">Users</h2>
+        {can('USERS_CREATE') && <Button onClick={() => setShowCreate(true)}><Plus className="w-4 h-4 mr-2" /> Create User</Button>}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+            <input
+              className="w-full pl-10 pr-4 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+              placeholder="Search users..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table
+            columns={[
+              { key: 'name', header: 'Name', render: (u: User) => `${u.firstName} ${u.lastName}` },
+              { key: 'email', header: 'Email' },
+              { key: 'department', header: 'Department', render: (u: User) => u.department?.name || '-' },
+              { key: 'role', header: 'Role', render: (u: User) => u.role?.name || '-' },
+              { key: 'isActive', header: 'Status', render: (u: User) => (
+                <Badge variant={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
+              )},
+              {
+                key: 'actions' as const, header: '' as const, render: (u: User) => (
+                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  {can('USERS_EDIT') && (
+                    <button onClick={() => openEdit(u)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  )}
+                  {can('USERS_EDIT') && (
+                    <button onClick={() => setToggleId(u.id)} className={`p-1.5 rounded ${u.isActive ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
+                      <ToggleRight className="w-4 h-4" />
+                    </button>
+                  )}
+                  {can('USERS_DELETE') && (
+                    <button onClick={() => setDeleteId(u.id)} className="p-1.5 text-text-muted hover:text-error rounded hover:bg-error/10">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                ),
+              },
+            ]}
+            data={users}
+            onRowClick={(u) => router.push(`/dashboard/users/${u.id}`)}
+          />
+        </CardContent>
+      </Card>
+
+      {can('USERS_CREATE') && (
+        <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create User" size="lg"
+          footer={
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="submit" form="create-user-form">Create</Button>
+            </div>
+          }>
+          <form id="create-user-form" onSubmit={handleCreate} className="space-y-4">
+            <Input label="First Name" required value={createForm.firstName} onChange={e => setCreateForm({ ...createForm, firstName: e.target.value })} />
+            <Input label="Last Name" required value={createForm.lastName} onChange={e => setCreateForm({ ...createForm, lastName: e.target.value })} />
+            <Input label="Email" required type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} />
+            <Input label="Employee Code" value={createForm.employeeCode} onChange={e => setCreateForm({ ...createForm, employeeCode: e.target.value })} />
+            <Input label="Password (leave empty for default)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
+            <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
+            <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
+
+            {createForm.roleId && roleHasAll && (
+              <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg text-center">
+                <Badge variant="success">Administrator Access</Badge>
+                <p className="text-xs text-text-muted mt-2">This user has full Administrator access.</p>
+              </div>
+            )}
+
+            {createForm.roleId && !roleHasAll && rolePerms.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-2">Permission Actions</label>
+                <p className="text-xs text-text-muted mb-3">Select what actions this user can perform per permission.</p>
+                <div className="overflow-y-auto border border-border rounded-lg max-h-80">
+                  {permGroups.map((g) => {
+                    const hasCrud = Object.keys(g.crud).length > 0
+                    if (!hasCrud && g.others.length === 0) return null
+                    const modulePermIds = [...Object.values(g.crud).flat(), ...g.others].map(p => p.id)
+                    const allChecked = modulePermIds.every(id => {
+                      const a = actionSelections[id]
+                      return a && a.canCreate && a.canView && a.canEdit && a.canDelete
+                    })
+                    return (
+                      <div key={g.module} className="border-b border-border last:border-b-0">
+                        <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
+                          <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{g.module}</h4>
+                          <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer hover:text-text-primary">
+                            <input type="checkbox" checked={allChecked} onChange={() => toggleAllModulePerms(modulePermIds.map(id => rolePerms.find(p => p.id === id)!).filter(Boolean), !allChecked)} className="sr-only" />
+                            <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${allChecked ? 'border-primary bg-primary' : 'border-border'}`}>
+                              {allChecked && <Check className="w-2 h-2 text-white" />}
+                            </span>
+                            ALL
+                          </label>
+                        </div>
+                        <div className="p-2">
+                          {hasCrud && (
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr className="border-b border-border text-text-muted text-xs uppercase tracking-wider">
+                                  <th className="text-left py-1 pr-2 font-medium">Module</th>
+                                  {ACTIONS.map((a) => (
+                                    <th key={a} className="text-center py-1 px-1.5 font-medium w-12">{a}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border">
+                                {Object.keys(g.crud).sort().map((base) => (
+                                  <tr key={base} className="hover:bg-sidebar-hover/50">
+                                    <td className="py-1.5 pr-2 font-medium text-text-primary text-xs">{base}</td>
+                                    {ACTIONS.map((action) => {
+                                      const p = g.crud[base].find((x) => x.slug.endsWith(`_${action}`))
+                                      if (!p) return <td key={action} className="text-center py-1.5 px-1.5" />
+                                      const key = ACTION_MAP[action as keyof typeof ACTION_MAP]
+                                      const checked = actionSelections[p.id]?.[key] ?? false
+                                      return (
+                                        <td key={action} className="text-center py-1.5 px-1.5">
+                                          <label className="inline-flex items-center justify-center cursor-pointer">
+                                            <input type="checkbox" checked={checked}
+                                              onChange={() => setAction(p.id, key, !checked)}
+                                              className="sr-only peer" />
+                                            <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center transition-all ${
+                                              checked ? 'border-primary bg-primary' : 'border-border peer-hover:border-primary/50'
+                                            }`}>
+                                              {checked && <Check className="w-2 h-2 text-white" />}
+                                            </span>
+                                          </label>
+                                        </td>
+                                      )
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                          {g.others.map((p) => {
+                            const checked = actionSelections[p.id]?.canCreate && actionSelections[p.id]?.canView && actionSelections[p.id]?.canEdit && actionSelections[p.id]?.canDelete
+                            return (
+                              <div key={p.id} className="flex items-center justify-between px-2 py-1.5 hover:bg-sidebar-hover/50 rounded">
+                                <span className="text-xs font-medium text-text-primary">{p.name}</span>
+                                <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer">
+                                  <input type="checkbox" checked={!!checked}
+                                    onChange={() => setAllPermActions(p.id, !checked)}
+                                    className="sr-only" />
+                                  <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${
+                                    checked ? 'border-primary bg-primary' : 'border-border'
+                                  }`}>
+                                    {checked && <Check className="w-2 h-2 text-white" />}
+                                  </span>
+                                  All Actions
+                                </label>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </form>
+        </Modal>
+      )}
+
+      {can('USERS_EDIT') && (
+        <Modal open={!!toggleId} onClose={() => setToggleId(null)} title="Toggle User Status">
+          <p className="text-xs text-text-muted mb-4">Are you sure you want to change this user's status?</p>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setToggleId(null)}>Cancel</Button>
+            <Button onClick={handleToggle}>Confirm</Button>
+          </div>
+        </Modal>
+      )}
+
+      {can('USERS_DELETE') && (
+        <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete User">
+          <p className="text-xs text-text-muted mb-4">Are you sure you want to delete this user? This action cannot be undone.</p>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button>
+            <Button variant="danger" onClick={handleDelete}>Delete</Button>
+          </div>
+        </Modal>
+      )}
+
+      {can('USERS_EDIT') && (
+        <Modal open={!!editUser} onClose={() => setEditUser(null)} title="Edit User" size="lg">
+          <div className="space-y-4">
+            <Input label="First Name" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} />
+            <Input label="Last Name" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} />
+            <Input label="Email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+            <Input label="Employee Code" value={editForm.employeeCode} onChange={(e) => setEditForm({ ...editForm, employeeCode: e.target.value })} />
+            <Select label="Department" options={depts} placeholder="Select department" value={editForm.departmentId} onChange={e => setEditForm({ ...editForm, departmentId: e.target.value })} />
+            <Select label="Role" options={allRoles.map(r => ({ value: r.id, label: r.name }))} placeholder="Select role" value={editForm.roleId} onChange={e => setEditForm({ ...editForm, roleId: e.target.value })} />
+            <div className="flex justify-end gap-3 pt-2 border-t border-border">
+              <Button variant="secondary" onClick={() => setEditUser(null)}>Cancel</Button>
+              <Button onClick={handleEditSave}>Save</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}

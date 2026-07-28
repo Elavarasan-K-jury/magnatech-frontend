@@ -1,0 +1,219 @@
+'use client'
+
+import { useState, useMemo, useEffect } from 'react'
+import { Card, CardContent, CardHeader } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { Modal } from '@/components/ui/Modal'
+import { SlidePanel } from '@/components/ui/SlidePanel'
+import { useSalesStore } from '@/store/salesStore'
+import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import type { SalesCustomer } from '@/types'
+
+interface FormData {
+  customerName: string; customerId: string; contactPerson1: string; contactPerson2: string
+  phone1: string; phone2: string; email1: string; email2: string
+  addressLine1: string; addressLine2: string; addressLine3: string; addressLine4: string
+  gstinNo: string; panNo: string; isCustomerActive: boolean; customerSegment: string
+}
+type Errors = Partial<Record<keyof FormData, string>>
+
+const emptyForm: FormData = {
+  customerName: '', customerId: '', contactPerson1: '', contactPerson2: '',
+  phone1: '', phone2: '', email1: '', email2: '',
+  addressLine1: '', addressLine2: '', addressLine3: '', addressLine4: '',
+  gstinNo: '', panNo: '', isCustomerActive: true, customerSegment: '',
+}
+
+const segments = [
+  { value: 'OEM', label: 'OEM' },
+  { value: 'Aftermarket', label: 'Aftermarket' },
+  { value: 'Distributor', label: 'Distributor' },
+  { value: 'Government', label: 'Government' },
+  { value: 'Export', label: 'Export' },
+  { value: 'Other', label: 'Other' },
+]
+
+export default function SalesCustomerDetailPage() {
+  const { customers, addCustomer, updateCustomer, deleteCustomer, fetchCustomers } = useSalesStore()
+  useEffect(() => { fetchCustomers() }, [])
+  const [search, setSearch] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [form, setForm] = useState<FormData>({ ...emptyForm })
+  const [errors, setErrors] = useState<Errors>({})
+
+  const filtered = useMemo(() => {
+    if (!search) return customers
+    const q = search.toLowerCase()
+    return customers.filter(
+      (c) =>
+        c.customerName.toLowerCase().includes(q) ||
+        c.customerId.toLowerCase().includes(q) ||
+        c.contactPerson1.toLowerCase().includes(q) ||
+        c.phone1.includes(q) ||
+        (c.addressLine1 || '').toLowerCase().includes(q) ||
+        c.customerSegment.toLowerCase().includes(q)
+    )
+  }, [customers, search])
+
+  function validate(): Errors {
+    const e: Errors = {}
+    if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
+    if (!form.customerId.trim()) e.customerId = 'Customer ID is required'
+    if (!form.contactPerson1.trim()) e.contactPerson1 = 'Contact Person 1 is required'
+    if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
+    if (!form.customerSegment.trim()) e.customerSegment = 'Customer Segment is required'
+    return e
+  }
+
+  function openCreate() {
+    setForm({ ...emptyForm })
+    setErrors({})
+    setEditId(null)
+    setShowForm(true)
+  }
+
+  function openEdit(item: SalesCustomer) {
+    setForm({
+      customerName: item.customerName, customerId: item.customerId,
+      contactPerson1: item.contactPerson1, contactPerson2: item.contactPerson2 || '',
+      phone1: item.phone1, phone2: item.phone2 || '',
+      email1: item.email1 || '', email2: item.email2 || '',
+      addressLine1: item.addressLine1 || '', addressLine2: item.addressLine2 || '',
+      addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
+      gstinNo: item.gstinNo || '', panNo: item.panNo || '',
+      isCustomerActive: item.isCustomerActive, customerSegment: item.customerSegment,
+    })
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
+  }
+
+  function handleSave() {
+    const e = validate()
+    setErrors(e)
+    if (Object.keys(e).length > 0) return
+    if (editId) {
+      updateCustomer(editId, form)
+    } else {
+      addCustomer(form)
+    }
+    setShowForm(false)
+  }
+
+  function handleDelete() {
+    if (!deleteId) return
+    deleteCustomer(deleteId)
+    setDeleteId(null)
+  }
+
+  function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
+    setForm((prev) => ({ ...prev, [k]: v }))
+    if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-xs text-text-muted">
+        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">Customer Detail</span>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div><h1 className="text-lg font-bold text-text-primary">Customer Detail</h1><p className="text-sm text-text-muted mt-0.5">Sales customer master list</p></div>
+            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2 mb-3">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching customers found' : 'No records yet. Click "Create New" to add a customer.'}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Name</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Customer ID</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Contact Person</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Phone</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Address</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Segment</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {filtered.map((item) => (
+                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2 text-text-primary font-medium">{item.customerName}</td>
+                      <td className="px-3 py-2 text-text-primary">{item.customerId}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.contactPerson1}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.phone1}</td>
+                      <td className="px-3 py-2 text-text-muted">{[item.addressLine1, item.addressLine2, item.addressLine3, item.addressLine4].filter(Boolean).join(', ') || '-'}</td>
+                      <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">{item.customerSegment}</span></td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <SlidePanel
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editId ? 'Edit Customer' : 'Add Customer'}
+        width="lg"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Input id="customerName" label="Customer Name *" placeholder="e.g. Acme Corp" value={form.customerName} onChange={(e) => setVal('customerName', e.target.value)} error={errors.customerName} />
+            <Input id="customerId" label="Customer ID *" placeholder="e.g. CUST-001" value={form.customerId} onChange={(e) => setVal('customerId', e.target.value)} error={errors.customerId} />
+            <Input id="contactPerson1" label="Contact Person 1 *" placeholder="e.g. John Doe" value={form.contactPerson1} onChange={(e) => setVal('contactPerson1', e.target.value)} error={errors.contactPerson1} />
+            <Input id="contactPerson2" label="Contact Person 2" placeholder="e.g. Jane Doe" value={form.contactPerson2} onChange={(e) => setVal('contactPerson2', e.target.value)} />
+            <Input id="phone1" label="Phone 1 *" placeholder="e.g. +91-9876543210" value={form.phone1} onChange={(e) => setVal('phone1', e.target.value)} error={errors.phone1} />
+            <Input id="phone2" label="Phone 2" placeholder="e.g. +91-9876543211" value={form.phone2} onChange={(e) => setVal('phone2', e.target.value)} />
+            <Input id="email1" label="e-Mail 1" type="email" placeholder="e.g. john@acme.com" value={form.email1} onChange={(e) => setVal('email1', e.target.value)} />
+            <Input id="email2" label="e-Mail 2" type="email" placeholder="e.g. jane@acme.com" value={form.email2} onChange={(e) => setVal('email2', e.target.value)} />
+            <Input id="addressLine1" label="Address Line 1" placeholder="e.g. 123 Main Street" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} />
+            <Input id="addressLine2" label="Address Line 2" placeholder="e.g. Andheri East" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} />
+            <Input id="addressLine3" label="Address Line 3" placeholder="e.g. Mumbai" value={form.addressLine3} onChange={(e) => setVal('addressLine3', e.target.value)} />
+            <Input id="addressLine4" label="Address Line 4" placeholder="e.g. Maharashtra" value={form.addressLine4} onChange={(e) => setVal('addressLine4', e.target.value)} />
+            <Input id="gstinNo" label="GSTIN No" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} />
+            <Input id="panNo" label="PAN No" placeholder="e.g. ABCDE1234F" value={form.panNo} onChange={(e) => setVal('panNo', e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Select id="isCustomerActive" label="Is Customer Active" options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={form.isCustomerActive ? 'true' : 'false'} onChange={(e) => setVal('isCustomerActive', e.target.value === 'true')} />
+            <Select id="customerSegment" label="Customer Segment *" options={segments} placeholder="Select segment..." value={form.customerSegment} onChange={(e) => setVal('customerSegment', e.target.value)} error={errors.customerSegment} />
+          </div>
+        </div>
+      </SlidePanel>
+
+      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Customer" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
+        <p className="text-xs text-text-muted">Are you sure you want to delete this customer? This action cannot be undone.</p>
+      </Modal>
+    </div>
+  )
+}
