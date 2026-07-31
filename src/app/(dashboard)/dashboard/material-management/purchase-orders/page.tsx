@@ -8,7 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
-import { Plus, Pencil, Trash2, Search, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
 import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine } from '@/types'
 
 interface LineForm {
@@ -46,6 +46,7 @@ export default function PurchaseOrderPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
@@ -96,6 +97,29 @@ export default function PurchaseOrderPage() {
   }
 
   function openEdit(item: MaterialPurchaseOrder & { line?: MaterialPurchaseOrderLine }) {
+    setMode('edit')
+    const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === item.id)
+    setForm({
+      poNumber: item.poNumber, date: item.date || '',
+      supplierId: item.supplierId, supplierName: item.supplierName,
+      supplierReference: item.supplierReference || '',
+      supplierReferenceDate: item.supplierReferenceDate || '',
+      currency: item.currency || '', notes: item.notes || '',
+      termsConditions: item.termsConditions || '',
+      lines: lines.length > 0
+        ? lines.map((l) => ({
+            key: l.id, partNumber: l.partNumber, description: l.description || '',
+            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '',
+          }))
+        : [emptyLine()],
+    })
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
+  }
+
+  function openView(item: MaterialPurchaseOrder & { line?: MaterialPurchaseOrderLine }) {
+    setMode('view')
     const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === item.id)
     setForm({
       poNumber: item.poNumber, date: item.date || '',
@@ -226,6 +250,7 @@ export default function PurchaseOrderPage() {
                       <td className="px-3 py-2 text-text-muted">{r.line?.requiredDate || '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(r.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -239,7 +264,7 @@ export default function PurchaseOrderPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Purchase Order' : 'Add Purchase Order'}
@@ -247,7 +272,7 @@ export default function PurchaseOrderPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

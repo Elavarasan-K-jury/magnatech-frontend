@@ -9,7 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { useProductionStore } from '@/store/productionStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 
 interface FormData {
   inspectionNo: string; date: string; routeCardNo: string; operationDetail: string
@@ -37,6 +37,7 @@ export default function InprocessInspectionPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -95,9 +96,28 @@ export default function InprocessInspectionPage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: typeof inprocessInspections[0]) {
+    setForm({
+      inspectionNo: item.inspectionNo, date: item.date || '',
+      routeCardNo: item.routeCardNo, operationDetail: item.operationDetail || '',
+      partNumber: item.partNumber || '', qpRef: item.qpRef || '',
+      quantityChecked: item.quantityChecked.toString(),
+      quantityAccepted: item.quantityAccepted?.toString() || '',
+      quantityRejected: item.quantityRejected?.toString() || '',
+      rejectionReason: item.rejectionReason || '', inspectedBy: item.inspectedBy || '',
+      result: item.result,
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -181,6 +201,7 @@ export default function InprocessInspectionPage() {
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.result === 'Accepted' ? 'bg-success/10 text-success' : item.result === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{item.result}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -194,14 +215,14 @@ export default function InprocessInspectionPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit In-process Inspection' : 'Add In-process Inspection'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

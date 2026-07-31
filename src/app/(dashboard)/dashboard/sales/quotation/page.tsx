@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Badge } from '@/components/ui/Badge'
 import { useSalesStore } from '@/store/salesStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 import type { Quotation } from '@/types'
 
 interface FormData {
@@ -29,6 +29,7 @@ export default function QuotationPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -70,9 +71,24 @@ export default function QuotationPage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: Quotation) {
+    setForm({
+      quotationReference: item.quotationReference, date: item.date || '',
+      customerName: item.customerName, partNumberName: item.partNumberName || '',
+      revision: item.revision || '', quantity: item.quantity, price: item.price,
+      leadTime: item.leadTime || '', orderReceived: item.orderReceived,
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -149,6 +165,7 @@ export default function QuotationPage() {
                       <td className="px-3 py-2"><Badge variant={item.orderReceived ? 'success' : 'warning'}>{item.orderReceived ? 'Yes' : 'No'}</Badge></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -162,14 +179,14 @@ export default function QuotationPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Quotation' : 'Add Quotation'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

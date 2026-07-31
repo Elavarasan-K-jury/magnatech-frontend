@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 import type { LogEntry } from '@/types'
 
 interface FormData {
@@ -29,6 +29,7 @@ export default function LogEntryPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -72,9 +73,26 @@ export default function LogEntryPage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: LogEntry) {
+    setForm({
+      logNo: item.logNo, date: item.date || '', routeCardNo: item.routeCardNo,
+      operationDetail: item.operationDetail || '', machine: item.machine || '',
+      operatorName: item.operatorName || '', startTime: item.startTime || '',
+      endTime: item.endTime || '', quantityProduced: item.quantityProduced,
+      quantityRejected: item.quantityRejected, rejectionReason: item.rejectionReason || '',
+      remarks: item.remarks || '',
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -153,6 +171,7 @@ export default function LogEntryPage() {
                       <td className="px-3 py-2 text-text-muted">{item.quantityRejected ?? '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -166,7 +185,7 @@ export default function LogEntryPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Log Entry' : 'Add Log Entry'}
@@ -174,7 +193,7 @@ export default function LogEntryPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

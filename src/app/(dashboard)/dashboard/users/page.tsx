@@ -12,7 +12,7 @@ import { Select } from '@/components/ui/Select'
 import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartments, getRoles, getRole, getModulesWithActions, updateUser } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { User, Permission, PermissionAction } from '@/types'
-import { Plus, Pencil, Trash2, ToggleRight, Search, Check } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Search, Check } from 'lucide-react'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
 const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
@@ -43,6 +43,7 @@ export default function UsersPage() {
   const [toggleId, setToggleId] = useState<string | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
   const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', departmentId: '', roleId: '' })
+  const [viewUser, setViewUser] = useState<User | null>(null)
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [allRoles, setAllRoles] = useState<{ id: string; name: string; departmentId: string }[]>([])
   const [showCreate, setShowCreate] = useState(false)
@@ -164,6 +165,10 @@ export default function UsersPage() {
     setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', departmentId: u.departmentId, roleId: u.roleId })
   }
 
+  function openView(u: User) {
+    setViewUser(u)
+  }
+
   async function handleEditSave() {
     if (!editUser) return
     const { employeeCode, ...rest } = editForm
@@ -204,6 +209,13 @@ export default function UsersPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (u: User) => (
                 <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  {can('USERS_EDIT') && (
+                    <button onClick={() => openView(u)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                      <Eye className="w-4 h-4" />
+                    </button>
+
+                  )}
+
                   {can('USERS_EDIT') && (
                     <button onClick={() => openEdit(u)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                       <Pencil className="w-4 h-4" />
@@ -347,6 +359,22 @@ export default function UsersPage() {
           </form>
         </Modal>
       )}
+
+      <Modal open={!!viewUser} onClose={() => setViewUser(null)} title="View User">
+        {viewUser && (
+          <div className="space-y-4">
+            <Input label="First Name" value={viewUser.firstName} disabled />
+            <Input label="Last Name" value={viewUser.lastName} disabled />
+            <Input label="Email" value={viewUser.email} disabled />
+            <Input label="Employee Code" value={viewUser.employeeCode || '-'} disabled />
+            <Input label="Department" value={viewUser.department?.name || '-'} disabled />
+            <Input label="Role" value={viewUser.role?.name || '-'} disabled />
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setViewUser(null)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {can('USERS_EDIT') && (
         <Modal open={!!toggleId} onClose={() => setToggleId(null)} title="Toggle User Status">

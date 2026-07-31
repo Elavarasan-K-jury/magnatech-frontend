@@ -8,7 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
-import { Plus, Pencil, Trash2, Search, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
 import type { RouteCard } from '@/types'
 
 interface LineForm {
@@ -44,6 +44,7 @@ export default function RouteCardPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
@@ -93,6 +94,28 @@ export default function RouteCardPage() {
   }
 
   function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
+    setMode('edit')
+    const lines = routeCardLines.filter((l) => l.routeCardId === item.id)
+    setForm({
+      routeCardNo: item.routeCardNo, workOrderId: item.workOrderId,
+      workOrderBatchNumber: item.workOrderBatchNumber || '',
+      partNumberName: item.partNumberName || '', revision: item.revision || '',
+      dateCreated: item.dateCreated || '',
+      lines: lines.length > 0
+        ? lines.map((l) => ({
+            key: l.id, sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
+            machineAssigned: l.machineAssigned || '', setupTime: l.setupTime || '',
+            machineTime: l.machineTime || '', status: l.status,
+          }))
+        : [emptyLine()],
+    })
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
+  }
+
+  function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
+    setMode('view')
     const lines = routeCardLines.filter((l) => l.routeCardId === item.id)
     setForm({
       routeCardNo: item.routeCardNo, workOrderId: item.workOrderId,
@@ -208,6 +231,7 @@ export default function RouteCardPage() {
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.line?.status === 'Completed' ? 'bg-success/10 text-success' : r.line?.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.line?.status || r.status}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(r.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -221,7 +245,7 @@ export default function RouteCardPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Route Card' : 'Add Route Card'}
@@ -229,7 +253,7 @@ export default function RouteCardPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

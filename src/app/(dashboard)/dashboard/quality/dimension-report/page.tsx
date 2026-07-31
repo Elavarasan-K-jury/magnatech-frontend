@@ -9,7 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Plus, Pencil, Trash2, Search, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
 import type { DimensionReport } from '@/types'
 
 interface LineForm {
@@ -59,6 +59,7 @@ export default function DimensionReportPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
@@ -121,6 +122,29 @@ export default function DimensionReportPage() {
   }
 
   function openEdit(item: DimensionReport & { line?: typeof dimensionLines[0] | null }) {
+    setMode('edit')
+    const lines = dimensionLines.filter((l) => l.dimensionReportId === item.id)
+    setForm({
+      reportNo: item.reportNo, date: item.date || '', partNumber: item.partNumber,
+      linkedInspectionType: item.linkedInspectionType,
+      linkedInspectionNo: item.linkedInspectionNo || '',
+      measuredBy: item.measuredBy || '', overallResult: item.overallResult,
+      remarks: item.remarks || '',
+      lines: lines.length > 0
+        ? lines.map((l) => ({
+            key: l.id, featureName: l.featureName, nominalValue: l.nominalValue || '',
+            tolerance: l.tolerance || '', actualValue: l.actualValue || '',
+            instrumentUsed: l.instrumentUsed || '', result: l.result,
+          }))
+        : [emptyLine()],
+    })
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
+  }
+
+  function openView(item: DimensionReport & { line?: typeof dimensionLines[0] | null }) {
+    setMode('view')
     const lines = dimensionLines.filter((l) => l.dimensionReportId === item.id)
     setForm({
       reportNo: item.reportNo, date: item.date || '', partNumber: item.partNumber,
@@ -239,6 +263,7 @@ export default function DimensionReportPage() {
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${(r.line?.result || r.overallResult) === 'Pass' ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>{r.line?.result || r.overallResult}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(r.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -252,7 +277,7 @@ export default function DimensionReportPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Dimension Report' : 'Add Dimension Report'}
@@ -260,7 +285,7 @@ export default function DimensionReportPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

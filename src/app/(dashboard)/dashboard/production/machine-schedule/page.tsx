@@ -8,7 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 import type { MachineSchedule } from '@/types'
 
 interface FormData {
@@ -41,6 +41,7 @@ export default function MachineSchedulePage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -79,9 +80,24 @@ export default function MachineSchedulePage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: MachineSchedule) {
+    setForm({
+      machineName: item.machineName, workOrderBatchNumber: item.workOrderBatchNumber || '',
+      operationDetail: item.operationDetail || '', scheduledDate: item.scheduledDate || '',
+      shift: item.shift || '', setupTime: item.setupTime || '', machineTime: item.machineTime || '',
+      status: item.status, scheduleId: item.scheduleId || '',
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -156,6 +172,7 @@ export default function MachineSchedulePage() {
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.status === 'Completed' ? 'bg-success/10 text-success' : item.status === 'In Progress' ? 'bg-warning/10 text-warning' : item.status === 'Cancelled' ? 'bg-error/10 text-error' : 'bg-text-muted/10 text-text-muted'}`}>{item.status}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -169,14 +186,14 @@ export default function MachineSchedulePage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Machine Schedule' : 'Add Machine Schedule'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

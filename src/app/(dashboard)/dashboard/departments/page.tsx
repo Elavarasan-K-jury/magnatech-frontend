@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input'
 import { getDepartments, createDepartment, updateDepartment, deleteDepartment, toggleDepartmentStatus } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Department } from '@/types'
-import { Plus, Pencil, Trash2, ToggleRight } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight } from 'lucide-react'
 
 export default function DepartmentsPage() {
   const [depts, setDepts] = useState<Department[]>([])
@@ -28,6 +28,7 @@ export default function DepartmentsPage() {
   const [createForm, setCreateForm] = useState({ name: '', slug: '', description: '' })
   const [editDept, setEditDept] = useState<Department | null>(null)
   const [editForm, setEditForm] = useState({ name: '', description: '' })
+  const [viewDept, setViewDept] = useState<Department | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
 
@@ -42,6 +43,10 @@ export default function DepartmentsPage() {
   function openEdit(d: Department) {
     setEditDept(d)
     setEditForm({ name: d.name, description: d.description || '' })
+  }
+
+  function openView(d: Department) {
+    setViewDept(d)
   }
 
   async function handleEditSave() {
@@ -85,6 +90,13 @@ export default function DepartmentsPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (d: Department) => (
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                    {can('DEPARTMENTS_EDIT') && (
+                      <button onClick={() => openView(d)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                        <Eye className="w-4 h-4" />
+                      </button>
+
+                    )}
+
                     {can('DEPARTMENTS_EDIT') && (
                       <button onClick={() => openEdit(d)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                         <Pencil className="w-4 h-4" />
@@ -135,6 +147,19 @@ export default function DepartmentsPage() {
           </div>
         </Modal>
       )}
+
+      <Modal open={!!viewDept} onClose={() => setViewDept(null)} title="View Department">
+        {viewDept && (
+          <div className="space-y-4">
+            <Input label="Name" value={viewDept.name} disabled />
+            <Input label="Slug" value={viewDept.slug} disabled />
+            <Input label="Description" value={viewDept.description || '-'} disabled />
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setViewDept(null)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {can('DEPARTMENTS_EDIT') && (
         <Modal open={!!toggleId} onClose={() => setToggleId(null)} title="Toggle Department Status">

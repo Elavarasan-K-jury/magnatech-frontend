@@ -9,7 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 import type { StockRegister } from '@/types'
 
 interface FormData {
@@ -30,6 +30,7 @@ export default function StockRegisterPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -77,9 +78,23 @@ export default function StockRegisterPage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: StockRegister) {
+    setForm({
+      partNumber: item.partNumber, description: item.description || '',
+      revision: item.revision || '', quantityIn: item.quantityIn,
+      quantityOut: item.quantityOut, locationBin: item.locationBin || '',
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -167,6 +182,7 @@ export default function StockRegisterPage() {
                       <td className="px-3 py-2 text-text-muted">{new Date(item.updatedAt).toLocaleDateString()}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -180,14 +196,14 @@ export default function StockRegisterPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Stock Entry' : 'Add Stock Entry'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

@@ -9,18 +9,19 @@ interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement
 
 export function Textarea({ label, error, className, id, ...props }: TextareaProps) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 group">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-text-muted">
+        <label htmlFor={id} className="block text-sm font-medium text-text-primary group-has-[:disabled]:text-text-muted">
           {label}
         </label>
       )}
       <textarea
         id={id}
         className={cn(
-          'block w-full rounded-lg border bg-surface px-3 py-2 text-sm shadow-sm transition-colors text-text-primary placeholder:text-text-muted resize-none',
-          'focus:border-primary focus:ring-1 focus:ring-primary',
-          error ? 'border-error' : 'border-border',
+          'block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-text-muted resize-none',
+          'bg-surface text-text-primary border-border focus:border-primary focus:ring-1 focus:ring-primary',
+          'disabled:border-transparent disabled:bg-transparent disabled:text-text-primary disabled:cursor-default disabled:placeholder:text-text-muted/30',
+          error ? 'border-error' : '',
           className
         )}
         {...props}

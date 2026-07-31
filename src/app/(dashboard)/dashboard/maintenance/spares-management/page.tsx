@@ -9,7 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useMaterialStore } from '@/store/materialStore'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
 
 interface FormData {
   sparePartId: string; sparePartName: string; linkedMachineId: string; linkedMachineName: string
@@ -40,6 +40,7 @@ export default function SparesManagementPage() {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -83,9 +84,26 @@ export default function SparesManagementPage() {
     })
     setErrors({})
     setEditId(item.id)
+    setMode('edit')
     setShowForm(true)
   }
 
+
+function openView(item: typeof spares[0]) {
+    setForm({
+      sparePartId: item.sparePartId, sparePartName: item.sparePartName,
+      linkedMachineId: item.linkedMachineId || '', linkedMachineName: item.linkedMachineName || '',
+      quantityInStock: item.quantityInStock?.toString() || '',
+      unit: item.unit, reorderLevel: item.reorderLevel?.toString() || '',
+      supplierName: item.supplierName || '', lastPurchaseDate: item.lastPurchaseDate || '',
+      storageLocation: item.storageLocation || '', remarks: item.remarks || '',
+    })
+    setErrors({})
+    setEditId(item.id)
+    setMode('view')
+    setShowForm(true)
+
+  }
   function handleSave() {
     const e = validate()
     setErrors(e)
@@ -175,6 +193,7 @@ export default function SparesManagementPage() {
                       <td className="px-3 py-2 text-text-muted">{item.lastPurchaseDate || '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
@@ -188,14 +207,14 @@ export default function SparesManagementPage() {
         </CardContent>
       </Card>
 
-      <SlidePanel
+      <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Spare Part' : 'Add Spare Part'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

@@ -11,7 +11,7 @@ import { Select } from '@/components/ui/Select'
 import { getRoles, createRole, updateRole, deleteRole, toggleRoleStatus, getDepartments, getModulesWithActions } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Role, Permission } from '@/types'
-import { Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
 
 const BUILT_MODULES = ['Users', 'Departments', 'Roles', 'Login Logs', 'AuditLogs', 'Administration', 'All']
 
@@ -169,6 +169,7 @@ export default function RolesPage() {
   const [editRole, setEditRole] = useState<Role | null>(null)
   const [editForm, setEditForm] = useState({ name: '', description: '' })
   const [editActions, setEditActions] = useState<Record<string, string[]>>({})
+  const [viewRole, setViewRole] = useState<Role | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
 
@@ -220,6 +221,10 @@ export default function RolesPage() {
     setEditActions(permsToActions(r.permissions || [], modGroups))
   }
 
+  function openView(r: Role) {
+    setViewRole(r)
+  }
+
   async function handleEditSave() {
     if (!editRole) return
     const permissionIds = actionsToPermIds(editActions, modGroups)
@@ -262,6 +267,13 @@ export default function RolesPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (r: Role) => (
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                    {can('ROLES_EDIT') && (
+                      <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                        <Eye className="w-4 h-4" />
+                      </button>
+
+                    )}
+
                     {can('ROLES_EDIT') && (
                       <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                         <Pencil className="w-4 h-4" />
@@ -329,6 +341,20 @@ export default function RolesPage() {
           </div>
         </Modal>
       )}
+
+      <Modal open={!!viewRole} onClose={() => setViewRole(null)} title="View Role">
+        {viewRole && (
+          <div className="space-y-4">
+            <Input label="Name" value={viewRole.name} disabled />
+            <Input label="Slug" value={viewRole.slug} disabled />
+            <Input label="Description" value={viewRole.description || '-'} disabled />
+            <Select label="Department" options={depts} value={viewRole.departmentId || ''} disabled />
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setViewRole(null)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {can('ROLES_EDIT') && (
         <Modal open={!!toggleId} onClose={() => setToggleId(null)} title="Toggle Role Status">

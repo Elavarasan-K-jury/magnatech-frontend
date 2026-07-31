@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn } from '@/types'
+import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, Vendor } from '@/types'
 import * as api from '@/lib/api'
 
 interface MaterialStore {
@@ -56,7 +56,16 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
 
   fetchSuppliers: async (params) => {
     const res = await api.getVendors(params)
-    set({ suppliers: res.data as unknown as SupplierDetail[] })
+    const mapped = (res.data as unknown as Vendor[]).map((v) => ({
+      id: v.id, supplierName: v.name, supplierId: v.code,
+      contactPerson1: v.contactPerson || '', contactPerson2: null,
+      phone1: v.phone || '', phone2: null,
+      addressLine1: v.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      gstinNo: v.taxId || null, panNo: null,
+      isSupplierActive: v.status !== 'inactive', supplierScope: '',
+      createdAt: v.createdAt, updatedAt: v.updatedAt,
+    })) as SupplierDetail[]
+    set({ suppliers: mapped })
   },
   fetchPurchaseOrders: async (params) => {
     const res = await api.getPurchaseOrders(params)
@@ -80,13 +89,47 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   },
 
   addSupplier: async (data) => {
-    const record = await api.createVendor(data as any)
-    set((s) => ({ suppliers: [...s.suppliers, record as unknown as SupplierDetail] }))
-    return record as unknown as SupplierDetail
+    const payload = {
+      name: data.supplierName, code: data.supplierId,
+      contactPerson: data.contactPerson1 || undefined,
+      phone: data.phone1 || undefined,
+      address: data.addressLine1 || undefined,
+      taxId: data.gstinNo || undefined,
+      isActive: data.isSupplierActive,
+    }
+    const record = await api.createVendor(payload as any)
+    const mapped = {
+      id: record.id, supplierName: record.name, supplierId: record.code,
+      contactPerson1: record.contactPerson || '', contactPerson2: null,
+      phone1: record.phone || '', phone2: null,
+      addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      gstinNo: record.taxId || null, panNo: null,
+      isSupplierActive: record.status !== 'inactive', supplierScope: '',
+      createdAt: record.createdAt, updatedAt: record.updatedAt,
+    } as SupplierDetail
+    set((s) => ({ suppliers: [...s.suppliers, mapped] }))
+    return mapped
   },
   updateSupplier: async (id, data) => {
-    const record = await api.updateVendor(id, data as any)
-    set((s) => ({ suppliers: s.suppliers.map((c) => (c.id === id ? record as unknown as SupplierDetail : c)) }))
+    const payload = {
+      name: data.supplierName, code: data.supplierId,
+      contactPerson: data.contactPerson1 || undefined,
+      phone: data.phone1 || undefined,
+      address: data.addressLine1 || undefined,
+      taxId: data.gstinNo || undefined,
+      isActive: data.isSupplierActive,
+    }
+    const record = await api.updateVendor(id, payload as any)
+    const mapped = {
+      id: record.id, supplierName: record.name, supplierId: record.code,
+      contactPerson1: record.contactPerson || '', contactPerson2: null,
+      phone1: record.phone || '', phone2: null,
+      addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      gstinNo: record.taxId || null, panNo: null,
+      isSupplierActive: record.status !== 'inactive', supplierScope: '',
+      createdAt: record.createdAt, updatedAt: record.updatedAt,
+    } as SupplierDetail
+    set((s) => ({ suppliers: s.suppliers.map((c) => (c.id === id ? mapped : c)) }))
   },
   deleteSupplier: async (id) => {
     await api.deleteVendor(id)

@@ -11,18 +11,19 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
 
 export function Select({ label, error, options, placeholder, className, id, ...props }: SelectProps) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 group">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-text-primary">
+        <label htmlFor={id} className="block text-sm font-medium text-text-primary group-has-[:disabled]:text-text-muted">
           {label}
         </label>
       )}
       <select
         id={id}
         className={cn(
-          'block w-full rounded-lg border bg-surface px-3 py-2 text-sm shadow-sm transition-colors text-text-primary',
-          'focus:border-primary focus:ring-1 focus:ring-primary',
-          error ? 'border-error' : 'border-border',
+          'block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors',
+          'bg-surface text-text-primary border-border focus:border-primary focus:ring-1 focus:ring-primary',
+          'disabled:border-transparent disabled:bg-transparent disabled:text-text-primary disabled:cursor-default',
+          error ? 'border-error' : '',
           className
         )}
         {...props}
