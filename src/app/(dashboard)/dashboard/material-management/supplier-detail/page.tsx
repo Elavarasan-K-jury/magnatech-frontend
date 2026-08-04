@@ -8,7 +8,8 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { uploadFile } from '@/lib/api'
+import { Eye, Plus, Pencil, Trash2, Search, FileText } from 'lucide-react'
 import type { SupplierDetail } from '@/types'
 
 interface FormData {
@@ -16,6 +17,7 @@ interface FormData {
   phone1: string; phone2: string; addressLine1: string; addressLine2: string
   addressLine3: string; addressLine4: string; gstinNo: string; panNo: string
   isSupplierActive: boolean; supplierScope: string
+  gstDocUrl: string; panDocUrl: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -24,6 +26,7 @@ const emptyForm: FormData = {
   phone1: '', phone2: '', addressLine1: '', addressLine2: '',
   addressLine3: '', addressLine4: '', gstinNo: '', panNo: '',
   isSupplierActive: true, supplierScope: '',
+  gstDocUrl: '', panDocUrl: '',
 }
 
 const scopes = [
@@ -45,6 +48,9 @@ export default function SupplierDetailPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [gstDoc, setGstDoc] = useState<File | null>(null)
+  const [panDoc, setPanDoc] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
 
   const filtered = useMemo(() => {
     if (!search) return suppliers
@@ -74,6 +80,8 @@ export default function SupplierDetailPage() {
     setForm({ ...emptyForm })
     setErrors({})
     setEditId(null)
+    setGstDoc(null)
+    setPanDoc(null)
     setShowForm(true)
   }
 
@@ -86,10 +94,13 @@ export default function SupplierDetailPage() {
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isSupplierActive: item.isSupplierActive, supplierScope: item.supplierScope,
+      gstDocUrl: item.gstDocUrl || '', panDocUrl: item.panDocUrl || '',
     })
     setErrors({})
     setEditId(item.id)
     setMode('edit')
+    setGstDoc(null)
+    setPanDoc(null)
     setShowForm(true)
   }
 
@@ -103,6 +114,7 @@ function openView(item: SupplierDetail) {
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isSupplierActive: item.isSupplierActive, supplierScope: item.supplierScope,
+      gstDocUrl: item.gstDocUrl || '', panDocUrl: item.panDocUrl || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -110,16 +122,34 @@ function openView(item: SupplierDetail) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateSupplier(editId, form)
-    } else {
-      addSupplier(form)
+    try {
+      setUploading(true)
+      let gstDocUrl = form.gstDocUrl
+      let panDocUrl = form.panDocUrl
+      if (gstDoc) {
+        const uploaded = await uploadFile(gstDoc)
+        gstDocUrl = uploaded.url
+      }
+      if (panDoc) {
+        const uploaded = await uploadFile(panDoc)
+        panDocUrl = uploaded.url
+      }
+      const payload = { ...form, gstDocUrl, panDocUrl }
+      if (editId) {
+        updateSupplier(editId, payload)
+      } else {
+        addSupplier(payload)
+      }
+      setShowForm(false)
+    } catch (err) {
+      console.error('Failed to save supplier:', err)
+    } finally {
+      setUploading(false)
     }
-    setShowForm(false)
   }
 
   function handleDelete() {
@@ -202,7 +232,7 @@ function openView(item: SupplierDetail) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} disabled={uploading}>{uploading ? 'Uploading...' : (editId ? 'Update' : 'Create')}</Button>}
           </div>
         }
       >
@@ -220,6 +250,57 @@ function openView(item: SupplierDetail) {
             <Input id="addressLine4" label="Address Line 4" placeholder="e.g. Maharashtra" value={form.addressLine4} onChange={(e) => setVal('addressLine4', e.target.value)} />
             <Input id="gstinNo" label="GSTIN No" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} />
             <Input id="panNo" label="PAN No" placeholder="e.g. ABCDE1234F" value={form.panNo} onChange={(e) => setVal('panNo', e.target.value)} />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-text-primary mb-2">Documents</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <div className="space-y-1">
+                <label htmlFor="gstDoc" className="block text-sm font-medium text-text-primary">GST Certificate</label>
+                {mode === 'view' ? (
+                  form.gstDocUrl ? (
+                    <a href={form.gstDocUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                      <FileText className="w-4 h-4" />View GST Document
+                    </a>
+                  ) : (
+                    <p className="text-sm text-text-muted">No GST document uploaded</p>
+                  )
+                ) : (
+                  <input
+                    id="gstDoc"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary"
+                    onChange={(e) => setGstDoc(e.target.files?.[0] || null)}
+                  />
+                )}
+                {form.gstDocUrl && mode !== 'view' && (
+                  <p className="text-xs text-text-muted">Current: <a href={form.gstDocUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">view file</a></p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="panDoc" className="block text-sm font-medium text-text-primary">PAN Card</label>
+                {mode === 'view' ? (
+                  form.panDocUrl ? (
+                    <a href={form.panDocUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                      <FileText className="w-4 h-4" />View PAN Document
+                    </a>
+                  ) : (
+                    <p className="text-sm text-text-muted">No PAN document uploaded</p>
+                  )
+                ) : (
+                  <input
+                    id="panDoc"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary"
+                    onChange={(e) => setPanDoc(e.target.files?.[0] || null)}
+                  />
+                )}
+                {form.panDocUrl && mode !== 'view' && (
+                  <p className="text-xs text-text-muted">Current: <a href={form.panDocUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">view file</a></p>
+                )}
+              </div>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Select id="isSupplierActive" label="Is Supplier Active" options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={form.isSupplierActive ? 'true' : 'false'} onChange={(e) => setVal('isSupplierActive', e.target.value === 'true')} />

@@ -62,6 +62,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       phone1: v.phone || '', phone2: null,
       addressLine1: v.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
       gstinNo: v.taxId || null, panNo: null,
+      gstDocUrl: v.gstDocUrl || null, panDocUrl: v.panDocUrl || null,
       isSupplierActive: v.status !== 'inactive', supplierScope: '',
       createdAt: v.createdAt, updatedAt: v.updatedAt,
     })) as SupplierDetail[]
@@ -95,6 +96,8 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       phone: data.phone1 || undefined,
       address: data.addressLine1 || undefined,
       taxId: data.gstinNo || undefined,
+      gstDocUrl: data.gstDocUrl || undefined,
+      panDocUrl: data.panDocUrl || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.createVendor(payload as any)
@@ -104,6 +107,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       phone1: record.phone || '', phone2: null,
       addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
       gstinNo: record.taxId || null, panNo: null,
+      gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
       isSupplierActive: record.status !== 'inactive', supplierScope: '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
@@ -117,6 +121,8 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       phone: data.phone1 || undefined,
       address: data.addressLine1 || undefined,
       taxId: data.gstinNo || undefined,
+      gstDocUrl: data.gstDocUrl || undefined,
+      panDocUrl: data.panDocUrl || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.updateVendor(id, payload as any)
@@ -126,6 +132,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       phone1: record.phone || '', phone2: null,
       addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
       gstinNo: record.taxId || null, panNo: null,
+      gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
       isSupplierActive: record.status !== 'inactive', supplierScope: '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail

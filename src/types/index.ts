@@ -85,6 +85,8 @@ export interface Vendor {
   phone: string | null
   address: string | null
   taxId: string | null
+  gstDocUrl: string | null
+  panDocUrl: string | null
   status: string
   createdAt: string
   updatedAt: string
@@ -445,6 +447,8 @@ export interface SupplierDetail {
   addressLine4: string | null
   gstinNo: string | null
   panNo: string | null
+  gstDocUrl: string | null
+  panDocUrl: string | null
   isSupplierActive: boolean
   supplierScope: string
   createdAt: string

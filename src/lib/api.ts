@@ -94,6 +94,15 @@ export async function uploadAvatar(blob: Blob, fileName = 'avatar.jpg') {
   return data.data as { url: string; key: string }
 }
 
+export async function uploadFile(file: File) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const { data } = await api.post('/files/upload', formData, {
+    headers: { 'Content-Type': undefined },
+  })
+  return data.data as { id: string; originalName: string; key: string; mimetype: string; size: number; url: string }
+}
+
 export async function getUsers(params?: Record<string, string>) {
   const { data } = await api.get('/auth/users', { params })
   return data as import('@/types').ApiResponse<import('@/types').User[]>
