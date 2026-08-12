@@ -1,125 +1,245 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
-import type { BOM } from '@/types'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
+import { getMaterialRequirements } from '@/lib/api'
+import type { BOM, MaterialRequirement } from '@/types'
+
+interface BomLine {
+  id?: string
+  key: string
+  componentPartId: string
+  componentPartNo: string
+  componentPartName: string
+  revision: string
+  quantityRequired: number | null
+  unit: string
+}
 
 interface FormData {
-  productPartId: string; productPartNo: string; productPartType: string
-  componentPartId: string; componentPartNo: string; componentPartName: string
-  quantityRequired: number | null; unit: string; revision: string
+  productPartId: string
+  productPartNo: string
+  productPartType: string
+  revision: string
+  lines: BomLine[]
 }
-type Errors = Partial<Record<keyof FormData, string>>
 
-const emptyForm: FormData = {
-  productPartId: '', productPartNo: '', productPartType: '',
+type Errors = Record<string, string>
+
+const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+
+const emptyLine = (): BomLine => ({
+  key: genKey(),
   componentPartId: '', componentPartNo: '', componentPartName: '',
-  quantityRequired: null, unit: '', revision: '',
-}
+  revision: '', quantityRequired: null, unit: '',
+})
+
+const emptyForm = (): FormData => ({
+  productPartId: '', productPartNo: '', productPartType: 'product', revision: '', lines: [emptyLine()],
+})
+
+const units = [
+  { value: 'pcs', label: 'pcs' },
+  { value: 'kg', label: 'kg' },
+  { value: 'g', label: 'g' },
+  { value: 'm', label: 'm' },
+  { value: 'mm', label: 'mm' },
+  { value: 'l', label: 'l' },
+  { value: 'set', label: 'set' },
+]
 
 export default function BOMPage() {
   const { products, parts, boms, addBOM, updateBOM, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchParts(); fetchBoms() }, [])
+  const [requirements, setRequirements] = useState<MaterialRequirement[]>([])
+  useEffect(() => {
+    getMaterialRequirements()
+      .then((res) => setRequirements(res.data))
+      .catch(() => setRequirements([]))
+  }, [])
+
+  const requirementsByKey = useMemo(() => {
+    const map = new Map<string, { total: number; byWo: { wo: string; qty: number }[] }>()
+    requirements
+      .filter((r) => r.status === 'Open')
+      .forEach((r) => {
+        const key = `${r.productPartNo || ''}|${r.componentPartNo}`
+        const entry = map.get(key) || { total: 0, byWo: [] }
+        entry.total += r.quantityTotal
+        const wo = r.workOrderBatchNumber || r.workOrderId || 'WO'
+        entry.byWo.push({ wo, qty: r.quantityTotal })
+        map.set(key, entry)
+      })
+    return map
+  }, [requirements])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm })
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [groupEditIds, setGroupEditIds] = useState<string[]>([])
+  const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
 
-  const productPartOpts = useMemo(() => {
-    const opts: { value: string; label: string }[] = []
-    products.forEach((p) => opts.push({ value: `product:${p.id}`, label: `[Product] ${p.productNo} - ${p.name}` }))
-    parts.forEach((p) => opts.push({ value: `part:${p.id}`, label: `[Part] ${p.partNo} - ${p.name}` }))
-    return opts
-  }, [products, parts])
+  const productOpts = useMemo(
+    () => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` })),
+    [products]
+  )
 
-  const partOpts = parts.map((p) => ({ value: p.id, label: `${p.partNo} - ${p.name}` }))
+  const partOpts = useMemo(() => parts.map((p) => ({ value: p.id, label: `${p.partNo} - ${p.name}` })), [parts])
 
   const filtered = useMemo(() => {
-    if (!search) return boms
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return boms.filter(
       (b) =>
-        (b.productPartNo || '').toLowerCase().includes(q) ||
-        (b.componentPartNo || '').toLowerCase().includes(q) ||
-        (b.componentPartName || '').toLowerCase().includes(q)
+        inDateRange(b.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          (b.productPartNo || '').toLowerCase().includes(q) ||
+          (b.componentPartNo || '').toLowerCase().includes(q) ||
+          (b.componentPartName || '').toLowerCase().includes(q))
     )
-  }, [boms, search])
+  }, [boms, search, dateFrom, dateTo, fyStart, fyEnd])
+
+  const groups = useMemo(() => {
+    const map = new Map<string, BOM[]>()
+    for (const b of filtered) {
+      const key = `${b.productPartNo || 'unknown'}||${b.revision || ''}`
+      map.set(key, [...(map.get(key) || []), b])
+    }
+    return [...map.entries()].map(([key, items]) => ({
+      key,
+      items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    }))
+  }, [filtered])
+
+  function toggleGroup(key: string) {
+    setExpandedKeys((prev) => {
+      const n = new Set(prev)
+      if (n.has(key)) n.delete(key); else n.add(key)
+      return n
+    })
+  }
 
   function validate(): Errors {
     const e: Errors = {}
-    if (!form.productPartId) e.productPartId = 'Product / Part is required'
-    if (!form.componentPartId) e.componentPartId = 'Component Part is required'
-    if (form.quantityRequired == null) e.quantityRequired = 'Quantity Required is required'
+    const lineErrors: string[] = []
+    form.lines.forEach((line, i) => {
+      if (!line.componentPartId) lineErrors.push(`Material ${i + 1}: select a raw material`)
+      if (line.quantityRequired == null) lineErrors.push(`Material ${i + 1}: Quantity for Assembly is required`)
+    })
+    if (!form.productPartId) e.productPartId = 'Product is required'
+    if (lineErrors.length > 0) e.lines = lineErrors.join('; ')
     return e
   }
 
   function openCreate() {
-    setForm({ ...emptyForm })
+    setForm(emptyForm())
     setErrors({})
     setEditId(null)
+    setGroupEditIds([])
+    setMode('create')
     setShowForm(true)
   }
 
-  function openEdit(item: BOM) {
+  function fillForm(item: BOM) {
     setForm({
       productPartId: item.productPartId, productPartNo: item.productPartNo || '',
-      productPartType: item.productPartType || '',
-      componentPartId: item.componentPartId, componentPartNo: item.componentPartNo || '',
-      componentPartName: item.componentPartName || '',
-      quantityRequired: item.quantityRequired, unit: item.unit || '',
+      productPartType: item.productPartType || 'product',
       revision: item.revision || '',
+      lines: [{
+        id: item.id, key: item.id,
+        componentPartId: item.componentPartId,
+        componentPartNo: item.componentPartNo || '',
+        componentPartName: item.componentPartName || '',
+        revision: item.componentRevision || '',
+        quantityRequired: item.quantityRequired,
+        unit: item.unit || '',
+      }],
     })
     setErrors({})
     setEditId(item.id)
+  }
+
+  function openEdit(item: BOM) {
+    fillForm(item)
+    setGroupEditIds([item.id])
     setMode('edit')
     setShowForm(true)
   }
 
-
-function openView(item: BOM) {
+  function openEditGroup(items: BOM[]) {
+    const first = items[0]
     setForm({
-      productPartId: item.productPartId, productPartNo: item.productPartNo || '',
-      productPartType: item.productPartType || '',
-      componentPartId: item.componentPartId, componentPartNo: item.componentPartNo || '',
-      componentPartName: item.componentPartName || '',
-      quantityRequired: item.quantityRequired, unit: item.unit || '',
-      revision: item.revision || '',
+      productPartId: first.productPartId, productPartNo: first.productPartNo || '',
+      productPartType: first.productPartType || 'product',
+      revision: first.revision || '',
+      lines: items.map((b) => ({
+        id: b.id, key: b.id,
+        componentPartId: b.componentPartId,
+        componentPartNo: b.componentPartNo || '',
+        componentPartName: b.componentPartName || '',
+        revision: b.componentRevision || '',
+        quantityRequired: b.quantityRequired,
+        unit: b.unit || '',
+      })),
     })
+    setGroupEditIds(items.map((b) => b.id))
     setErrors({})
-    setEditId(item.id)
+    setEditId(first.id)
+    setMode('edit')
+    setShowForm(true)
+  }
+
+  function openView(item: BOM) {
+    fillForm(item)
+    setGroupEditIds([])
     setMode('view')
     setShowForm(true)
-
   }
+
   function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      productPartId: form.productPartId,
-      productPartNo: form.productPartNo,
-      productPartType: form.productPartType,
-      componentPartId: form.componentPartId,
-      componentPartNo: form.componentPartNo,
-      componentPartName: form.componentPartName,
-      quantityRequired: form.quantityRequired!,
-      unit: form.unit || null,
-      revision: form.revision || null,
+    const presentIds: string[] = []
+    for (const line of form.lines) {
+      if (!line.componentPartId || line.quantityRequired == null) continue
+      const payload = {
+        productPartId: form.productPartId,
+        productPartNo: form.productPartNo,
+        productPartType: form.productPartType,
+        componentPartId: line.componentPartId,
+        componentPartNo: line.componentPartNo,
+        componentPartName: line.componentPartName,
+        quantityRequired: line.quantityRequired,
+        unit: line.unit || null,
+        revision: form.revision || null,
+        componentRevision: line.revision || null,
+      }
+      if (line.id) {
+        presentIds.push(line.id)
+        updateBOM(line.id, payload)
+      } else {
+        addBOM(payload)
+      }
     }
-    if (editId) {
-      updateBOM(editId, payload)
-    } else {
-      addBOM(payload)
+    for (const id of groupEditIds) {
+      if (!presentIds.includes(id)) deleteBOM(id)
     }
     setShowForm(false)
   }
@@ -130,33 +250,48 @@ function openView(item: BOM) {
     setDeleteId(null)
   }
 
-  function handleProductPartChange(val: string) {
-    const [type, id] = val.split(':')
-    let display = ''
-    if (type === 'product') {
-      const p = products.find((x) => x.id === id)
-      display = p ? `${p.productNo} - ${p.name}` : ''
-    } else {
-      const p = parts.find((x) => x.id === id)
-      display = p ? `${p.partNo} - ${p.name}` : ''
-    }
-    setForm((prev) => ({ ...prev, productPartId: val, productPartNo: display, productPartType: type }))
+  function handleProductChange(id: string) {
+    const p = products.find((x) => x.id === id)
+    setForm((prev) => ({
+      ...prev,
+      productPartId: id,
+      productPartNo: p ? `${p.productNo} - ${p.name}` : '',
+      productPartType: 'product',
+      revision: p && p.revision ? p.revision : '',
+    }))
     if (errors.productPartId) setErrors((prev) => { const n = { ...prev }; delete n.productPartId; return n })
   }
 
-  function handleComponentPartChange(id: string) {
-    const p = parts.find((x) => x.id === id)
+  function updateLine(key: string, field: keyof BomLine, value: unknown) {
     setForm((prev) => ({
-      ...prev, componentPartId: id,
-      componentPartNo: p ? p.partNo : '',
-      componentPartName: p ? p.name : '',
+      ...prev,
+      lines: prev.lines.map((l) => (l.key === key ? { ...l, [field]: value } : l)),
     }))
-    if (errors.componentPartId) setErrors((prev) => { const n = { ...prev }; delete n.componentPartId; return n })
   }
 
-  function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
-    setForm((prev) => ({ ...prev, [k]: v }))
-    if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+  function addLine() {
+    setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
+  }
+
+  function removeLine(key: string) {
+    setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }))
+  }
+
+  function handlePartChange(key: string, id: string) {
+    const p = parts.find((x) => x.id === id)
+    setForm((prev) => ({
+      ...prev,
+      lines: prev.lines.map((l) =>
+        l.key === key
+          ? {
+              ...l, componentPartId: id,
+              componentPartNo: p ? p.partNo : '',
+              componentPartName: p ? p.name : '',
+              revision: p && p.revision ? p.revision : '',
+            }
+          : l
+      ),
+    }))
   }
 
   return (
@@ -168,18 +303,22 @@ function openView(item: BOM) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Bill of Materials</h1><p className="text-sm text-text-muted mt-0.5">BOM records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">Bill of Materials</h1><p className="text-sm text-text-muted mt-0.5">Raw materials required per product</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search BOM..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search BOM..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching BOM records found' : 'No records yet. Click "Create New" to add a BOM entry.'}</p>
@@ -187,32 +326,81 @@ function openView(item: BOM) {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product/Part No</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Component Part No</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Component Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Required</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
+                  <th className="px-3 py-2 w-8"></th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Raw Materials Needed</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.productPartNo || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.componentPartNo || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.componentPartName || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityRequired}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {groups.map((group) => {
+                    const open = expandedKeys.has(group.key)
+                    return (
+                      <Fragment key={group.key}>
+                        <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(group.key)}>
+                          <td className="px-3 py-2">
+                            <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
+                          </td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{group.items[0].productPartNo || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{group.items[0].revision || '-'}</td>
+                          <td className="px-3 py-2">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{group.items.length} raw material{group.items.length > 1 ? 's' : ''}</span>
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <button onClick={(e) => { e.stopPropagation(); openEditGroup(group.items) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit all raw materials for this product"><Pencil className="w-3.5 h-3.5" /></button>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr>
+                            <td colSpan={5} className="px-6 py-3 bg-surface-muted">
+                              <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                <thead><tr className="border-b border-border bg-surface">
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Raw Material</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Material Revision</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty for Assembly</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Required (Open WOs)</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created On</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Updated On</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                                </tr></thead>
+                                <tbody className="divide-y divide-border">
+                                  {group.items.map((item) => (
+                                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                                      <td className="px-3 py-2 text-text-primary font-medium">{item.componentPartNo || '-'}<span className="block text-[10px] text-text-muted">{item.componentPartName || ''}</span></td>
+                                      <td className="px-3 py-2 text-text-muted">{item.componentRevision || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.quantityRequired}</td>
+                                      <td className="px-3 py-2">
+                                        {(() => {
+                                          const req = requirementsByKey.get(`${item.productPartNo || ''}|${item.componentPartNo}`)
+                                          if (!req) return <span className="text-text-muted">-</span>
+                                          return (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-medium" title={req.byWo.map((w) => `${w.wo}: ${w.qty}`).join('\n')}>
+                                              {req.total}
+                                            </span>
+                                          )
+                                        })()}
+                                      </td>
+                                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '-'}</td>
+                                      <td className="px-3 py-2 text-right">
+                                        <div className="flex items-center justify-end gap-1">
+                                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -223,7 +411,8 @@ function openView(item: BOM) {
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
-        title={editId ? 'Edit BOM' : 'Add BOM Entry'}
+        title={editId ? 'Edit BOM' : 'Add BOM'}
+        width="lg"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -231,20 +420,62 @@ function openView(item: BOM) {
           </div>
         }
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          {productPartOpts.length > 0 ? (
-            <Select id="bomProductPart" label="Product / Part *" options={productPartOpts} placeholder="Select product or part..." value={form.productPartId} onChange={(e) => handleProductPartChange(e.target.value)} error={errors.productPartId} />
-          ) : (
-            <Input id="bomProductPart" label="Product / Part *" placeholder="No products or parts yet" disabled value={form.productPartNo} />
-          )}
-          {partOpts.length > 0 ? (
-            <Select id="bomComponentPart" label="Component Part *" options={partOpts} placeholder="Select component part..." value={form.componentPartId} onChange={(e) => handleComponentPartChange(e.target.value)} error={errors.componentPartId} />
-          ) : (
-            <Input id="bomComponentPart" label="Component Part *" placeholder="No parts yet" disabled value={form.componentPartNo} />
-          )}
-          <Input id="bomQty" label="Quantity Required *" type="number" placeholder="e.g. 4" value={form.quantityRequired ?? ''} onChange={(e) => setVal('quantityRequired', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantityRequired} />
-          <Input id="bomUnit" label="Unit" placeholder="e.g. pcs, kg, m" value={form.unit} onChange={(e) => setVal('unit', e.target.value)} />
-          <Input id="bomRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Product</h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <div className="col-span-2">
+                <SearchableSelect
+                  id="bomProduct"
+                  label="Product *"
+                  placeholder={productOpts.length > 0 ? 'Search & select product...' : 'No products yet'}
+                  options={productOpts}
+                  value={form.productPartId}
+                  onChange={handleProductChange}
+                  error={errors.productPartId}
+                  maxResults={20}
+                />
+              </div>
+              <Input id="bomRevision" label="Revision" placeholder="Auto-fetched from product" value={form.revision} disabled />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-semibold text-text-primary">Raw Materials Required</h3>
+              {mode !== 'view' && (
+                <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Raw Material</Button>
+              )}
+            </div>
+            {errors.lines && <p className="text-sm text-error mb-2">{errors.lines}</p>}
+            <div className="space-y-3">
+              {form.lines.map((line, idx) => (
+                <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
+                  {form.lines.length > 1 && mode !== 'view' && (
+                    <button onClick={() => removeLine(line.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
+                  )}
+                  <div className="text-xs text-text-muted mb-2 font-medium">Raw Material #{idx + 1}</div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="col-span-2">
+                      <SearchableSelect
+                        id={`line-part-${line.key}`}
+                        label="Raw Material *"
+                        placeholder={partOpts.length > 0 ? 'Search & select raw material...' : 'No raw materials yet'}
+                        options={partOpts}
+                        value={line.componentPartId}
+                        onChange={(v) => handlePartChange(line.key, v)}
+                        maxResults={20}
+                      />
+                    </div>
+                    <Input id={`line-desc-${line.key}`} label="Description" placeholder="Auto-fetched from raw material" value={line.componentPartName} disabled />
+                    <Input id={`line-rev-${line.key}`} label="Revision" placeholder="Auto-fetched from raw material" value={line.revision} disabled />
+                    <Input id={`line-qty-${line.key}`} label="Quantity for Assembly *" type="number" placeholder="e.g. 4" value={line.quantityRequired ?? ''} onChange={(e) => updateLine(line.key, 'quantityRequired', e.target.value ? parseFloat(e.target.value) : null)} />
+                    <Select id={`line-unit-${line.key}`} label="Unit" options={units} placeholder="Select unit..." value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </SlidePanel>
 

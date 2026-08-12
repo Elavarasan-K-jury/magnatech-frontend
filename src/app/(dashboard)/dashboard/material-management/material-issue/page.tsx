@@ -8,41 +8,89 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
-import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
-import type { MaterialIssue } from '@/types'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
+import { Eye, Plus, Pencil, Printer, X } from 'lucide-react'
+import { inDateRange, fmtQty } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
+import { getMaterialRequirements } from '@/lib/api'
+import type { MaterialIssue, MaterialRequirement } from '@/types'
+
+interface IssueRow {
+  key: string
+  partNumber: string
+  description: string
+  requiredQty: number | null
+  issuedQty: string
+  mrRequirementId: string | null
+  mrNumber: string | null
+}
+
+interface PreviewRow {
+  partNumber: string
+  description: string
+  requiredQty: number | null
+  issuedQty: number
+}
+
+interface PreviewRecord {
+  issueNo: string
+  date: string
+  mrNumber: string
+  remarks: string
+  rows: PreviewRow[]
+}
 
 interface FormData {
-  issueNo: string; date: string; partNumber: string; description: string
-  quantityIssued: number | null; issuedTo: string; remarks: string
+  issueNo: string; date: string; mrNumber: string; remarks: string
 }
-type Errors = Partial<Record<keyof FormData, string>>
+type Errors = Partial<Record<keyof FormData, string>> & { rows?: string }
 
 const emptyForm: FormData = {
-  issueNo: '', date: '', partNumber: '', description: '',
-  quantityIssued: null, issuedTo: '', remarks: '',
+  issueNo: '', date: '', mrNumber: '', remarks: '',
 }
 
+const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+
 export default function MaterialIssuePage() {
-  const { stockRegister, materialIssues, addMaterialIssue, updateMaterialIssue, deleteMaterialIssue, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
-  const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchWorkOrders(); fetchStockRegister(); fetchMaterialIssues() }, [])
+  const { stockRegister, materialIssues, addMaterialIssue, updateMaterialIssue, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
+  useEffect(() => { fetchStockRegister(); fetchMaterialIssues() }, [])
+  const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
+  useEffect(() => {
+    getMaterialRequirements()
+      .then((res) => setRequisitions(res.data))
+      .catch(() => setRequisitions([]))
+  }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [rows, setRows] = useState<IssueRow[]>([])
+  const [preview, setPreview] = useState<PreviewRecord | null>(null)
+  const [previewDraft, setPreviewDraft] = useState(false)
 
-  const partOpts = [...new Set(stockRegister.map((r) => r.partNumber))].map((pn) => ({ value: pn, label: pn }))
-  const workOrderOpts = workOrders.map((wo) => ({ value: wo.workOrderBatchNumber, label: `${wo.workOrderBatchNumber} - ${wo.partNumberName || ''}` }))
+  const mrGroups = useMemo(() => {
+    const map = new Map<string, MaterialRequirement[]>()
+    requisitions.forEach((r) => {
+      if (!r.mrNumber) return
+      const list = map.get(r.mrNumber) || []
+      list.push(r)
+      map.set(r.mrNumber, list)
+    })
+    return map
+  }, [requisitions])
+  const mrOpts = Array.from(mrGroups.entries()).map(([value, list]) => ({ value, label: `${value} - ${list.map((r) => r.componentPartNo).join(', ')}` }))
 
   const currentStock = useMemo(() => {
     const map = new Map<string, number>()
     stockRegister.forEach((r) => {
       const current = map.get(r.partNumber) || 0
-      map.set(r.partNumber, current + (r.quantityIn || 0) - (r.quantityOut || 0))
+      map.set(r.partNumber, current + (Number(r.currentStock) || 0))
     })
     return map
   }, [stockRegister])
@@ -55,105 +103,219 @@ export default function MaterialIssuePage() {
     })
     const map = new Map<string, number>()
     stockRegister.forEach((r) => {
-      const totalIn = stockRegister.filter((s) => s.partNumber === r.partNumber).reduce((sum, s) => sum + (s.quantityIn || 0), 0)
-      const totalOut = stockRegister.filter((s) => s.partNumber === r.partNumber).reduce((sum, s) => sum + (s.quantityOut || 0), 0)
+      const totalIn = stockRegister.filter((s) => s.partNumber === r.partNumber).reduce((sum, s) => sum + (Number(s.currentStock) || 0), 0)
       const totalIssued = issued.get(r.partNumber) || 0
-      map.set(r.partNumber, totalIn - totalOut - totalIssued)
+      map.set(r.partNumber, totalIn - totalIssued)
     })
     return map
   }, [stockRegister, materialIssues])
 
   const filtered = useMemo(() => {
-    if (!search) return materialIssues
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return materialIssues.filter(
       (i) =>
-        i.issueNo.toLowerCase().includes(q) ||
-        i.partNumber.toLowerCase().includes(q) ||
-        (i.issuedTo || '').toLowerCase().includes(q) ||
-        (i.description || '').toLowerCase().includes(q)
+        inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          i.issueNo.toLowerCase().includes(q) ||
+          i.partNumber.toLowerCase().includes(q) ||
+          (i.mrNumber || '').toLowerCase().includes(q) ||
+          (i.description || '').toLowerCase().includes(q))
     )
-  }, [materialIssues, search])
+  }, [materialIssues, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
     if (!form.issueNo.trim()) e.issueNo = 'Issue No is required'
-    if (!form.partNumber.trim()) e.partNumber = 'Part Number is required'
-    if (form.quantityIssued == null) e.quantityIssued = 'Quantity Issued is required'
+    if (rows.length === 0) e.rows = 'Select an MR Number to load parts'
+    rows.forEach((r) => {
+      const qty = Number(r.issuedQty)
+      if (r.issuedQty === '' || !(qty > 0)) e.rows = 'Issued quantity must be greater than 0 for every part'
+      if (r.requiredQty != null && qty > r.requiredQty) e.rows = `Issued qty for ${r.partNumber} cannot exceed required (${fmtQty(r.requiredQty)})`
+    })
     return e
   }
 
   function openCreate() {
     setForm({ ...emptyForm })
     setErrors({})
+    setRows([])
     setEditId(null)
     setShowForm(true)
   }
 
   function openEdit(item: MaterialIssue) {
+    const req = requisitions.find((r) => r.id === item.mrRequirementId)
     setForm({
       issueNo: item.issueNo, date: item.date || '',
-      partNumber: item.partNumber, description: item.description || '',
-      quantityIssued: item.quantityIssued, issuedTo: item.issuedTo || '',
-      remarks: item.remarks || '',
+      mrNumber: item.mrNumber || '', remarks: item.remarks || '',
     })
+    setRows([{
+      key: genKey(),
+      partNumber: item.partNumber,
+      description: item.description || '',
+      requiredQty: req ? Number(req.quantityRequired) : null,
+      issuedQty: String(item.quantityIssued),
+      mrRequirementId: item.mrRequirementId || null,
+      mrNumber: item.mrNumber || null,
+    }])
     setErrors({})
     setEditId(item.id)
     setMode('edit')
     setShowForm(true)
   }
 
-
-function openView(item: MaterialIssue) {
-    setForm({
-      issueNo: item.issueNo, date: item.date || '',
-      partNumber: item.partNumber, description: item.description || '',
-      quantityIssued: item.quantityIssued, issuedTo: item.issuedTo || '',
-      remarks: item.remarks || '',
-    })
-    setErrors({})
-    setEditId(item.id)
+  function openView(item: MaterialIssue) {
+    openEdit(item)
     setMode('view')
-    setShowForm(true)
-
   }
-  function handleSave() {
+
+  function handleMrChange(val: string) {
+    const list = mrGroups.get(val) || []
+    setForm((prev) => ({ ...prev, mrNumber: val }))
+    setRows(list.map((r) => ({
+      key: genKey(),
+      partNumber: r.componentPartNo,
+      description: r.componentPartName || '',
+      requiredQty: Number(r.quantityRequired),
+      issuedQty: String(Math.max(0, Number(r.quantityRequired) - Number(r.issuedQuantity ?? 0))),
+      mrRequirementId: r.id,
+      mrNumber: val,
+    })))
+    setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
+  }
+
+  function removeRow(key: string) {
+    setRows((prev) => prev.filter((r) => r.key !== key))
+  }
+
+  function setRowQty(key: string, value: string) {
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, issuedQty: value } : r)))
+  }
+
+  function doSave(): boolean {
+    const e = validate()
+    setErrors(e)
+    if (Object.keys(e).length > 0) return false
+    if (editId) {
+      const row = rows[0]
+      updateMaterialIssue(editId, {
+        issueNo: form.issueNo, date: form.date || null,
+        partNumber: row.partNumber, description: row.description || null,
+        quantityIssued: Number(row.issuedQty), remarks: form.remarks || null,
+        mrNumber: row.mrNumber || null, mrRequirementId: row.mrRequirementId,
+      })
+      return true
+    }
+    Promise.all(rows.map((r) =>
+      addMaterialIssue({
+        issueNo: form.issueNo, date: form.date || null,
+        partNumber: r.partNumber, description: r.description || null,
+        quantityIssued: Number(r.issuedQty), remarks: form.remarks || null,
+        mrNumber: r.mrNumber, mrRequirementId: r.mrRequirementId,
+      })
+    )).then(() => {
+      getMaterialRequirements()
+        .then((res) => setRequisitions(res.data))
+        .catch(() => {})
+    })
+    return true
+  }
+
+  function openDraftPreview() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      issueNo: form.issueNo, date: form.date || null,
-      partNumber: form.partNumber, description: form.description || null,
-      quantityIssued: form.quantityIssued!, issuedTo: form.issuedTo || null,
-      remarks: form.remarks || null,
-    }
-    if (editId) {
-      updateMaterialIssue(editId, payload)
-    } else {
-      addMaterialIssue(payload)
-    }
-    setShowForm(false)
+    setPreview({
+      issueNo: form.issueNo, date: form.date || '', mrNumber: form.mrNumber,
+      remarks: form.remarks,
+      rows: rows.map((r) => ({
+        partNumber: r.partNumber, description: r.description,
+        requiredQty: r.requiredQty, issuedQty: Number(r.issuedQty),
+      })),
+    })
+    setPreviewDraft(true)
   }
 
-  function handleDelete() {
-    if (!deleteId) return
-    deleteMaterialIssue(deleteId)
-    setDeleteId(null)
+  function formPreviewRecord(): PreviewRecord {
+    return {
+      issueNo: form.issueNo, date: form.date || '', mrNumber: form.mrNumber,
+      remarks: form.remarks,
+      rows: rows.map((r) => ({
+        partNumber: r.partNumber, description: r.description,
+        requiredQty: r.requiredQty, issuedQty: Number(r.issuedQty),
+      })),
+    }
   }
 
-  function handlePartChange(val: string) {
-    const sr = stockRegister.find((x) => x.partNumber === val)
-    setForm((prev) => ({
-      ...prev, partNumber: val,
-      description: sr ? (sr.description || '') : '',
-    }))
-    if (errors.partNumber) setErrors((prev) => { const n = { ...prev }; delete n.partNumber; return n })
+  function submitFromPreview() {
+    if (doSave()) {
+      setShowForm(false)
+      setPreview(null)
+    }
+  }
+
+  function handlePrint(r: PreviewRecord) {
+    const w = window.open('', '_blank', 'width=820,height=640')
+    if (!w) return
+    const lineRows = r.rows.map((row) => `<tr>
+        <td>${row.partNumber}</td>
+        <td>${row.description || '-'}</td>
+        <td style="text-align:right">${row.requiredQty != null ? fmtQty(row.requiredQty) : '-'}</td>
+        <td style="text-align:right">${fmtQty(row.issuedQty)}</td>
+      </tr>`).join('')
+    w.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Material Issue - ${r.issueNo}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; padding: 24px; color: #111; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { color: #555; font-size: 12px; margin-bottom: 18px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px 40px; font-size: 13px; margin-bottom: 20px; }
+    .meta b { font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #999; padding: 7px 10px; text-align: left; }
+    th { background: #f0f0f0; }
+    .sign { display: flex; justify-content: space-between; margin-top: 60px; font-size: 13px; }
+    .sign div { width: 30%; }
+    .sign .line { border-top: 1px solid #333; margin-top: 32px; text-align: center; padding-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Material Issue</h1>
+  <div class="sub">Material Issue Voucher</div>
+  <div class="meta">
+    <div><b>Issue No:</b> ${r.issueNo}</div>
+    <div><b>Date:</b> ${r.date || new Date().toLocaleDateString()}</div>
+    <div><b>MR Number:</b> ${r.mrNumber || '-'}</div>
+    <div><b>Remarks:</b> ${r.remarks || '-'}</div>
+  </div>
+  <table>
+    <thead><tr><th>Part Number</th><th>Description</th><th style="text-align:right">Required Qty</th><th style="text-align:right">Issued Qty</th></tr></thead>
+    <tbody>${lineRows}</tbody>
+  </table>
+  <div class="sign">
+    <div class="line">Issued By</div>
+    <div class="line">Store In-charge</div>
+    <div class="line">Received By</div>
+  </div>
+</body>
+</html>`)
+    w.document.close()
+    w.focus()
+    setTimeout(() => w.print(), 300)
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
+
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
     <div className="space-y-4">
@@ -169,44 +331,47 @@ function openView(item: MaterialIssue) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search issues..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search issues..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching issues found' : 'No records yet. Click "Create New" to issue material.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Issue No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">MR Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Issued</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Issued To / WO</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Balance Stock</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.issueNo}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.partNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityIssued}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.issuedTo || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.mrNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{balanceStock.get(item.partNumber) ?? '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -214,6 +379,7 @@ function openView(item: MaterialIssue) {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -225,33 +391,105 @@ function openView(item: MaterialIssue) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode === 'view' ? (
+              <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
+            ) : (
+              <Button onClick={openDraftPreview}>{editId ? 'Update' : 'Submit'}</Button>
+            )}
           </div>
         }
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="miIssueNo" label="Issue No *" placeholder="e.g. ISS-001" value={form.issueNo} onChange={(e) => setVal('issueNo', e.target.value)} error={errors.issueNo} />
           <Input id="miDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} />
-          {partOpts.length > 0 ? (
-            <Select id="miPart" label="Part Number *" options={partOpts} placeholder="Select part..." value={form.partNumber} onChange={(e) => handlePartChange(e.target.value)} error={errors.partNumber} />
-          ) : (
-            <Input id="miPart" label="Part Number *" placeholder="No stock entries yet; type manually" value={form.partNumber} onChange={(e) => setVal('partNumber', e.target.value)} error={errors.partNumber} />
+          {mode === 'create' && (
+            mrOpts.length > 0 ? (
+              <Select id="miMrNumber" label="MR Number *" options={mrOpts} placeholder="Select material requisition..." value={form.mrNumber} onChange={(e) => handleMrChange(e.target.value)} />
+            ) : (
+              <Input id="miMrNumber" label="MR Number" placeholder="No requisitions yet; create one in Material Requisition" disabled value={form.mrNumber} />
+            )
           )}
-          <Input id="miDesc" label="Description" placeholder="Auto-filled or type manually" value={form.description} onChange={(e) => setVal('description', e.target.value)} />
-          <Input id="miQty" label="Quantity Issued *" type="number" placeholder="e.g. 50" value={form.quantityIssued ?? ''} onChange={(e) => setVal('quantityIssued', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantityIssued} />
-          {workOrderOpts.length > 0 ? (
-            <Select id="miIssuedTo" label="Issued To / Work Order" options={workOrderOpts} placeholder="Select work order..." value={form.issuedTo} onChange={(e) => setVal('issuedTo', e.target.value)} />
+        </div>
+
+        <div className="mt-4">
+          <p className="text-[11px] font-medium text-text-muted mb-1">Parts to Issue</p>
+          {rows.length === 0 ? (
+            <p className="text-xs text-text-muted py-4 text-center border border-dashed border-border rounded-lg bg-surface-muted">Select an MR Number to load its parts automatically.</p>
           ) : (
-            <Input id="miIssuedTo" label="Issued To / Work Order" placeholder="e.g. WO-001 or Department" value={form.issuedTo} onChange={(e) => setVal('issuedTo', e.target.value)} />
+            <div className="overflow-x-auto border border-border rounded-lg">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border bg-surface">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Required Qty</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Issued Qty</th>
+                  {mode === 'create' && <th className="px-3 py-2 text-right font-medium text-text-muted"></th>}
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map((r) => (
+                    <tr key={r.key}>
+                      <td className="px-3 py-2 text-text-primary font-medium">{r.partNumber}</td>
+                      <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{r.requiredQty != null ? fmtQty(r.requiredQty) : '-'}</td>
+                      <td className="px-3 py-2">
+                        <input type="number" min="0" className="w-28 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" placeholder="e.g. 10" value={r.issuedQty} onChange={(e) => setRowQty(r.key, e.target.value)} />
+                      </td>
+                      {mode === 'create' && (
+                        <td className="px-3 py-2 text-right">
+                          <button onClick={() => removeRow(r.key)} className="p-1 text-text-muted hover:text-error rounded hover:bg-sidebar-hover" title="Remove part"><X className="w-3.5 h-3.5" /></button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          <div className="col-span-2">
-            <Input id="miRemarks" label="Remarks" placeholder="Any additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />
-          </div>
+          {errors.rows && <p className="text-xs text-error mt-1">{errors.rows}</p>}
+        </div>
+
+        <div className="mt-4">
+          <Input id="miRemarks" label="Remarks" placeholder="Any additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Material Issue" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this issue record? This action cannot be undone.</p>
+      <Modal open={!!preview} onClose={() => setPreview(null)} title={`Material Issue Preview - ${preview?.issueNo || ''}`} size="lg" footer={
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setPreview(null)}>Cancel</Button>
+          {previewDraft && <Button onClick={submitFromPreview}>Submit</Button>}
+          <Button onClick={() => preview && handlePrint(preview)}><Printer className="w-4 h-4 mr-1" />Print</Button>
+        </div>
+      }>
+        {preview && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+              <div className="text-text-primary"><span className="text-text-muted">Issue No:</span> {preview.issueNo}</div>
+              <div className="text-text-primary"><span className="text-text-muted">Date:</span> {preview.date || new Date().toLocaleDateString()}</div>
+              <div className="text-text-primary"><span className="text-text-muted">MR Number:</span> {preview.mrNumber || '-'}</div>
+              <div className="text-text-primary"><span className="text-text-muted">Remarks:</span> {preview.remarks || '-'}</div>
+            </div>
+            <div className="overflow-x-auto border border-border rounded-lg">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border bg-background/50">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Required Qty</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {preview.rows.map((row, idx) => (
+                    <tr key={idx}>
+                      <td className="px-3 py-2 text-text-primary">{row.partNumber}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.description || '-'}</td>
+                      <td className="px-3 py-2 text-right text-text-muted">{row.requiredQty != null ? fmtQty(row.requiredQty) : '-'}</td>
+                      <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(row.issuedQty)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   )

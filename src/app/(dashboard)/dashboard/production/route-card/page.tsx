@@ -4,31 +4,41 @@ import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Textarea } from '@/components/ui/Textarea'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
-import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
+import { useEngineeringStore } from '@/store/engineeringStore'
+import { useSalesStore } from '@/store/salesStore'
+import { DocumentViewer } from '@/components/ui/DocumentViewer'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { RouteCard } from '@/types'
 
 interface LineForm {
-  key: string; sequenceNo: number; operationDetail: string; machineAssigned: string; setupTime: string; machineTime: string; status: string
+  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; toolList: string; machineAssigned: string; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
 }
 
 interface FormData {
-  routeCardNo: string; workOrderId: string; workOrderBatchNumber: string; partNumberName: string; revision: string; dateCreated: string; lines: LineForm[]
+  routeCardNo: string; workOrderId: string; batchId: string; productId: string; workOrderBatchNumber: string; partNumberName: string; revision: string; dateCreated: string; lines: LineForm[]
 }
 
 type Errors = Record<string, string>
 
 const emptyLine = (): LineForm => ({
-  key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-  sequenceNo: 0, operationDetail: '', machineAssigned: '', setupTime: '', machineTime: '', status: 'Pending',
+  id: '', key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+  processId: '', sequenceNo: 0, operationDetail: '', description: '', fixtureUsed: '', toolList: '',
+  machineAssigned: '', setupTime: '', machineTime: '', ncProgram: '', operationImages: [], status: 'Pending',
+  acceptedQty: '', rejectedQty: '', rejectionRemarks: '', nonConformingQty: '', nonConformingRemarks: '',
 })
 
 const emptyForm: FormData = {
-  routeCardNo: '', workOrderId: '', workOrderBatchNumber: '', partNumberName: '',
-  revision: '', dateCreated: '', lines: [emptyLine()],
+  routeCardNo: '', workOrderId: '', batchId: '', productId: '', workOrderBatchNumber: '', partNumberName: '',
+  revision: '', dateCreated: new Date().toISOString().slice(0, 10), lines: [],
 }
 
 const statusOpts = [
@@ -39,15 +49,77 @@ const statusOpts = [
 ]
 
 export default function RouteCardPage() {
-  const { routeCards, routeCardLines, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards } = useProductionStore()
-  useEffect(() => { fetchRouteCards() }, [])
+  const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
+  const { products, processDetails, fetchProducts, fetchProcessDetails } = useEngineeringStore()
+  const { workOrders, fetchWorkOrders } = useSalesStore()
+  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchWorkOrders() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
+  const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+
+  const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
+  const workOrderOpts = workOrders
+    .filter((w) => form.productId && w.productId === form.productId)
+    .filter((w) => !routeCardWoIds.has(w.id) || (editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id))
+    .map((w) => ({
+      value: w.id,
+      label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No product'}`,
+    }))
+  const productOpts = products
+    .filter((p) => p.status !== 'Inactive')
+    .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+
+  const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
+  const processOpts = processDetails
+    .filter((p) => p.productId === form.productId && !form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail))
+    .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
+
+  function handleWorkOrderChange(id: string) {
+    const wo = workOrders.find((w) => w.id === id)
+    const linkedBatches = batches.filter((b) => b.workOrderId === id)
+    setForm((prev) => ({
+      ...prev, workOrderId: id,
+      batchId: linkedBatches.length === 1 ? linkedBatches[0].id : '',
+      workOrderBatchNumber: wo?.workOrderBatchNumber || '',
+      partNumberName: wo?.partNumberName || '',
+      revision: wo?.revision || '',
+      dateCreated: wo?.workOrderDate || prev.dateCreated,
+    }))
+  }
+
+  function handleProductChange(id: string) {
+    setForm((prev) => ({ ...prev, productId: id, lines: [] }))
+  }
+
+  function addProcessLine(processId: string) {
+    if (!processId) return
+    const p = processDetails.find((x) => x.id === processId)
+    if (!p) return
+    const line: LineForm = {
+      ...emptyLine(),
+      sequenceNo: form.lines.length + 1,
+      processId: p.id,
+      operationDetail: p.operationDetail,
+      description: p.description || '',
+      fixtureUsed: p.fixtureUsed || '',
+      toolList: p.toolList || '',
+      machineAssigned: p.machine || '',
+      setupTime: p.setupTime || '',
+      machineTime: p.machineTime || '',
+      ncProgram: p.ncProgram || '',
+      operationImages: p.operationImages || [],
+    }
+    setForm((prev) => ({ ...prev, lines: [...prev.lines, line] }))
+  }
 
   const tableRows = useMemo(() => {
     if (!routeCards.length) return []
@@ -64,16 +136,18 @@ export default function RouteCardPage() {
   }, [routeCards, routeCardLines])
 
   const filtered = useMemo(() => {
-    if (!search) return tableRows
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return tableRows.filter(
       (r) =>
-        r.routeCardNo.toLowerCase().includes(q) ||
-        (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
-        (r.partNumberName || '').toLowerCase().includes(q) ||
-        (r.line?.operationDetail || '').toLowerCase().includes(q)
+        inDateRange(r.dateCreated, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!statusFilter || r.status === statusFilter || r.line?.status === statusFilter) &&
+        (!q ||
+          r.routeCardNo.toLowerCase().includes(q) ||
+          (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
+          (r.partNumberName || '').toLowerCase().includes(q) ||
+          (r.line?.operationDetail || '').toLowerCase().includes(q))
     )
-  }, [tableRows, search])
+  }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -87,25 +161,32 @@ export default function RouteCardPage() {
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, lines: [emptyLine()] })
+    setForm({ ...emptyForm, lines: [] })
     setErrors({})
     setEditId(null)
+    setMode('create')
     setShowForm(true)
   }
 
-  function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
+function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
     setMode('edit')
     const lines = routeCardLines.filter((l) => l.routeCardId === item.id)
     setForm({
-      routeCardNo: item.routeCardNo, workOrderId: item.workOrderId,
+      routeCardNo: item.routeCardNo, workOrderId: item.workOrderId, batchId: item.batchId || '',
+      productId: item.productId || '',
       workOrderBatchNumber: item.workOrderBatchNumber || '',
       partNumberName: item.partNumberName || '', revision: item.revision || '',
       dateCreated: item.dateCreated || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
-            key: l.id, sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
+            id: l.id, key: l.id, processId: '', sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
+            description: l.description || '', fixtureUsed: l.fixtureUsed || '', toolList: l.toolList || '',
             machineAssigned: l.machineAssigned || '', setupTime: l.setupTime || '',
-            machineTime: l.machineTime || '', status: l.status,
+            machineTime: l.machineTime || '', ncProgram: l.ncProgram || '',
+            operationImages: l.operationImages || [], status: l.status || 'Pending',
+            acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
+            rejectionRemarks: l.rejectionRemarks || '', nonConformingQty: l.nonConformingQty || '',
+            nonConformingRemarks: l.nonConformingRemarks || '',
           }))
         : [emptyLine()],
     })
@@ -114,19 +195,25 @@ export default function RouteCardPage() {
     setShowForm(true)
   }
 
-  function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
+function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) {
     setMode('view')
     const lines = routeCardLines.filter((l) => l.routeCardId === item.id)
     setForm({
-      routeCardNo: item.routeCardNo, workOrderId: item.workOrderId,
+      routeCardNo: item.routeCardNo, workOrderId: item.workOrderId, batchId: item.batchId || '',
+      productId: item.productId || '',
       workOrderBatchNumber: item.workOrderBatchNumber || '',
       partNumberName: item.partNumberName || '', revision: item.revision || '',
       dateCreated: item.dateCreated || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
-            key: l.id, sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
+            id: l.id, key: l.id, processId: '', sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
+            description: l.description || '', fixtureUsed: l.fixtureUsed || '', toolList: l.toolList || '',
             machineAssigned: l.machineAssigned || '', setupTime: l.setupTime || '',
-            machineTime: l.machineTime || '', status: l.status,
+            machineTime: l.machineTime || '', ncProgram: l.ncProgram || '',
+            operationImages: l.operationImages || [], status: l.status || 'Pending',
+            acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
+            rejectionRemarks: l.rejectionRemarks || '', nonConformingQty: l.nonConformingQty || '',
+            nonConformingRemarks: l.nonConformingRemarks || '',
           }))
         : [emptyLine()],
     })
@@ -139,16 +226,35 @@ export default function RouteCardPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    const headerStatus = form.lines.every((l) => l.status === 'Completed')
+      ? 'Completed'
+      : form.lines.some((l) => l.status === 'In Progress')
+        ? 'In Progress'
+        : form.lines.some((l) => l.status === 'On Hold')
+          ? 'On Hold'
+          : 'Pending'
     const header = {
       routeCardNo: form.routeCardNo, workOrderId: form.workOrderId,
+      batchId: form.batchId || null, productId: form.productId || null,
       workOrderBatchNumber: form.workOrderBatchNumber || null,
       partNumberName: form.partNumberName || null, revision: form.revision || null,
       dateCreated: form.dateCreated || null, totalOperations: form.lines.length,
-      status: form.lines.every((l) => l.status === 'Completed') ? 'Completed' : (form.lines.some((l) => l.status === 'In Progress') ? 'In Progress' : 'Pending'),
+      status: headerStatus,
     }
     const lines = form.lines.map((l, i) => ({
-      sequenceNo: i + 1, operationDetail: l.operationDetail, machineAssigned: l.machineAssigned || null,
-      setupTime: l.setupTime || null, machineTime: l.machineTime || null, status: l.status,
+      id: l.id || undefined,
+      sequenceNo: i + 1, operationDetail: l.operationDetail,
+      description: l.description || null, fixtureUsed: l.fixtureUsed || null, toolList: l.toolList || null,
+      machineAssigned: l.machineAssigned || null,
+      setupTime: l.setupTime || null, machineTime: l.machineTime || null,
+      ncProgram: l.ncProgram || null,
+      operationImages: l.operationImages.length > 0 ? l.operationImages : null,
+      status: l.status || 'Pending',
+      acceptedQty: l.acceptedQty || null,
+      rejectedQty: l.rejectedQty || null,
+      rejectionRemarks: l.rejectionRemarks || null,
+      nonConformingQty: l.nonConformingQty || null,
+      nonConformingRemarks: l.nonConformingRemarks || null,
     }))
     if (editId) {
       updateRouteCard(editId, { header, lines })
@@ -162,14 +268,6 @@ export default function RouteCardPage() {
     if (!deleteId) return
     deleteRouteCard(deleteId)
     setDeleteId(null)
-  }
-
-  function addLine() {
-    setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
-  }
-
-  function removeLine(key: string) {
-    setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }))
   }
 
   function updateLine(key: string, field: keyof LineForm, value: string) {
@@ -198,13 +296,22 @@ export default function RouteCardPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search route cards..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterBar
+            searchPlaceholder="Search route cards..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter('') }}
+            count={filtered.length}
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Statuses' }, { value: 'Pending', label: 'Pending' }, { value: 'In Progress', label: 'In Progress' }, { value: 'Completed', label: 'Completed' }]} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} />
             </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          </FilterBar>
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching route cards found' : 'No records yet. Click "Create New" to add a route card.'}</p>
@@ -214,7 +321,7 @@ export default function RouteCardPage() {
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order Batch</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number / Name</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number / Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Operation</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Machine</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
@@ -262,33 +369,77 @@ export default function RouteCardPage() {
             <h3 className="text-xs font-semibold text-text-primary mb-3">Header</h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="rcNo" label="Route Card No *" placeholder="e.g. RC-001" value={form.routeCardNo} onChange={(e) => setVal('routeCardNo', e.target.value)} error={errors.routeCardNo} />
-              <Input id="rcWorkOrder" label="Work Order ID" placeholder="e.g. WO-001" value={form.workOrderId} onChange={(e) => setVal('workOrderId', e.target.value)} />
-              <Input id="rcBatch" label="Work Order Batch Number" placeholder="e.g. BATCH-001" value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} />
-              <Input id="rcPart" label="Part Number / Name" placeholder="e.g. PRT-001 - Bolt M10" value={form.partNumberName} onChange={(e) => setVal('partNumberName', e.target.value)} />
-              <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
               <Input id="rcDate" label="Date Created" type="date" value={form.dateCreated} onChange={(e) => setVal('dateCreated', e.target.value)} />
+              <SearchableSelect id="rcProduct" label="Product No (load processes)" entity="product" options={productOpts} placeholder="Search product to fetch its processes..." value={form.productId} onChange={handleProductChange} disabled={mode === 'view'} />
+              <SearchableSelect id="rcWorkOrder" label="Work Order (product filters it)" entity="work order" options={workOrderOpts} placeholder={!form.productId ? 'Select a product first...' : workOrderOpts.length > 0 ? 'Search work order for this product...' : 'No work orders for this product'} value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
+              {woBatches.length === 0 ? (
+                <Input id="rcBatch" label="Batch" placeholder="No batch linked to this work order" disabled />
+              ) : woBatches.length === 1 ? (
+                <Input id="rcBatch" label="Batch (auto)" value={woBatches[0].batchNumber} disabled />
+              ) : (
+                <Select id="rcBatch" label="Batch (select)" placeholder="Select batch..." options={woBatches.map((b) => ({ value: b.id, label: b.batchNumber }))} value={form.batchId} onChange={(e) => setVal('batchId', e.target.value)} disabled={mode === 'view'} />
+              )}
+              <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
             </div>
+            <p className="text-[11px] text-text-muted mt-3">Product Number/Name and date are fetched from the selected Work Order.</p>
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-text-primary">Operations / Lines</h3>
-              <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Operation</Button>
+              {mode !== 'view' ? (
+                <Select id="rcAddOp" className="w-72" placeholder="Select an operation to add..." options={processOpts} value="" onChange={(e) => addProcessLine(e.target.value)} disabled={processOpts.length === 0} />
+              ) : (
+                <span className="text-[11px] text-text-muted">Fetched from Process Detail</span>
+              )}
             </div>
             {errors.lines && <p className="text-sm text-error mb-2">{errors.lines}</p>}
             <div className="space-y-3">
+              {form.lines.length === 0 && (
+                <p className="text-xs text-text-muted">{form.productId ? 'No operations added yet. Pick one from the dropdown above.' : 'Select a product first, then add its operations from the dropdown.'}</p>
+              )}
               {form.lines.map((line, idx) => (
-                <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
-                  {form.lines.length > 1 && (
-                    <button onClick={() => removeLine(line.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
-                  )}
-                  <div className="text-xs text-text-muted mb-2 font-medium">Operation #{idx + 1}</div>
+                <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-text-muted font-medium">Operation #{idx + 1}</p>
+                    {mode === 'view' && (
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : line.status === 'On Hold' ? 'bg-error/10 text-error' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Input id={`line-op-${line.key}`} label="Operation Detail *" placeholder="e.g. CNC Turning" value={line.operationDetail} onChange={(e) => updateLine(line.key, 'operationDetail', e.target.value)} />
-                    <Input id={`line-mc-${line.key}`} label="Machine Assigned" placeholder="e.g. CNC-01" value={line.machineAssigned} onChange={(e) => updateLine(line.key, 'machineAssigned', e.target.value)} />
+                    <Input id={`line-op-${line.key}`} label="Operation Detail" placeholder="e.g. CNC Turning" value={line.operationDetail} disabled />
+                    <Input id={`line-mc-${line.key}`} label="Machine Assigned" placeholder="e.g. CNC-01" value={line.machineAssigned} disabled />
+                    <div className="col-span-2"><Input id={`line-desc-${line.key}`} label="Description" placeholder="e.g. Rough cut on billet" value={line.description} disabled /></div>
+                    <Input id={`line-fixture-${line.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={line.fixtureUsed} disabled />
+                    <Input id={`line-tools-${line.key}`} label="Tool List" placeholder="e.g. T01 - Face Mill, T02 - Drill" value={line.toolList} disabled />
                     <Input id={`line-setup-${line.key}`} label="Setup Time" placeholder="e.g. 30 min" value={line.setupTime} onChange={(e) => updateLine(line.key, 'setupTime', e.target.value)} />
                     <Input id={`line-mt-${line.key}`} label="Machine Time" placeholder="e.g. 15 min" value={line.machineTime} onChange={(e) => updateLine(line.key, 'machineTime', e.target.value)} />
-                    <Select id={`line-status-${line.key}`} label="Status" options={statusOpts} value={line.status} onChange={(e) => updateLine(line.key, 'status', e.target.value)} />
+                    <div className="col-span-2">
+                      <Textarea id={`line-nc-${line.key}`} label="NC Program" rows={3} placeholder={line.ncProgram ? '' : 'None - fetched from process detail'} value={line.ncProgram} disabled className="resize-y min-h-[60px]" />
+                    </div>
+                    {(line.operationImages || []).length > 0 && (
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium text-text-primary mb-1">Operation Images</label>
+                        <div className="flex flex-wrap gap-2">
+                          {line.operationImages.map((url, imgIdx) => (
+                            <button key={url + imgIdx} onClick={() => setPreview({ url, title: `${line.operationDetail || 'Operation'} - Image ${imgIdx + 1}` })} className="w-16 h-16 rounded-lg border border-border overflow-hidden hover:border-primary">
+                              <img src={resolveFileUrl(url)} alt={`Operation ${imgIdx + 1}`} className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="col-span-2">
+                      <p className="text-[11px] font-medium text-text-muted mb-2 border-t border-border pt-3">Operation Result</p>
+                    </div>
+                    <Input id={`line-acceptedQty-${line.key}`} label="Accepted Quantity" type="number" min="0" placeholder="e.g. 0" value={line.acceptedQty} onChange={(e) => updateLine(line.key, 'acceptedQty', e.target.value)} disabled={mode === 'view'} />
+                    <Input id={`line-rejectedQty-${line.key}`} label="Rejected Quantity" type="number" min="0" placeholder="e.g. 0" value={line.rejectedQty} onChange={(e) => updateLine(line.key, 'rejectedQty', e.target.value)} disabled={mode === 'view'} />
+                    <Input id={`line-rejectionRemarks-${line.key}`} label="Rejection Remarks" placeholder="e.g. Surface defect" value={line.rejectionRemarks} onChange={(e) => updateLine(line.key, 'rejectionRemarks', e.target.value)} disabled={mode === 'view'} />
+                    <Input id={`line-nonConformingQty-${line.key}`} label="Non-Conforming Quantity" type="number" min="0" placeholder="e.g. 0" value={line.nonConformingQty} onChange={(e) => updateLine(line.key, 'nonConformingQty', e.target.value)} disabled={mode === 'view'} />
+                    <Input id={`line-nonConformingRemarks-${line.key}`} label="Non-Conforming Remarks" placeholder="e.g. Dimensional variation" value={line.nonConformingRemarks} onChange={(e) => updateLine(line.key, 'nonConformingRemarks', e.target.value)} disabled={mode === 'view'} />
+                    {mode !== 'view' && (
+                      <Select id={`line-status-${line.key}`} label="Status" options={statusOpts} value={line.status || 'Pending'} onChange={(e) => updateLine(line.key, 'status', e.target.value)} />
+                    )}
                   </div>
                 </div>
               ))}
@@ -300,6 +451,13 @@ export default function RouteCardPage() {
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Route Card" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this route card? All operations will also be deleted.</p>
       </Modal>
+
+      <DocumentViewer
+        open={!!preview}
+        url={preview?.url}
+        title={preview?.title}
+        onClose={() => setPreview(null)}
+      />
     </div>
   )
 }

@@ -1,71 +1,147 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { DocumentViewer } from '@/components/ui/DocumentViewer'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
-import type { ProcessDetail } from '@/types'
+import { uploadFile } from '@/lib/api'
+import { Eye, Plus, Pencil, Trash2, X, FileText, ChevronDown } from 'lucide-react'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
+import type { ProcessDetail, ProductDetail } from '@/types'
+
+interface NewImage {
+  file: File
+  url: string
+}
+
+interface ProcessBox {
+  id?: string
+  key: string
+  operationDetail: string; description: string
+  ncProgram: string; fixtureUsed: string; toolList: string; machine: string; notes: string
+  setupTime: string; machineTime: string
+  imageUrls: string[]
+  newImageFiles: NewImage[]
+}
 
 interface FormData {
-  productId: string; productNumber: string; operationDetail: string
-  revision: string; programNumber: string; setupTime: string; machineTime: string
+  productId: string
+  productNumber: string
+  revision: string
+  boxes: ProcessBox[]
 }
-type Errors = Partial<Record<keyof FormData, string>>
 
-const emptyForm: FormData = {
-  productId: '', productNumber: '', operationDetail: '',
-  revision: '', programNumber: '', setupTime: '', machineTime: '',
+type Errors = Record<string, string>
+
+const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+
+const emptyBox = (): ProcessBox => ({
+  key: genKey(),
+  operationDetail: '', description: '',
+  ncProgram: '', fixtureUsed: '', toolList: '', machine: '', notes: '',
+  setupTime: '', machineTime: '',
+  imageUrls: [], newImageFiles: [],
+})
+
+const emptyForm = (): FormData => ({
+  productId: '', productNumber: '', revision: '', boxes: [emptyBox()],
+})
+
+interface Group {
+  product: ProductDetail | undefined
+  items: ProcessDetail[]
 }
 
 export default function ProcessDetailPage() {
   const { products, processDetails, addProcessDetail, updateProcessDetail, deleteProcessDetail, fetchProducts, fetchProcessDetails } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchProcessDetails() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm })
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [uploading, setUploading] = useState(false)
+  const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
 
-  const productOpts = products.map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+  const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
 
   const filtered = useMemo(() => {
-    if (!search) return processDetails
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return processDetails.filter(
       (p) =>
-        (p.productNumber || '').toLowerCase().includes(q) ||
-        p.operationDetail.toLowerCase().includes(q) ||
-        (p.programNumber || '').toLowerCase().includes(q)
+        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          (p.productNumber || '').toLowerCase().includes(q) ||
+          p.operationDetail.toLowerCase().includes(q) ||
+          (p.ncProgram || '').toLowerCase().includes(q) ||
+          (p.machine || '').toLowerCase().includes(q))
     )
-  }, [processDetails, search])
+  }, [processDetails, search, dateFrom, dateTo, fyStart, fyEnd])
+
+  const groups = useMemo<Group[]>(() => {
+    const map = new Map<string, Group>()
+    for (const item of filtered) {
+      const existing = map.get(item.productId)
+      if (existing) {
+        existing.items.push(item)
+      } else {
+        map.set(item.productId, {
+          product: products.find((p) => p.id === item.productId),
+          items: [item],
+        })
+      }
+    }
+    return [...map.values()]
+  }, [filtered, products])
 
   function validate(): Errors {
     const e: Errors = {}
+    const boxErrors: string[] = []
+    form.boxes.forEach((b, i) => {
+      if (!b.operationDetail.trim()) boxErrors.push(`Process ${i + 1}: Process Details is required`)
+    })
     if (!form.productId) e.productId = 'Product Number is required'
-    if (!form.operationDetail.trim()) e.operationDetail = 'Operation Detail is required'
+    if (boxErrors.length > 0) e.boxes = boxErrors.join('; ')
     return e
   }
 
   function openCreate() {
-    setForm({ ...emptyForm })
+    setForm(emptyForm())
     setErrors({})
     setEditId(null)
+    setMode('create')
     setShowForm(true)
+  }
+
+  function fillBox(item: ProcessDetail): ProcessBox {
+    return {
+      id: item.id, key: item.id,
+      operationDetail: item.operationDetail, description: item.description || '',
+      ncProgram: item.ncProgram || '', fixtureUsed: item.fixtureUsed || '',
+      toolList: item.toolList || '', machine: item.machine || '', notes: item.notes || '',
+      setupTime: item.setupTime || '',
+      machineTime: item.machineTime || '',
+      imageUrls: item.operationImages || [], newImageFiles: [],
+    }
   }
 
   function openEdit(item: ProcessDetail) {
     setForm({
       productId: item.productId, productNumber: item.productNumber || '',
-      operationDetail: item.operationDetail, revision: item.revision || '',
-      programNumber: item.programNumber || '', setupTime: item.setupTime || '',
-      machineTime: item.machineTime || '',
+      revision: item.revision || '', boxes: [fillBox(item)],
     })
     setErrors({})
     setEditId(item.id)
@@ -73,36 +149,50 @@ export default function ProcessDetailPage() {
     setShowForm(true)
   }
 
-
-function openView(item: ProcessDetail) {
+  function openView(item: ProcessDetail) {
     setForm({
       productId: item.productId, productNumber: item.productNumber || '',
-      operationDetail: item.operationDetail, revision: item.revision || '',
-      programNumber: item.programNumber || '', setupTime: item.setupTime || '',
-      machineTime: item.machineTime || '',
+      revision: item.revision || '', boxes: [fillBox(item)],
     })
     setErrors({})
     setEditId(item.id)
     setMode('view')
     setShowForm(true)
-
   }
-  function handleSave() {
+
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      productId: form.productId, productNumber: form.productNumber,
-      operationDetail: form.operationDetail, revision: form.revision || null,
-      programNumber: form.programNumber || null, setupTime: form.setupTime || null,
-      machineTime: form.machineTime || null,
+    setUploading(true)
+    try {
+      for (const box of form.boxes) {
+        const urls = [...box.imageUrls]
+        for (const img of box.newImageFiles) {
+          const uploaded = await uploadFile(img.file)
+          urls.push(uploaded.url)
+        }
+        const payload = {
+          productId: form.productId, productNumber: form.productNumber,
+          operationDetail: box.operationDetail, description: box.description || null,
+          revision: form.revision || null, ncProgram: box.ncProgram || null,
+          fixtureUsed: box.fixtureUsed || null, toolList: box.toolList || null,
+          machine: box.machine || null, notes: box.notes || null,
+          operationImages: urls,
+          setupTime: box.setupTime || null, machineTime: box.machineTime || null,
+        }
+        if (box.id) {
+          await updateProcessDetail(box.id, payload)
+        } else {
+          await addProcessDetail(payload)
+        }
+      }
+      setShowForm(false)
+    } catch (err) {
+      console.error('Failed to save process details:', err)
+    } finally {
+      setUploading(false)
     }
-    if (editId) {
-      updateProcessDetail(editId, payload)
-    } else {
-      addProcessDetail(payload)
-    }
-    setShowForm(false)
   }
 
   function handleDelete() {
@@ -111,18 +201,89 @@ function openView(item: ProcessDetail) {
     setDeleteId(null)
   }
 
+  function toggleGroup(key: string) {
+    setExpandedKeys((prev) => {
+      const n = new Set(prev)
+      if (n.has(key)) n.delete(key); else n.add(key)
+      return n
+    })
+  }
+
   function handleProductChange(id: string) {
     const p = products.find((x) => x.id === id)
     setForm((prev) => ({
-      ...prev, productId: id,
+      ...prev,
+      productId: id,
       productNumber: p ? p.productNo : '',
+      revision: p && p.revision ? p.revision : '',
     }))
     if (errors.productId) setErrors((prev) => { const n = { ...prev }; delete n.productId; return n })
   }
 
-  function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
-    setForm((prev) => ({ ...prev, [k]: v }))
-    if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+  function addBox() {
+    setForm((prev) => ({ ...prev, boxes: [...prev.boxes, emptyBox()] }))
+  }
+
+  function removeBox(key: string) {
+    setForm((prev) => ({ ...prev, boxes: prev.boxes.filter((b) => b.key !== key) }))
+  }
+
+  function updateBox(key: string, field: keyof ProcessBox, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, [field]: value } : b)),
+    }))
+  }
+
+  function addBoxImages(key: string, files: File[]) {
+    const mapped: NewImage[] = files.map((f) => ({ file: f, url: URL.createObjectURL(f) }))
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, newImageFiles: [...b.newImageFiles, ...mapped] } : b)),
+    }))
+  }
+
+  function removeBoxImage(box: ProcessBox, idx: number) {
+    if (idx < box.imageUrls.length) {
+      const url = box.imageUrls[idx]
+      setForm((prev) => ({
+        ...prev,
+        boxes: prev.boxes.map((b) => (b.key === box.key ? { ...b, imageUrls: b.imageUrls.filter((u) => u !== url) } : b)),
+      }))
+    } else {
+      const removeIdx = idx - box.imageUrls.length
+      setForm((prev) => ({
+        ...prev,
+        boxes: prev.boxes.map((b) => (b.key === box.key ? { ...b, newImageFiles: b.newImageFiles.filter((_, i) => i !== removeIdx) } : b)),
+      }))
+    }
+  }
+
+  function renderImageGrid(box: ProcessBox) {
+    const combined: { url: string; isNew: boolean }[] = [
+      ...box.imageUrls.map((url) => ({ url, isNew: false })),
+      ...box.newImageFiles.map((img) => ({ url: img.url, isNew: true })),
+    ]
+    return (
+      <div className="flex flex-wrap gap-2 pt-2">
+        {combined.map((img, idx) => (
+          <div key={img.url + idx} className="relative group">
+            {mode === 'view' ? (
+              <div onClick={() => setPreview({ url: img.url, title: 'Operation Image' })} className="w-16 h-16 rounded-lg border border-border overflow-hidden hover:border-primary cursor-pointer">
+                <img src={resolveFileUrl(img.url)} alt="Operation" className="w-full h-full object-cover" />
+              </div>
+            ) : (
+              <>
+                <button onClick={() => setPreview({ url: img.url, title: 'Operation Image' })} className="w-16 h-16 rounded-lg border border-border overflow-hidden hover:border-primary">
+                  <img src={resolveFileUrl(img.url)} alt="Operation" className="w-full h-full object-cover" />
+                </button>
+                <button onClick={() => removeBoxImage(box, idx)} className="absolute -top-1.5 -right-1.5 p-0.5 rounded-full bg-error text-white opacity-70 hover:opacity-100"><X className="w-3 h-3" /></button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    )
   }
 
   return (
@@ -134,18 +295,22 @@ function openView(item: ProcessDetail) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Process Detail</h1><p className="text-sm text-text-muted mt-0.5">Process/operation details</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">Process Detail</h1><p className="text-sm text-text-muted mt-0.5">Process/operation details grouped by product</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search process details..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search process details..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching process details found' : 'No records yet. Click "Create New" to add process details.'}</p>
@@ -153,32 +318,80 @@ function openView(item: ProcessDetail) {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Operation Detail</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Program Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Setup Time</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine Time</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Processes</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.productNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.operationDetail}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.programNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.setupTime || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.machineTime || '-'}</td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {groups.map((group) => {
+                    const key = group.product?.id || `unknown-${group.items[0].id}`
+                    const open = expandedKeys.has(key)
+                    return (
+                      <Fragment key={key}>
+                        <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(key)}>
+                          <td className="px-3 py-2">
+                            <button onClick={(e) => { e.stopPropagation(); toggleGroup(key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
+                          </td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{group.product?.productNo || group.items[0].productNumber || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{group.product?.name || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{group.product?.revision || group.items[0].revision || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted text-right">{group.items.length}</td>
+                        </tr>
+                        {open && (
+                          <tr>
+                            <td colSpan={5} className="px-6 py-3 bg-surface-muted">
+                              <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                <thead><tr className="border-b border-border bg-surface">
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Process Details</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">NC Program</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Fixture Used</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Tool List</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Setup Time</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine Time</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created On</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Images</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                                </tr></thead>
+                                <tbody className="divide-y divide-border">
+                                  {group.items.map((item) => (
+                                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                                      <td className="px-3 py-2 text-text-primary font-medium">{item.operationDetail}</td>
+                                      <td className="px-3 py-2 text-text-muted max-w-[160px] truncate" title={item.description || ''}>{item.description || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.ncProgram || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.fixtureUsed || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted max-w-[160px] truncate" title={item.toolList || ''}>{item.toolList || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.machine || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.setupTime || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.machineTime || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
+                                      <td className="px-3 py-2">
+                                        {item.operationImages && item.operationImages.length > 0 ? (
+                                          <button onClick={() => setPreview({ url: item.operationImages![0], title: `${item.operationDetail} - Operation Image` })} className="inline-flex items-center gap-1 text-primary hover:underline">
+                                            <FileText className="w-3.5 h-3.5" />{item.operationImages.length}
+                                          </button>
+                                        ) : '-'}
+                                      </td>
+                                      <td className="px-3 py-2 text-right">
+                                        <div className="flex items-center justify-end gap-1">
+                                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -189,31 +402,90 @@ function openView(item: ProcessDetail) {
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
-        title={editId ? 'Edit Process Detail' : 'Add Process Detail'}
+        title={editId ? 'Edit Process Detail' : 'Add Process Details'}
+        width="lg"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} disabled={uploading}>{uploading ? 'Saving...' : (editId ? 'Update' : 'Create')}</Button>}
           </div>
         }
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          {productOpts.length > 0 ? (
-            <Select id="pdProduct" label="Product Number *" options={productOpts} placeholder="Select product..." value={form.productId} onChange={(e) => handleProductChange(e.target.value)} error={errors.productId} />
-          ) : (
-            <Input id="pdProduct" label="Product Number *" placeholder="No products yet" disabled value={form.productNumber} />
-          )}
-          <Input id="pdOperation" label="Operation Detail *" placeholder="e.g. CNC Turning" value={form.operationDetail} onChange={(e) => setVal('operationDetail', e.target.value)} error={errors.operationDetail} />
-          <Input id="pdRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
-          <Input id="pdProgramNo" label="Program Number" placeholder="e.g. CNC-PRG-001" value={form.programNumber} onChange={(e) => setVal('programNumber', e.target.value)} />
-          <Input id="pdSetupTime" label="Setup Time" placeholder="e.g. 30 min" value={form.setupTime} onChange={(e) => setVal('setupTime', e.target.value)} />
-          <Input id="pdMachineTime" label="Machine Time" placeholder="e.g. 15 min" value={form.machineTime} onChange={(e) => setVal('machineTime', e.target.value)} />
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Product</h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              {productOpts.length > 0 ? (
+                <Select id="pdProduct" label="Product Number *" options={productOpts} placeholder="Select product..." value={form.productId} onChange={(e) => handleProductChange(e.target.value)} error={errors.productId} />
+              ) : (
+                <Input id="pdProduct" label="Product Number *" placeholder="No products yet" disabled value={form.productNumber} />
+              )}
+              <Input id="pdRevision" label="Revision No" placeholder="Auto-fetched from product" value={form.revision} disabled />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-semibold text-text-primary">Process Details</h3>
+              {mode !== 'view' && (
+                <Button variant="secondary" size="sm" onClick={addBox}><Plus className="w-3.5 h-3.5 mr-1" />Add Process</Button>
+              )}
+            </div>
+            {errors.boxes && <p className="text-sm text-error mb-2">{errors.boxes}</p>}
+            <div className="space-y-3">
+              {form.boxes.map((box, idx) => (
+                <div key={box.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
+                  {form.boxes.length > 1 && mode !== 'view' && (
+                    <button onClick={() => removeBox(box.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
+                  )}
+                  <div className="text-xs text-text-muted mb-2 font-medium">Process #{idx + 1}</div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                    <Input id={`box-op-${box.key}`} label="Process Details *" placeholder="e.g. CNC Turning" value={box.operationDetail} onChange={(e) => updateBox(box.key, 'operationDetail', e.target.value)} />
+                    <Input id={`box-nc-${box.key}`} label="NC Program" placeholder="e.g. O1001" value={box.ncProgram} onChange={(e) => updateBox(box.key, 'ncProgram', e.target.value)} />
+                    <div className="col-span-2"><Input id={`box-desc-${box.key}`} label="Description" placeholder="Brief description of the operation" value={box.description} onChange={(e) => updateBox(box.key, 'description', e.target.value)} /></div>
+                    <Input id={`box-fixture-${box.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={box.fixtureUsed} onChange={(e) => updateBox(box.key, 'fixtureUsed', e.target.value)} />
+                    <Input id={`box-tools-${box.key}`} label="Tool List" placeholder="e.g. T1 - End Mill 10mm, T2 - Drill 6mm" value={box.toolList} onChange={(e) => updateBox(box.key, 'toolList', e.target.value)} />
+                    <Input id={`box-machine-${box.key}`} label="Machine" placeholder="e.g. VMC-02" value={box.machine} onChange={(e) => updateBox(box.key, 'machine', e.target.value)} />
+                    <Input id={`box-setup-${box.key}`} label="Setup Time" placeholder="e.g. 30 min" value={box.setupTime} onChange={(e) => updateBox(box.key, 'setupTime', e.target.value)} />
+                    <Input id={`box-machtime-${box.key}`} label="Machine Time" placeholder="e.g. 15 min" value={box.machineTime} onChange={(e) => updateBox(box.key, 'machineTime', e.target.value)} />
+                    <Input id={`box-notes-${box.key}`} label="Notes" placeholder="Any additional notes" value={box.notes} onChange={(e) => updateBox(box.key, 'notes', e.target.value)} />
+
+                    <div className="col-span-2 space-y-1">
+                      <label htmlFor={`box-images-${box.key}`} className="block text-sm font-medium text-text-primary">Operation Images</label>
+                      {mode === 'view' ? (
+                        box.imageUrls.length > 0 ? renderImageGrid(box) : <p className="text-sm text-text-muted">No images uploaded</p>
+                      ) : (
+                        <>
+                          <input
+                            id={`box-images-${box.key}`}
+                            type="file"
+                            multiple
+                            accept=".jpg,.jpeg,.png,.pdf"
+                            className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary"
+                            onChange={(e) => addBoxImages(box.key, Array.from(e.target.files || []))}
+                          />
+                          {renderImageGrid(box)}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </SlidePanel>
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Process Detail" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this process detail? This action cannot be undone.</p>
       </Modal>
+
+      <DocumentViewer
+        open={!!preview}
+        url={preview?.url}
+        title={preview?.title}
+        onClose={() => setPreview(null)}
+      />
     </div>
   )
 }

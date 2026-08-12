@@ -7,7 +7,10 @@ import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { LogEntry } from '@/types'
 
 interface FormData {
@@ -27,6 +30,9 @@ export default function LogEntryPage() {
   const { logEntries, addLogEntry, updateLogEntry, deleteLogEntry, fetchLogEntries } = useProductionStore()
   useEffect(() => { fetchLogEntries() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -35,16 +41,17 @@ export default function LogEntryPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const filtered = useMemo(() => {
-    if (!search) return logEntries
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return logEntries.filter(
       (e) =>
-        e.logNo.toLowerCase().includes(q) ||
-        e.routeCardNo.toLowerCase().includes(q) ||
-        (e.operatorName || '').toLowerCase().includes(q) ||
-        (e.machine || '').toLowerCase().includes(q)
+        inDateRange(e.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          e.logNo.toLowerCase().includes(q) ||
+          e.routeCardNo.toLowerCase().includes(q) ||
+          (e.operatorName || '').toLowerCase().includes(q) ||
+          (e.machine || '').toLowerCase().includes(q))
     )
-  }, [logEntries, search])
+  }, [logEntries, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -136,13 +143,17 @@ function openView(item: LogEntry) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search log entries..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search log entries..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching log entries found' : 'No records yet. Click "Create New" to add a log entry.'}</p>

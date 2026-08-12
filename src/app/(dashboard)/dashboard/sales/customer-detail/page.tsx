@@ -7,8 +7,13 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { useSettingsStore } from '@/store/settingsStore'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { SalesCustomer } from '@/types'
 
 interface FormData {
@@ -27,18 +32,20 @@ const emptyForm: FormData = {
 }
 
 const segments = [
-  { value: 'OEM', label: 'OEM' },
-  { value: 'Aftermarket', label: 'Aftermarket' },
-  { value: 'Distributor', label: 'Distributor' },
-  { value: 'Government', label: 'Government' },
-  { value: 'Export', label: 'Export' },
-  { value: 'Other', label: 'Other' },
+  { value: 'Aerospace', label: 'Aerospace' },
+  { value: 'General Engineering', label: 'General Engineering' },
+  { value: 'Automotive', label: 'Automotive' },
 ]
 
 export default function SalesCustomerDetailPage() {
   const { customers, addCustomer, updateCustomer, deleteCustomer, fetchCustomers } = useSalesStore()
-  useEffect(() => { fetchCustomers() }, [])
+  const { customerSegments, fetchCustomerSegments } = useSettingsStore()
+  useEffect(() => { fetchCustomers(); fetchCustomerSegments() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [segmentFilter, setSegmentFilter] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -46,19 +53,26 @@ export default function SalesCustomerDetailPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
 
+  const activeSegments = customerSegments.filter((s) => s.isActive)
+  const segmentOpts = activeSegments.length > 0
+    ? activeSegments.map((s) => ({ value: s.name, label: s.name }))
+    : segments
+
   const filtered = useMemo(() => {
-    if (!search) return customers
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return customers.filter(
       (c) =>
-        c.customerName.toLowerCase().includes(q) ||
-        c.customerId.toLowerCase().includes(q) ||
-        c.contactPerson1.toLowerCase().includes(q) ||
-        c.phone1.includes(q) ||
-        (c.addressLine1 || '').toLowerCase().includes(q) ||
-        c.customerSegment.toLowerCase().includes(q)
+        inDateRange(c.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!segmentFilter || c.customerSegment === segmentFilter) &&
+        (!q ||
+          c.customerName.toLowerCase().includes(q) ||
+          c.customerId.toLowerCase().includes(q) ||
+          c.contactPerson1.toLowerCase().includes(q) ||
+          c.phone1.includes(q) ||
+          (c.addressLine1 || '').toLowerCase().includes(q) ||
+          c.customerSegment.toLowerCase().includes(q))
     )
-  }, [customers, search])
+  }, [customers, search, dateFrom, dateTo, fyStart, fyEnd, segmentFilter])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -67,6 +81,8 @@ export default function SalesCustomerDetailPage() {
     if (!form.contactPerson1.trim()) e.contactPerson1 = 'Contact Person 1 is required'
     if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
     if (!form.customerSegment.trim()) e.customerSegment = 'Customer Segment is required'
+    if (!form.addressLine1.trim()) e.addressLine1 = 'Address Line 1 is required'
+    if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
     return e
   }
 
@@ -135,6 +151,11 @@ function openView(item: SalesCustomer) {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -149,18 +170,27 @@ function openView(item: SalesCustomer) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterBar
+            searchPlaceholder="Search customers..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setSegmentFilter('') }}
+            count={filtered.length}
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Segment</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Segments' }, ...segmentOpts]} value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)} />
             </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          </FilterBar>
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching customers found' : 'No records yet. Click "Create New" to add a customer.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Name</th>
@@ -172,7 +202,7 @@ function openView(item: SalesCustomer) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.customerName}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerId}</td>
@@ -192,6 +222,7 @@ function openView(item: SalesCustomer) {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -218,8 +249,8 @@ function openView(item: SalesCustomer) {
             <Input id="phone2" label="Phone 2" placeholder="e.g. +91-9876543211" value={form.phone2} onChange={(e) => setVal('phone2', e.target.value)} />
             <Input id="email1" label="e-Mail 1" type="email" placeholder="e.g. john@acme.com" value={form.email1} onChange={(e) => setVal('email1', e.target.value)} />
             <Input id="email2" label="e-Mail 2" type="email" placeholder="e.g. jane@acme.com" value={form.email2} onChange={(e) => setVal('email2', e.target.value)} />
-            <Input id="addressLine1" label="Address Line 1" placeholder="e.g. 123 Main Street" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} />
-            <Input id="addressLine2" label="Address Line 2" placeholder="e.g. Andheri East" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} />
+            <Input id="addressLine1" label="Address Line 1 *" placeholder="e.g. 123 Main Street" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} error={errors.addressLine1} />
+            <Input id="addressLine2" label="Address Line 2 *" placeholder="e.g. Andheri East" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} error={errors.addressLine2} />
             <Input id="addressLine3" label="Address Line 3" placeholder="e.g. Mumbai" value={form.addressLine3} onChange={(e) => setVal('addressLine3', e.target.value)} />
             <Input id="addressLine4" label="Address Line 4" placeholder="e.g. Maharashtra" value={form.addressLine4} onChange={(e) => setVal('addressLine4', e.target.value)} />
             <Input id="gstinNo" label="GSTIN No" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} />
@@ -227,7 +258,7 @@ function openView(item: SalesCustomer) {
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Select id="isCustomerActive" label="Is Customer Active" options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={form.isCustomerActive ? 'true' : 'false'} onChange={(e) => setVal('isCustomerActive', e.target.value === 'true')} />
-            <Select id="customerSegment" label="Customer Segment *" options={segments} placeholder="Select segment..." value={form.customerSegment} onChange={(e) => setVal('customerSegment', e.target.value)} error={errors.customerSegment} />
+            <Select id="customerSegment" label="Customer Segment *" options={segmentOpts} placeholder="Select segment..." value={form.customerSegment} onChange={(e) => setVal('customerSegment', e.target.value)} error={errors.customerSegment} />
           </div>
         </div>
       </SlidePanel>

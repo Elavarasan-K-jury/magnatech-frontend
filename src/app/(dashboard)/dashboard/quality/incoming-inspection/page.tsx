@@ -5,12 +5,18 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { useAuthStore } from '@/store/authStore'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Pencil, Trash2, ClipboardCheck } from 'lucide-react'
+import { inDateRange, fmtQty } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
+import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
 interface FormData {
   inspectionNo: string; date: string; supplierName: string; orderNumber: string
@@ -33,32 +39,94 @@ const resultOpts = [
 
 export default function IncomingInspectionPage() {
   const { incomingInspections, qualityPlans, addIncomingInspection, updateIncomingInspection, deleteIncomingInspection, fetchQualityPlans, fetchIncomingInspections } = useQualityStore()
-  const { suppliers, materialInwards, fetchSuppliers, fetchMaterialInwards } = useMaterialStore()
+  const { suppliers, materialInwards, fetchSuppliers, fetchMaterialInwards, inspectPurchaseInward } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
+  const authUser = useAuthStore((s) => s.user)
+  const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans(); fetchIncomingInspections() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [result, setResult] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [inspectTarget, setInspectTarget] = useState<{ inward: PurchaseInward; line: PurchaseInwardLine } | null>(null)
+  const [inspectForm, setInspectForm] = useState({ quantityAccepted: '', quantityRejected: '', rejectionReason: '', inspectedBy: '' })
+  const [inspectErrors, setInspectErrors] = useState<Record<string, string>>({})
 
-  const supplierOpts = suppliers.map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
+  const inwards = materialInwards as unknown as PurchaseInward[]
+  const pendingLines = useMemo(
+    () => inwards.flatMap((i) => (i.lines || []).filter((l) => l.inspectionStatus === 'pending').map((l) => ({ inward: i, line: l }))),
+    [inwards]
+  )
+  const pendingCount = pendingLines.length
+
+  interface InspectionRow {
+    key: string
+    record: typeof incomingInspections[0] | null
+    inspectionNo: string
+    date: string
+    supplierName: string
+    partNumber: string
+    orderNumber: string
+    quantityInspected: number | null
+    quantityAccepted: number | null
+    quantityRejected: number | null
+    result: string
+  }
+
+  const inspectionRows = useMemo<InspectionRow[]>(() => {
+    const rows: InspectionRow[] = incomingInspections.map((r) => ({
+      key: `rec-${r.id}`, record: r,
+      inspectionNo: r.inspectionNo, date: r.date || '',
+      supplierName: r.supplierName, partNumber: r.partNumber,
+      orderNumber: r.orderNumber || '',
+      quantityInspected: r.quantityInspected ?? null,
+      quantityAccepted: r.quantityAccepted ?? null,
+      quantityRejected: r.quantityRejected ?? null,
+      result: r.result,
+    }))
+    inwards.forEach((i) => (i.lines || []).forEach((l) => {
+      if (!l.inspectionStatus || l.inspectionStatus === 'pending') return
+      rows.push({
+        key: `line-${l.id}`, record: null,
+        inspectionNo: '',
+        date: l.inspectedAt || i.dcDate || '',
+        supplierName: i.supplierName,
+        partNumber: l.partNumber || '',
+        orderNumber: i.orderNumber,
+        quantityInspected: l.quantityReceived ?? null,
+        quantityAccepted: l.quantityAccepted ?? null,
+        quantityRejected: l.quantityRejected ?? null,
+        result: l.inspectionStatus === 'passed' ? 'Accepted' : l.inspectionStatus === 'rejected' ? 'Rejected' : 'Accepted with Deviation',
+      })
+    }))
+    return rows
+  }, [incomingInspections, inwards])
+
+  const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
   const inwardOpts = materialInwards.map((m) => ({ value: m.orderNumber, label: `${m.orderNumber} - ${m.supplierName}` }))
   const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
   const qpOpts = qualityPlans.filter((q) => q.inspectionStage === 'Incoming').map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo} - ${q.characteristic}` }))
 
   const filtered = useMemo(() => {
-    if (!search) return incomingInspections
-    const q = search.toLowerCase()
-    return incomingInspections.filter(
+    const q = search.toLowerCase().trim()
+    return inspectionRows.filter(
       (i) =>
-        i.inspectionNo.toLowerCase().includes(q) ||
-        i.supplierName.toLowerCase().includes(q) ||
-        i.partNumber.toLowerCase().includes(q)
+        inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!result || i.result === result) &&
+        (!q ||
+          i.inspectionNo.toLowerCase().includes(q) ||
+          i.supplierName.toLowerCase().includes(q) ||
+          i.partNumber.toLowerCase().includes(q) ||
+          i.orderNumber.toLowerCase().includes(q))
     )
-  }, [incomingInspections, search])
+  }, [inspectionRows, search, dateFrom, dateTo, fyStart, fyEnd, result])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -67,13 +135,6 @@ export default function IncomingInspectionPage() {
     if (!form.partNumber.trim()) e.partNumber = 'Part Number is required'
     if (!form.quantityInspected.trim()) e.quantityInspected = 'Quantity Inspected is required'
     return e
-  }
-
-  function openCreate() {
-    setForm({ ...emptyForm })
-    setErrors({})
-    setEditId(null)
-    setShowForm(true)
   }
 
   function openEdit(item: typeof incomingInspections[0]) {
@@ -140,6 +201,43 @@ function openView(item: typeof incomingInspections[0]) {
     setDeleteId(null)
   }
 
+  function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
+    setInspectTarget({ inward, line })
+    setInspectForm({
+      quantityAccepted: String(Number(line.quantityReceived) || 0),
+      quantityRejected: '0',
+      rejectionReason: '',
+      inspectedBy: authName,
+    })
+    setInspectErrors({})
+  }
+
+  async function saveInspect() {
+    if (!inspectTarget) return
+    const { inward, line } = inspectTarget
+    const e: Record<string, string> = {}
+    const accepted = Number(inspectForm.quantityAccepted) || 0
+    const rejected = Number(inspectForm.quantityRejected) || 0
+    const received = Number(line.quantityReceived) || 0
+    if (!inspectForm.inspectedBy.trim()) e.inspectedBy = 'Inspected By is required'
+    if (inspectForm.quantityAccepted === '') e.quantityAccepted = 'Quantity Accepted is required'
+    if (accepted < 0 || rejected < 0) e.quantityRejected = 'Quantities cannot be negative'
+    if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)})`
+    setInspectErrors(e)
+    if (Object.keys(e).length > 0) return
+    await inspectPurchaseInward(inward.id, {
+      inspectedBy: inspectForm.inspectedBy.trim(),
+      lines: [{
+        purchaseInwardLineId: line.id,
+        quantityAccepted: accepted,
+        quantityRejected: rejected,
+        rejectionReason: inspectForm.rejectionReason.trim() || null,
+      }],
+    })
+    setInspectTarget(null)
+    fetchMaterialInwards()
+  }
+
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
@@ -154,21 +252,78 @@ function openView(item: typeof incomingInspections[0]) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="w-4 h-4 text-warning" />
+              <h1 className="text-lg font-bold text-text-primary">Receipt Inspection Queue</h1>
+            </div>
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">{pendingCount} pending</span>
+          </div>
+          <p className="text-sm text-text-muted mt-0.5">GRN lines awaiting QA. Only accepted quantities are added to stock.</p>
+        </CardHeader>
+        <CardContent>
+          {pendingCount === 0 ? (
+            <p className="text-xs text-text-muted py-4 text-center">No receipts pending inspection. New material inwards appear here automatically.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Order No</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">DC Ref</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Received</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Action</th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {pendingLines.map(({ inward, line }) => (
+                    <tr key={line.id} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2 text-text-primary">{inward.supplierName}</td>
+                      <td className="px-3 py-2 text-text-muted">{inward.orderNumber}</td>
+                      <td className="px-3 py-2 text-text-muted">{inward.dcReference || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">{line.partNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted max-w-[220px] truncate">{line.description || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}</td>
+                      <td className="px-3 py-2 text-right">
+                        <Button size="sm" onClick={() => openInspect(inward, line)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">Incoming Inspection</h1><p className="text-sm text-text-muted mt-0.5">Inspect incoming material before accepting into stock</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search inspections..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterBar
+            searchPlaceholder="Search inspections..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setResult('') }}
+            count={filtered.length}
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Result</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Results' }, ...resultOpts]} value={result} onChange={(e) => setResult(e.target.value)} />
             </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No records yet. Click "Create New" to add an incoming inspection.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No inspection records yet. Inspect receipts in the queue above.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -186,22 +341,26 @@ function openView(item: typeof incomingInspections[0]) {
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.inspectionNo}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
+                    <tr key={item.key} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2 text-text-primary font-medium">{item.inspectionNo || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.date ? item.date.slice(0, 10) : '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.supplierName}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.partNumber}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.orderNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityInspected}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityAccepted ?? '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.quantityInspected ?? '-'}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">{item.quantityAccepted ?? '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityRejected ?? '-'}</td>
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.result === 'Accepted' ? 'bg-success/10 text-success' : item.result === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{item.result}</span></td>
                       <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
+                        {item.record ? (
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => openView(item.record!)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => openEdit(item.record!)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => setDeleteId(item.record!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          </div>
+                        ) : (
+                          <span className="text-text-muted">-</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -226,11 +385,17 @@ function openView(item: typeof incomingInspections[0]) {
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="iiInspectionNo" label="Inspection No *" placeholder="e.g. II-001" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} />
           <Input id="iiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} />
-          {supplierOpts.length > 0 ? (
-            <Select id="iiSupplier" label="Supplier Name" options={supplierOpts} placeholder="Select supplier..." value={form.supplierName} onChange={(e) => setVal('supplierName', e.target.value)} />
-          ) : (
-            <Input id="iiSupplier" label="Supplier Name" placeholder="No suppliers yet" disabled value={form.supplierName} />
-          )}
+          <div className="col-span-2">
+            <SearchableSelect
+              id="iiSupplier"
+              label="Supplier Name"
+              placeholder={suppliers.length > 0 ? 'Type at least 1 letter to search suppliers...' : 'No suppliers yet'}
+              options={supplierOpts}
+              value={form.supplierName}
+              onChange={(v) => setVal('supplierName', v)}
+              maxResults={20}
+            />
+          </div>
           {inwardOpts.length > 0 ? (
             <Select id="iiOrder" label="Order Number" options={inwardOpts} placeholder="Select order..." value={form.orderNumber} onChange={(e) => setVal('orderNumber', e.target.value)} />
           ) : (
@@ -253,6 +418,40 @@ function openView(item: typeof incomingInspections[0]) {
           <Input id="iiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
           <Select id="iiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
         </div>
+      </SlidePanel>
+
+      <SlidePanel mode="edit"
+        open={!!inspectTarget}
+        onClose={() => setInspectTarget(null)}
+        title={inspectTarget ? `Inspect Receipt - ${inspectTarget.line.partNumber || ''}` : 'Inspect Receipt'}
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setInspectTarget(null)}>Cancel</Button>
+            <Button onClick={saveInspect}>Save Inspection</Button>
+          </div>
+        }
+      >
+        {inspectTarget && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-border p-3 space-y-1 text-xs">
+              <div className="flex justify-between"><span className="text-text-muted">Supplier</span><span className="text-text-primary font-medium">{inspectTarget.inward.supplierName}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Order No</span><span className="text-text-primary font-medium">{inspectTarget.inward.orderNumber}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">DC Reference</span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Part Number</span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Description</span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Quantity Received</span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
+              <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
+              <div className="col-span-2">
+                <Input id="inRejReason" label="Rejection Reason" placeholder="e.g. Dimensional deviation on 2 bars" value={inspectForm.rejectionReason} onChange={(e) => setInspectForm((p) => ({ ...p, rejectionReason: e.target.value }))} />
+              </div>
+              <Input id="inInspBy" label="Inspected By *" value={inspectForm.inspectedBy} disabled error={inspectErrors.inspectedBy} />
+            </div>
+            <p className="text-[11px] text-text-muted">Accepted quantity is posted to the Stock Register automatically. Rejected quantity is not added to stock.</p>
+          </div>
+        )}
       </SlidePanel>
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Incoming Inspection" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>

@@ -3,6 +3,7 @@
 @theme inline {
   --color-background: #0B0F14;
   --color-surface: #141A21;
+  --color-surface-muted: #16202B;
   --color-primary: #D4AF37;
   --color-secondary: #4A90D9;
   --color-text-primary: #E8E8E8;
@@ -37,6 +38,7 @@
 [data-theme="light"] {
   --color-background: #F8F9FA;
   --color-surface: #FFFFFF;
+  --color-surface-muted: #E9EDF2;
   --color-primary: #B8960F;
   --color-secondary: #2563EB;
   --color-text-primary: #1A1A2E;
@@ -74,6 +76,13 @@ body {
 
 .bg-background { background-color: var(--color-background) !important; }
 .bg-surface { background-color: var(--color-surface) !important; }
+.bg-surface-muted { background-color: var(--color-surface-muted) !important; }
+.disabled\:bg-surface-muted:disabled { background-color: var(--color-surface-muted) !important; }
+.read-only\:bg-surface-muted:read-only { background-color: var(--color-surface-muted) !important; }
+.disabled\:text-text-muted:disabled { color: var(--color-text-muted) !important; }
+.read-only\:text-text-muted:read-only { color: var(--color-text-muted) !important; }
+.group-has-\[\:disabled\]\:text-text-muted:is(:where(.group):has(:disabled) *) { color: var(--color-text-muted) !important; }
+.group-has-\[\:read-only\]\:text-text-muted:is(:where(.group):has(:read-only) *) { color: var(--color-text-muted) !important; }
 .bg-sidebar { background-color: var(--color-sidebar) !important; }
 .bg-sidebar-hover { background-color: var(--color-sidebar-hover) !important; }
 .bg-primary { background-color: var(--color-primary) !important; }
@@ -102,6 +111,9 @@ body {
 .placeholder\:text-text-muted\/40::placeholder { color: color-mix(in srgb, var(--color-text-muted) 40%, transparent) !important; }
 
 .bg-background\/80 { background-color: color-mix(in srgb, var(--color-background) 80%, transparent) !important; }
+.bg-background\/60 { background-color: color-mix(in srgb, var(--color-background) 60%, transparent) !important; }
+.bg-background\/50 { background-color: color-mix(in srgb, var(--color-background) 50%, transparent) !important; }
+.bg-background\/40 { background-color: color-mix(in srgb, var(--color-background) 40%, transparent) !important; }
 .bg-primary\/5 { background-color: color-mix(in srgb, var(--color-primary) 5%, transparent) !important; }
 .bg-primary\/10 { background-color: color-mix(in srgb, var(--color-primary) 10%, transparent) !important; }
 .bg-primary\/20 { background-color: color-mix(in srgb, var(--color-primary) 20%, transparent) !important; }

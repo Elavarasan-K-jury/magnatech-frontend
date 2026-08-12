@@ -7,9 +7,13 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { DocumentViewer } from '@/components/ui/DocumentViewer'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useMaterialStore } from '@/store/materialStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import { uploadFile } from '@/lib/api'
-import { Eye, Plus, Pencil, Trash2, Search, FileText } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, FileText } from 'lucide-react'
 import type { SupplierDetail } from '@/types'
 
 interface FormData {
@@ -17,7 +21,7 @@ interface FormData {
   phone1: string; phone2: string; addressLine1: string; addressLine2: string
   addressLine3: string; addressLine4: string; gstinNo: string; panNo: string
   isSupplierActive: boolean; supplierScope: string
-  gstDocUrl: string; panDocUrl: string
+  gstDocUrl: string; panDocUrl: string; registrationFormUrl: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -26,7 +30,7 @@ const emptyForm: FormData = {
   phone1: '', phone2: '', addressLine1: '', addressLine2: '',
   addressLine3: '', addressLine4: '', gstinNo: '', panNo: '',
   isSupplierActive: true, supplierScope: '',
-  gstDocUrl: '', panDocUrl: '',
+  gstDocUrl: '', panDocUrl: '', registrationFormUrl: '',
 }
 
 const scopes = [
@@ -40,8 +44,10 @@ const scopes = [
 
 export default function SupplierDetailPage() {
   const { suppliers, addSupplier, updateSupplier, deleteSupplier, fetchSuppliers } = useMaterialStore()
-  useEffect(() => { fetchSuppliers() }, [])
+  const { supplierScopes, fetchSupplierScopes } = useSettingsStore()
+  useEffect(() => { fetchSuppliers(); fetchSupplierScopes() }, [])
   const [search, setSearch] = useState('')
+  const [supplierTab, setSupplierTab] = useState<'all' | 'approved' | 'inactive'>('all')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -50,21 +56,33 @@ export default function SupplierDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [gstDoc, setGstDoc] = useState<File | null>(null)
   const [panDoc, setPanDoc] = useState<File | null>(null)
+  const [regDoc, setRegDoc] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+
+  const approvedCount = suppliers.filter((s) => s.isSupplierActive).length
+  const inactiveCount = suppliers.length - approvedCount
+
+  const activeScopes = supplierScopes.filter((s) => s.isActive)
+  const scopeOpts = activeScopes.length > 0
+    ? activeScopes.map((s) => ({ value: s.name, label: s.name }))
+    : scopes
 
   const filtered = useMemo(() => {
-    if (!search) return suppliers
-    const q = search.toLowerCase()
-    return suppliers.filter(
+    const q = search.toLowerCase().trim()
+    const list = suppliers.filter(
       (s) =>
-        s.supplierName.toLowerCase().includes(q) ||
-        s.supplierId.toLowerCase().includes(q) ||
-        s.contactPerson1.toLowerCase().includes(q) ||
-        s.phone1.includes(q) ||
-        (s.addressLine1 || '').toLowerCase().includes(q) ||
-        s.supplierScope.toLowerCase().includes(q)
+        (supplierTab === 'all' ? true : supplierTab === 'approved' ? s.isSupplierActive : !s.isSupplierActive) &&
+        (!q ||
+          s.supplierName.toLowerCase().includes(q) ||
+          s.supplierId.toLowerCase().includes(q) ||
+          s.contactPerson1.toLowerCase().includes(q) ||
+          s.phone1.includes(q) ||
+          (s.addressLine1 || '').toLowerCase().includes(q) ||
+          s.supplierScope.toLowerCase().includes(q))
     )
-  }, [suppliers, search])
+    return list.sort((a, b) => (a.isSupplierActive === b.isSupplierActive ? 0 : a.isSupplierActive ? -1 : 1))
+  }, [suppliers, search, supplierTab])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -72,6 +90,9 @@ export default function SupplierDetailPage() {
     if (!form.supplierId.trim()) e.supplierId = 'Supplier ID is required'
     if (!form.contactPerson1.trim()) e.contactPerson1 = 'Contact Person 1 is required'
     if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
+    if (!form.addressLine1.trim()) e.addressLine1 = 'Address Line 1 is required'
+    if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
+    if (!form.gstinNo.trim()) e.gstinNo = 'GSTIN No is required'
     if (!form.supplierScope.trim()) e.supplierScope = 'Supplier Scope is required'
     return e
   }
@@ -82,6 +103,7 @@ export default function SupplierDetailPage() {
     setEditId(null)
     setGstDoc(null)
     setPanDoc(null)
+    setRegDoc(null)
     setShowForm(true)
   }
 
@@ -95,12 +117,14 @@ export default function SupplierDetailPage() {
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isSupplierActive: item.isSupplierActive, supplierScope: item.supplierScope,
       gstDocUrl: item.gstDocUrl || '', panDocUrl: item.panDocUrl || '',
+      registrationFormUrl: item.registrationFormUrl || '',
     })
     setErrors({})
     setEditId(item.id)
     setMode('edit')
     setGstDoc(null)
     setPanDoc(null)
+    setRegDoc(null)
     setShowForm(true)
   }
 
@@ -115,6 +139,7 @@ function openView(item: SupplierDetail) {
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isSupplierActive: item.isSupplierActive, supplierScope: item.supplierScope,
       gstDocUrl: item.gstDocUrl || '', panDocUrl: item.panDocUrl || '',
+      registrationFormUrl: item.registrationFormUrl || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -130,6 +155,7 @@ function openView(item: SupplierDetail) {
       setUploading(true)
       let gstDocUrl = form.gstDocUrl
       let panDocUrl = form.panDocUrl
+      let registrationFormUrl = form.registrationFormUrl
       if (gstDoc) {
         const uploaded = await uploadFile(gstDoc)
         gstDocUrl = uploaded.url
@@ -138,7 +164,11 @@ function openView(item: SupplierDetail) {
         const uploaded = await uploadFile(panDoc)
         panDocUrl = uploaded.url
       }
-      const payload = { ...form, gstDocUrl, panDocUrl }
+      if (regDoc) {
+        const uploaded = await uploadFile(regDoc)
+        registrationFormUrl = uploaded.url
+      }
+      const payload = { ...form, gstDocUrl, panDocUrl, registrationFormUrl }
       if (editId) {
         updateSupplier(editId, payload)
       } else {
@@ -163,6 +193,11 @@ function openView(item: SupplierDetail) {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -177,18 +212,38 @@ function openView(item: SupplierDetail) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search suppliers..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
+          <div className="flex items-center gap-1 mb-3 p-1 rounded-lg border border-border bg-surface-muted w-fit">
+            <button
+              onClick={() => setSupplierTab('approved')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${supplierTab === 'approved' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary hover:bg-sidebar-hover'}`}
+            >
+              Approved Suppliers/Vendors ({approvedCount})
+            </button>
+            <button
+              onClick={() => setSupplierTab('all')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${supplierTab === 'all' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary hover:bg-sidebar-hover'}`}
+            >
+              All ({suppliers.length})
+            </button>
+            <button
+              onClick={() => setSupplierTab('inactive')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${supplierTab === 'inactive' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary hover:bg-sidebar-hover'}`}
+            >
+              Inactive Suppliers ({inactiveCount})
+            </button>
           </div>
+          <FilterBar
+            searchPlaceholder="Search suppliers..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            onReset={() => { setSearch('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching suppliers found' : 'No records yet. Click "Create New" to add a supplier.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? `No matching ${supplierTab === 'all' ? '' : supplierTab + ' '}suppliers found` : `No ${supplierTab === 'all' ? '' : supplierTab + ' '}suppliers yet. Click "Create New" to add a supplier.`}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier Name</th>
@@ -197,10 +252,11 @@ function openView(item: SupplierDetail) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Phone</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Address</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Scope</th>
+                  <th className="px-3 py-2 text-center font-medium text-text-muted">Vendor/Supplier Registration Form</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.supplierName}</td>
                       <td className="px-3 py-2 text-text-primary">{item.supplierId}</td>
@@ -208,11 +264,24 @@ function openView(item: SupplierDetail) {
                       <td className="px-3 py-2 text-text-muted">{item.phone1}</td>
                       <td className="px-3 py-2 text-text-muted">{[item.addressLine1, item.addressLine2, item.addressLine3, item.addressLine4].filter(Boolean).join(', ') || '-'}</td>
                       <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">{item.supplierScope}</span></td>
+                      <td className="px-3 py-2 text-center">
+                        {item.registrationFormUrl ? (
+                          <button onClick={() => setPreview({ url: item.registrationFormUrl, title: 'Vendor/Supplier Registration Form' })} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+                            <FileText className="w-3.5 h-3.5" />View Document
+                          </button>
+                        ) : (
+                          <span className="text-xs text-text-muted">-</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {supplierTab !== 'approved' && (
+                            <>
+                              <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -220,6 +289,7 @@ function openView(item: SupplierDetail) {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -244,11 +314,11 @@ function openView(item: SupplierDetail) {
             <Input id="contactPerson2" label="Contact Person 2" placeholder="e.g. Jane Doe" value={form.contactPerson2} onChange={(e) => setVal('contactPerson2', e.target.value)} />
             <Input id="phone1" label="Phone 1 *" placeholder="e.g. +91-9876543210" value={form.phone1} onChange={(e) => setVal('phone1', e.target.value)} error={errors.phone1} />
             <Input id="phone2" label="Phone 2" placeholder="e.g. +91-9876543211" value={form.phone2} onChange={(e) => setVal('phone2', e.target.value)} />
-            <Input id="addressLine1" label="Address Line 1" placeholder="e.g. 123 Industrial Area" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} />
-            <Input id="addressLine2" label="Address Line 2" placeholder="e.g. Phase 2" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} />
+            <Input id="addressLine1" label="Address Line 1 *" placeholder="e.g. 123 Industrial Area" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} error={errors.addressLine1} />
+            <Input id="addressLine2" label="Address Line 2 *" placeholder="e.g. Phase 2" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} error={errors.addressLine2} />
             <Input id="addressLine3" label="Address Line 3" placeholder="e.g. Pune" value={form.addressLine3} onChange={(e) => setVal('addressLine3', e.target.value)} />
             <Input id="addressLine4" label="Address Line 4" placeholder="e.g. Maharashtra" value={form.addressLine4} onChange={(e) => setVal('addressLine4', e.target.value)} />
-            <Input id="gstinNo" label="GSTIN No" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} />
+            <Input id="gstinNo" label="GSTIN No *" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} error={errors.gstinNo} />
             <Input id="panNo" label="PAN No" placeholder="e.g. ABCDE1234F" value={form.panNo} onChange={(e) => setVal('panNo', e.target.value)} />
           </div>
           <div>
@@ -258,9 +328,9 @@ function openView(item: SupplierDetail) {
                 <label htmlFor="gstDoc" className="block text-sm font-medium text-text-primary">GST Certificate</label>
                 {mode === 'view' ? (
                   form.gstDocUrl ? (
-                    <a href={form.gstDocUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                    <button onClick={() => setPreview({ url: form.gstDocUrl, title: 'GST Certificate' })} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
                       <FileText className="w-4 h-4" />View GST Document
-                    </a>
+                    </button>
                   ) : (
                     <p className="text-sm text-text-muted">No GST document uploaded</p>
                   )
@@ -274,16 +344,16 @@ function openView(item: SupplierDetail) {
                   />
                 )}
                 {form.gstDocUrl && mode !== 'view' && (
-                  <p className="text-xs text-text-muted">Current: <a href={form.gstDocUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">view file</a></p>
+                  <p className="text-xs text-text-muted">Current: <button onClick={() => setPreview({ url: form.gstDocUrl, title: 'GST Certificate' })} className="text-primary hover:underline">view file</button></p>
                 )}
               </div>
               <div className="space-y-1">
                 <label htmlFor="panDoc" className="block text-sm font-medium text-text-primary">PAN Card</label>
                 {mode === 'view' ? (
                   form.panDocUrl ? (
-                    <a href={form.panDocUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                    <button onClick={() => setPreview({ url: form.panDocUrl, title: 'PAN Card' })} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
                       <FileText className="w-4 h-4" />View PAN Document
-                    </a>
+                    </button>
                   ) : (
                     <p className="text-sm text-text-muted">No PAN document uploaded</p>
                   )
@@ -297,14 +367,37 @@ function openView(item: SupplierDetail) {
                   />
                 )}
                 {form.panDocUrl && mode !== 'view' && (
-                  <p className="text-xs text-text-muted">Current: <a href={form.panDocUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">view file</a></p>
+                  <p className="text-xs text-text-muted">Current: <button onClick={() => setPreview({ url: form.panDocUrl, title: 'PAN Card' })} className="text-primary hover:underline">view file</button></p>
+                )}
+              </div>
+              <div className="space-y-1 col-span-2">
+                <label htmlFor="regDoc" className="block text-sm font-medium text-text-primary">Vendor/Supplier Registration Form</label>
+                {mode === 'view' ? (
+                  form.registrationFormUrl ? (
+                    <button onClick={() => setPreview({ url: form.registrationFormUrl, title: 'Vendor/Supplier Registration Form' })} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+                      <FileText className="w-4 h-4" />View Registration Form
+                    </button>
+                  ) : (
+                    <p className="text-sm text-text-muted">No registration form uploaded</p>
+                  )
+                ) : (
+                  <input
+                    id="regDoc"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary"
+                    onChange={(e) => setRegDoc(e.target.files?.[0] || null)}
+                  />
+                )}
+                {form.registrationFormUrl && mode !== 'view' && (
+                  <p className="text-xs text-text-muted">Current: <button onClick={() => setPreview({ url: form.registrationFormUrl, title: 'Vendor/Supplier Registration Form' })} className="text-primary hover:underline">view file</button></p>
                 )}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Select id="isSupplierActive" label="Is Supplier Active" options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={form.isSupplierActive ? 'true' : 'false'} onChange={(e) => setVal('isSupplierActive', e.target.value === 'true')} />
-            <Select id="supplierScope" label="Supplier Scope *" options={scopes} placeholder="Select scope..." value={form.supplierScope} onChange={(e) => setVal('supplierScope', e.target.value)} error={errors.supplierScope} />
+            <Select id="supplierScope" label="Supplier Scope *" options={scopeOpts} placeholder="Select scope..." value={form.supplierScope} onChange={(e) => setVal('supplierScope', e.target.value)} error={errors.supplierScope} />
           </div>
         </div>
       </SlidePanel>
@@ -312,6 +405,13 @@ function openView(item: SupplierDetail) {
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Supplier" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this supplier? This action cannot be undone.</p>
       </Modal>
+
+      <DocumentViewer
+        open={!!preview}
+        url={preview?.url}
+        title={preview?.title}
+        onClose={() => setPreview(null)}
+      />
     </div>
   )
 }

@@ -9,7 +9,8 @@ import {
   ChevronDown, ChevronRight, Settings, HardDrive,
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
-  Eye, FileSpreadsheet, Cog, Cpu, Wrench,
+  Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
+  PackageSearch,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Modal } from '@/components/ui/Modal'
@@ -33,9 +34,10 @@ const salesItems = [
 
 const engineeringItems = [
   { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENG_PRODUCT' },
-  { href: '/dashboard/engineering/part-detail', label: 'Part Detail', icon: Cog, modulePrefix: 'ENG_PART' },
+  { href: '/dashboard/engineering/part-detail', label: 'Raw Material Details', icon: Cog, modulePrefix: 'ENG_PART' },
   { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENG_BOM' },
   { href: '/dashboard/engineering/engineering-change-note', label: 'Engineering Change Note', icon: FileText, modulePrefix: 'ENG_ECN' },
+  { href: '/dashboard/engineering/engineering-change-note-review', label: 'Engineering Change Note Review', icon: CheckCircle2, modulePrefix: 'ENG_ECN' },
   { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS' },
   { href: '/dashboard/engineering/process-machine-mapping', label: 'Process & Machine Mapping', icon: Settings, modulePrefix: 'ENG_MACHINE_MAP' },
 ]
@@ -50,7 +52,9 @@ const materialItems = [
 ]
 
 const productionItems = [
+  { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT' },
   { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD' },
+  { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS' },
   { href: '/dashboard/production/machine-schedule', label: 'Machine Schedule', icon: Settings, modulePrefix: 'PROD_MACHINE_SCHEDULE' },
   { href: '/dashboard/production/log-entry', label: 'Log Entry', icon: FileText, modulePrefix: 'PROD_LOG_ENTRY' },
   { href: '/dashboard/production/fixture-detail', label: 'Fixture Detail', icon: Wrench, modulePrefix: 'PROD_FIXTURE' },
@@ -74,6 +78,12 @@ const qualityItems = [
   { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION' },
 ]
 
+const settingsItems = [
+  { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE' },
+  { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT' },
+  { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO' },
+]
+
 export function Sidebar() {
   const pathname = usePathname()
   const logout = useAuthStore((s) => s.logout)
@@ -90,6 +100,7 @@ export function Sidebar() {
   const [productionOpen, setProductionOpen] = useState(true)
   const [maintenanceOpen, setMaintenanceOpen] = useState(true)
   const [qualityOpen, setQualityOpen] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(true)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   const sa = isSuperAdmin()
@@ -114,6 +125,9 @@ export function Sidebar() {
   const visibleQuality = qualityItems.filter((item) =>
     sa || hasModuleAccess(item.modulePrefix)
   )
+  const visibleSettings = settingsItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
   const inSales = visibleSales.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
@@ -130,6 +144,9 @@ export function Sidebar() {
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const inQuality = visibleQuality.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inSettings = visibleSettings.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const sysConfigItems = [
@@ -456,6 +473,46 @@ export function Sidebar() {
             {sysConfigOpen && (
               <div className="ml-1 space-y-0.5">
                 {sysConfigItems.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleSettings.length > 0 && (
+          <>
+            <button
+              onClick={() => setSettingsOpen(!settingsOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inSettings ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Settings className="w-4 h-4" />
+                Setting
+              </div>
+              {settingsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {settingsOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleSettings.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
                   return (

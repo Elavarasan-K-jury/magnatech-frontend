@@ -34,9 +34,10 @@ const MODULES: ModuleDef[] = [
   { key: 'work-order', label: 'Work Order / Sale Order', href: '/dashboard/sales/work-order', icon: Cpu, section: 'Sales / Marketing', keywords: ['work order', 'sale order', 'wo', 'batch'] },
   { key: 'sale-invoice', label: 'Sale Invoice', href: '/dashboard/sales/sale-invoice', icon: Search, section: 'Sales / Marketing', keywords: ['invoice', 'sale invoice', 'billing'] },
   { key: 'product-detail', label: 'Product Detail', href: '/dashboard/engineering/product-detail', icon: Cpu, section: 'Engineering / Planning', keywords: ['product', 'products'] },
-  { key: 'part-detail', label: 'Part Detail', href: '/dashboard/engineering/part-detail', icon: Cpu, section: 'Engineering / Planning', keywords: ['part', 'parts', 'component', 'components'] },
+  { key: 'part-detail', label: 'Raw Material Details', href: '/dashboard/engineering/part-detail', icon: Cpu, section: 'Engineering / Planning', keywords: ['part', 'parts', 'raw material', 'component', 'components'] },
   { key: 'bom', label: 'BOM (Bill of Materials)', href: '/dashboard/engineering/bom', icon: Search, section: 'Engineering / Planning', keywords: ['bom', 'bill of materials', 'material list'] },
   { key: 'ecn', label: 'Engineering Change Note', href: '/dashboard/engineering/engineering-change-note', icon: Search, section: 'Engineering / Planning', keywords: ['ecn', 'change note', 'engineering change'] },
+  { key: 'ecn-review', label: 'Engineering Change Note Review', href: '/dashboard/engineering/engineering-change-note-review', icon: Search, section: 'Engineering / Planning', keywords: ['ecn', 'review', 'change note review'] },
   { key: 'process-detail', label: 'Process Detail', href: '/dashboard/engineering/process-detail', icon: Search, section: 'Engineering / Planning', keywords: ['process', 'operation', 'operations'] },
   { key: 'process-machine', label: 'Process & Machine Mapping', href: '/dashboard/engineering/process-machine-mapping', icon: Search, section: 'Engineering / Planning', keywords: ['machine', 'machine mapping', 'process mapping'] },
   { key: 'supplier-detail', label: 'Supplier Detail', href: '/dashboard/material-management/supplier-detail', icon: Users, section: 'Material Management', keywords: ['supplier', 'suppliers', 'vendor', 'vendors'] },
@@ -46,6 +47,7 @@ const MODULES: ModuleDef[] = [
   { key: 'material-issue', label: 'Material Issue', href: '/dashboard/material-management/material-issue', icon: Search, section: 'Material Management', keywords: ['material issue', 'issue', 'issuance'] },
   { key: 'rejection-return', label: 'Rejection Return', href: '/dashboard/material-management/rejection-return', icon: Search, section: 'Material Management', keywords: ['rejection', 'return', 'reject', 'rework'] },
   { key: 'route-card', label: 'Route Card', href: '/dashboard/production/route-card', icon: Search, section: 'Production', keywords: ['route card', 'routing', 'operation routing'] },
+  { key: 'batches', label: 'Batches', href: '/dashboard/production/batches', icon: Search, section: 'Production', keywords: ['batch', 'batches', 'challan', 'heat code', 'batch series'] },
   { key: 'machine-schedule', label: 'Machine Schedule', href: '/dashboard/production/machine-schedule', icon: Search, section: 'Production', keywords: ['machine schedule', 'machine allocation', 'scheduling'] },
   { key: 'log-entry', label: 'Log Entry', href: '/dashboard/production/log-entry', icon: Search, section: 'Production', keywords: ['log entry', 'production log', 'operator log'] },
   { key: 'fixture-detail', label: 'Fixture Detail', href: '/dashboard/production/fixture-detail', icon: Search, section: 'Production', keywords: ['fixture', 'jig', 'tooling', 'fixture detail'] },
@@ -155,7 +157,7 @@ export function GlobalSearch() {
       }
     })
     sales.customerOrders.forEach((o) => {
-      if (matchField(o.orderNumber, []) || matchField(o.customerName, []) || matchField(o.partNumberName, []) || matchDate(o.date) || matchDate(o.deliveryDate) || matchDate(o.dispatchDate)) {
+      if (matchField(o.orderNumber, []) || matchField(o.customerName, []) || matchField(o.quotationReference, []) || matchField(o.partNumberName, []) || matchDate(o.date) || matchDate(o.requiredDate) || matchDate(o.agreedDate) || matchDate(o.deliveryDate)) {
         pushIf({ label: o.orderNumber, subtitle: `${o.customerName}${o.date ? ` | ${formatDate(o.date)}` : ''}`, href: '/dashboard/sales/customer-order', category: 'Sales', type: 'record' })
       }
     })
@@ -191,8 +193,8 @@ export function GlobalSearch() {
       }
     })
     eng.processDetails.forEach((pd) => {
-      if (matchField(pd.operationDetail, []) || matchField(pd.productNumber, []) || matchField(pd.programNumber, [])) {
-        pushIf({ label: pd.operationDetail, subtitle: `Product: ${pd.productNumber || ''}${pd.programNumber ? ` | Prg: ${pd.programNumber}` : ''}`, href: '/dashboard/engineering/process-detail', category: 'Engineering', type: 'record' })
+      if (matchField(pd.operationDetail, []) || matchField(pd.productNumber, []) || matchField(pd.ncProgram, [])) {
+        pushIf({ label: pd.operationDetail, subtitle: `Product: ${pd.productNumber || ''}`, href: '/dashboard/engineering/process-detail', category: 'Engineering', type: 'record' })
       }
     })
     eng.processMachineMappings.forEach((m) => {

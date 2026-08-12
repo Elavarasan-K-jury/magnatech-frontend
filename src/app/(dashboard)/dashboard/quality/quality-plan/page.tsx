@@ -9,7 +9,11 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 
 interface FormData {
   planId: string; productPartNo: string; revision: string; characteristic: string
@@ -35,6 +39,10 @@ export default function QualityPlanPage() {
   const { products, parts, fetchProducts, fetchParts } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchParts(); fetchQualityPlans(); fetchInstruments() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [stage, setStage] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -52,15 +60,17 @@ export default function QualityPlanPage() {
   const instOpts = instruments.map((i) => ({ value: i.instrumentId, label: `${i.instrumentId} - ${i.instrumentName}` }))
 
   const filtered = useMemo(() => {
-    if (!search) return qualityPlans
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return qualityPlans.filter(
       (p) =>
-        p.planId.toLowerCase().includes(q) ||
-        p.productPartNo.toLowerCase().includes(q) ||
-        p.characteristic.toLowerCase().includes(q)
+        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!stage || p.inspectionStage === stage) &&
+        (!q ||
+          p.planId.toLowerCase().includes(q) ||
+          p.productPartNo.toLowerCase().includes(q) ||
+          p.characteristic.toLowerCase().includes(q))
     )
-  }, [qualityPlans, search])
+  }, [qualityPlans, search, dateFrom, dateTo, fyStart, fyEnd, stage])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -136,6 +146,11 @@ function openView(item: typeof qualityPlans[0]) {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -150,18 +165,27 @@ function openView(item: typeof qualityPlans[0]) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search quality plans..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterBar
+            searchPlaceholder="Search quality plans..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStage('') }}
+            count={filtered.length}
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Stage</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Stages' }, ...stageOpts]} value={stage} onChange={(e) => setStage(e.target.value)} />
             </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          </FilterBar>
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching plans found' : 'No records yet. Click "Create New" to add a quality plan.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Plan ID</th>
@@ -174,7 +198,7 @@ function openView(item: typeof qualityPlans[0]) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.planId}</td>
                       <td className="px-3 py-2 text-text-primary">{item.productPartNo}</td>
@@ -195,6 +219,7 @@ function openView(item: typeof qualityPlans[0]) {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>

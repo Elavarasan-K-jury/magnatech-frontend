@@ -5,11 +5,15 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useMaterialStore } from '@/store/materialStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 
 interface FormData {
   sparePartId: string; sparePartName: string; linkedMachineId: string; linkedMachineName: string
@@ -38,6 +42,9 @@ export default function SparesManagementPage() {
   const { suppliers, fetchSuppliers } = useMaterialStore()
   useEffect(() => { fetchSuppliers(); fetchMachines(); fetchSpares() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -46,18 +53,19 @@ export default function SparesManagementPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const machineOpts = machines.map((m) => ({ value: m.id, label: m.machineName }))
-  const supplierOpts = suppliers.map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
+  const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
 
   const filtered = useMemo(() => {
-    if (!search) return spares
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return spares.filter(
       (s) =>
-        s.sparePartId.toLowerCase().includes(q) ||
-        s.sparePartName.toLowerCase().includes(q) ||
-        (s.linkedMachineName || '').toLowerCase().includes(q)
+        inDateRange(s.lastPurchaseDate || '', dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          s.sparePartId.toLowerCase().includes(q) ||
+          s.sparePartName.toLowerCase().includes(q) ||
+          (s.linkedMachineName || '').toLowerCase().includes(q))
     )
-  }, [spares, search])
+  }, [spares, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -158,13 +166,17 @@ function openView(item: typeof spares[0]) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search spares..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search spares..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching spares found' : 'No records yet. Click "Create New" to add a spare part.'}</p>
@@ -229,11 +241,17 @@ function openView(item: typeof spares[0]) {
           <Input id="spQtyStock" label="Quantity In Stock" type="number" placeholder="e.g. 50" value={form.quantityInStock} onChange={(e) => setVal('quantityInStock', e.target.value)} />
           <Select id="spUnit" label="Unit" options={unitOpts} value={form.unit} onChange={(e) => setVal('unit', e.target.value)} />
           <Input id="spReorder" label="Reorder Level" type="number" placeholder="e.g. 10" value={form.reorderLevel} onChange={(e) => setVal('reorderLevel', e.target.value)} />
-          {supplierOpts.length > 0 ? (
-            <Select id="spSupplier" label="Supplier Name" options={supplierOpts} placeholder="Select supplier..." value={form.supplierName} onChange={(e) => setVal('supplierName', e.target.value)} />
-          ) : (
-            <Input id="spSupplier" label="Supplier Name" placeholder="No suppliers yet" disabled value={form.supplierName} />
-          )}
+          <div className="col-span-2">
+            <SearchableSelect
+              id="spSupplier"
+              label="Supplier Name"
+              placeholder={suppliers.length > 0 ? 'Type at least 1 letter to search suppliers...' : 'No suppliers yet'}
+              options={supplierOpts}
+              value={form.supplierName}
+              onChange={(v) => setVal('supplierName', v)}
+              maxResults={20}
+            />
+          </div>
           <Input id="spLastPurchase" label="Last Purchase Date" type="date" value={form.lastPurchaseDate} onChange={(e) => setVal('lastPurchaseDate', e.target.value)} />
           <Input id="spLocation" label="Storage Location" placeholder="e.g. Rack B2" value={form.storageLocation} onChange={(e) => setVal('storageLocation', e.target.value)} />
           <Input id="spRemarks" label="Remarks" placeholder="Additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />

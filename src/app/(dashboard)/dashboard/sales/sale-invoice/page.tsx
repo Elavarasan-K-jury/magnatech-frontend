@@ -5,10 +5,15 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { SaleInvoice } from '@/types'
 
 interface FormData {
@@ -26,6 +31,9 @@ export default function SaleInvoicePage() {
   const { saleInvoices, addSaleInvoice, updateSaleInvoice, deleteSaleInvoice, customers, workOrders, fetchCustomers, fetchWorkOrders, fetchSaleInvoices } = useSalesStore()
   useEffect(() => { fetchCustomers(); fetchWorkOrders(); fetchSaleInvoices() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -33,20 +41,21 @@ export default function SaleInvoicePage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
 
-  const customerOpts = customers.map((c) => ({ value: c.customerName, label: c.customerName }))
+  const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
   const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: w.workOrderBatchNumber }))
 
   const filtered = useMemo(() => {
-    if (!search) return saleInvoices
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return saleInvoices.filter(
       (r) =>
-        r.invoiceNumber.toLowerCase().includes(q) ||
-        r.customerName.toLowerCase().includes(q) ||
-        (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
-        (r.partNumberName || '').toLowerCase().includes(q)
+        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          r.invoiceNumber.toLowerCase().includes(q) ||
+          r.customerName.toLowerCase().includes(q) ||
+          (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
+          (r.partNumberName || '').toLowerCase().includes(q))
     )
-  }, [saleInvoices, search])
+  }, [saleInvoices, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -110,6 +119,11 @@ function openView(item: SaleInvoice) {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -124,31 +138,35 @@ function openView(item: SaleInvoice) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search invoices..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search invoices..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching invoices found' : 'No records yet. Click "Create New" to add an invoice.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Invoice Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order/Batch No</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number/Name</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number/Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Amount</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.invoiceNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
@@ -169,6 +187,7 @@ function openView(item: SaleInvoice) {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -187,17 +206,24 @@ function openView(item: SaleInvoice) {
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="siInvoiceNo" label="Invoice Number *" placeholder="e.g. INV-001" value={form.invoiceNumber} onChange={(e) => setVal('invoiceNumber', e.target.value)} error={errors.invoiceNumber} />
           <Input id="siDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} />
-          {customers.length > 0 ? (
-            <Select id="siCustomer" label="Customer Name *" options={customerOpts} placeholder="Select customer..." value={form.customerName} onChange={(e) => setVal('customerName', e.target.value)} error={errors.customerName} />
-          ) : (
-            <Input id="siCustomer" label="Customer Name *" placeholder="No customers yet, type manually" value={form.customerName} onChange={(e) => setVal('customerName', e.target.value)} error={errors.customerName} />
-          )}
+          <div className="col-span-2">
+            <SearchableSelect
+              id="siCustomer"
+              label="Customer Name *"
+              placeholder={customers.length > 0 ? 'Type at least 1 letter to search customers...' : 'No customers yet'}
+              options={customerOpts}
+              value={form.customerName}
+              onChange={(v) => setVal('customerName', v)}
+              error={errors.customerName}
+              maxResults={20}
+            />
+          </div>
           {workOrders.length > 0 ? (
             <Select id="siWO" label="Work Order / Batch Number" options={woOpts} placeholder="Select work order..." value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} />
           ) : (
             <Input id="siWO" label="Work Order / Batch Number" placeholder="No work orders yet, type manually" value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} />
           )}
-          <Input id="siPart" label="Part Number / Name" placeholder="e.g. BRK-001 / Brake Pad" value={form.partNumberName} onChange={(e) => setVal('partNumberName', e.target.value)} />
+          <Input id="siPart" label="Product Number / Name" placeholder="e.g. PRD-001 / iPhone" value={form.partNumberName} />
           <Input id="siQty" label="Quantity" type="number" placeholder="e.g. 10" value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} />
           <Input id="siAmount" label="Amount" type="number" step="0.01" placeholder="e.g. 2500.00" value={form.amount ?? ''} onChange={(e) => setVal('amount', e.target.value ? parseFloat(e.target.value) : null)} />
         </div>

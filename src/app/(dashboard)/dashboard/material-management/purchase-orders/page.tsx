@@ -5,32 +5,39 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
-import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
-import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine } from '@/types'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
+import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
+import { inDateRange, fmtQty } from '@/lib/utils'
+import * as api from '@/lib/api'
+import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine, POTerm } from '@/types'
 
 interface LineForm {
-  key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string
+  key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string; note: string
 }
 
 interface FormData {
   poNumber: string; date: string; supplierId: string; supplierName: string
   supplierReference: string; supplierReferenceDate: string; currency: string
-  notes: string; termsConditions: string; lines: LineForm[]
+  selectedTermIds: string[]; lines: LineForm[]
 }
 type Errors = Record<string, string>
 
 const emptyLine = (): LineForm => ({
   key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-  partNumber: '', description: '', revision: '', quantity: null, requiredDate: '',
+  partNumber: '', description: '', revision: '', quantity: null, requiredDate: '', note: '',
 })
+
+const today = () => new Date().toISOString().slice(0, 10)
 
 const emptyForm: FormData = {
   poNumber: '', date: '', supplierId: '', supplierName: '',
   supplierReference: '', supplierReferenceDate: '', currency: '',
-  notes: '', termsConditions: '', lines: [emptyLine()],
+  selectedTermIds: [], lines: [emptyLine()],
 }
 
 const currencies = [
@@ -42,17 +49,23 @@ const currencies = [
 
 export default function PurchaseOrderPage() {
   const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
-  useEffect(() => { fetchSuppliers(); fetchPurchaseOrders() }, [])
+  const [poTerms, setPoTerms] = useState<POTerm[]>([])
+  useEffect(() => {
+    fetchSuppliers(); fetchPurchaseOrders()
+    api.getPOTerms().then((res) => setPoTerms(res.data as unknown as POTerm[])).catch(() => {})
+  }, [])
   const [search, setSearch] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
+  const [form, setForm] = useState<FormData>({ ...emptyForm, date: today(), lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [lineKeyCounter, setLineKeyCounter] = useState(0)
 
-  const supplierOpts = suppliers.map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
+  const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
 
   const tableRows = useMemo(() => {
     if (!purchaseOrders.length || !purchaseOrderLines.length) return []
@@ -65,16 +78,18 @@ export default function PurchaseOrderPage() {
   }, [purchaseOrders, purchaseOrderLines])
 
   const filtered = useMemo(() => {
-    if (!search) return tableRows
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
+    const applyDateFilter = dateFrom && dateTo
     return tableRows.filter(
       (r) =>
-        r.poNumber.toLowerCase().includes(q) ||
-        r.supplierName.toLowerCase().includes(q) ||
-        (r.line?.partNumber || '').toLowerCase().includes(q) ||
-        (r.line?.description || '').toLowerCase().includes(q)
+        (!applyDateFilter || inDateRange(r.date, dateFrom, dateTo)) &&
+        (!q ||
+          r.poNumber.toLowerCase().includes(q) ||
+          r.supplierName.toLowerCase().includes(q) ||
+          (r.line?.partNumber || '').toLowerCase().includes(q) ||
+          (r.line?.description || '').toLowerCase().includes(q))
     )
-  }, [tableRows, search])
+  }, [tableRows, search, dateFrom, dateTo])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -90,7 +105,7 @@ export default function PurchaseOrderPage() {
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, lines: [emptyLine()] })
+    setForm({ ...emptyForm, date: today(), lines: [emptyLine()] })
     setErrors({})
     setEditId(null)
     setShowForm(true)
@@ -100,16 +115,16 @@ export default function PurchaseOrderPage() {
     setMode('edit')
     const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === item.id)
     setForm({
-      poNumber: item.poNumber, date: item.date || '',
+      poNumber: item.poNumber, date: item.date || today(),
       supplierId: item.supplierId, supplierName: item.supplierName,
       supplierReference: item.supplierReference || '',
       supplierReferenceDate: item.supplierReferenceDate || '',
-      currency: item.currency || '', notes: item.notes || '',
-      termsConditions: item.termsConditions || '',
+      currency: item.currency || '',
+      selectedTermIds: item.selectedTermIds || [],
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
-            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '',
+            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
           }))
         : [emptyLine()],
     })
@@ -122,16 +137,16 @@ export default function PurchaseOrderPage() {
     setMode('view')
     const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === item.id)
     setForm({
-      poNumber: item.poNumber, date: item.date || '',
+      poNumber: item.poNumber, date: item.date || today(),
       supplierId: item.supplierId, supplierName: item.supplierName,
       supplierReference: item.supplierReference || '',
       supplierReferenceDate: item.supplierReferenceDate || '',
-      currency: item.currency || '', notes: item.notes || '',
-      termsConditions: item.termsConditions || '',
+      currency: item.currency || '',
+      selectedTermIds: item.selectedTermIds || [],
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
-            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '',
+            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
           }))
         : [emptyLine()],
     })
@@ -149,17 +164,18 @@ export default function PurchaseOrderPage() {
       supplierId: form.supplierId, supplierName: form.supplierName,
       supplierReference: form.supplierReference || null,
       supplierReferenceDate: form.supplierReferenceDate || null,
-      currency: form.currency || null, notes: form.notes || null,
-      termsConditions: form.termsConditions || null,
+      currency: form.currency || null, notes: null,
+      selectedTermIds: form.selectedTermIds,
     }
     const lines = form.lines.map((l) => ({
       partNumber: l.partNumber, description: l.description || null,
       revision: l.revision || null, quantity: l.quantity!, requiredDate: l.requiredDate || null,
+      note: l.note || null,
     }))
     if (editId) {
-      updatePurchaseOrder(editId, { header, lines })
+      updatePurchaseOrder(editId, { header, lines, termIds: form.selectedTermIds })
     } else {
-      addPurchaseOrder({ header, lines })
+      addPurchaseOrder({ header, lines, termIds: form.selectedTermIds })
     }
     setShowForm(false)
   }
@@ -199,6 +215,20 @@ export default function PurchaseOrderPage() {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  function toggleTerm(termId: string) {
+    setForm((prev) => ({
+      ...prev,
+      selectedTermIds: prev.selectedTermIds.includes(termId)
+        ? prev.selectedTermIds.filter((t) => t !== termId)
+        : [...prev.selectedTermIds, termId],
+    }))
+  }
+
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -213,18 +243,22 @@ export default function PurchaseOrderPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search POs..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search POs..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching POs found' : 'No records yet. Click "Create New" to add a PO.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">PO No</th>
@@ -233,12 +267,16 @@ export default function PurchaseOrderPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Ordered</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Delivered</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Required Date</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Order Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Note</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((r) => (
+                  {paged.map((r) => (
                     <tr key={`${r.id}-${r.line?.id || 'header'}`} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{r.poNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{r.date || '-'}</td>
@@ -246,8 +284,24 @@ export default function PurchaseOrderPage() {
                       <td className="px-3 py-2 text-text-muted">{r.line?.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{r.line?.description || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{r.line?.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.quantity ?? '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{fmtQty(r.line?.quantity) || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(r.line?.received) || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">
+                        {r.line?.pending != null && r.line.pending > 0 ? (
+                          <span className="text-error">{fmtQty(r.line.pending)}</span>
+                        ) : (fmtQty(r.line?.pending) || '-')}
+                      </td>
                       <td className="px-3 py-2 text-text-muted">{r.line?.requiredDate || '-'}</td>
+                      <td className="px-3 py-2">
+                        {r.deliveryStatus === 'complete' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success/10 text-success">Completed</span>
+                        ) : r.deliveryStatus === 'partial' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning/10 text-warning">Partial</span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-text-muted/10 text-text-muted">Open</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-text-muted">{r.line?.note || '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -260,6 +314,7 @@ export default function PurchaseOrderPage() {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -280,13 +335,20 @@ export default function PurchaseOrderPage() {
           <div>
             <h3 className="text-xs font-semibold text-text-primary mb-3">Header</h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              {supplierOpts.length > 0 ? (
-                <Select id="poSupplier" label="Supplier Name *" options={supplierOpts} placeholder="Select supplier..." value={form.supplierId} onChange={(e) => handleSupplierChange(e.target.value)} error={errors.supplierId} />
-              ) : (
-                <Input id="poSupplier" label="Supplier Name *" placeholder="No suppliers yet" disabled value={form.supplierName} />
-              )}
+              <div className="col-span-2">
+                <SearchableSelect
+                  id="poSupplier"
+                  label="Supplier Name *"
+                  placeholder={suppliers.length > 0 ? 'Type at least 1 letter to search suppliers...' : 'No suppliers yet'}
+                  options={supplierOpts}
+                  value={form.supplierId}
+                  onChange={(v) => handleSupplierChange(v)}
+                  error={errors.supplierId}
+                  maxResults={20}
+                />
+              </div>
               <Input id="poNumber" label="Purchase Order No *" placeholder="e.g. PO-001" value={form.poNumber} onChange={(e) => setVal('poNumber', e.target.value)} error={errors.poNumber} />
-              <Input id="poDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} />
+              <Input id="poDate" label="Date" type="date" value={form.date} readOnly />
               <Input id="poSuppRef" label="Supplier Reference" placeholder="e.g. REF-001" value={form.supplierReference} onChange={(e) => setVal('supplierReference', e.target.value)} />
               <Input id="poSuppRefDate" label="Supplier Reference Date" type="date" value={form.supplierReferenceDate} onChange={(e) => setVal('supplierReferenceDate', e.target.value)} />
               <Select id="poCurrency" label="Currency" options={currencies} placeholder="Select currency..." value={form.currency} onChange={(e) => setVal('currency', e.target.value)} />
@@ -312,6 +374,7 @@ export default function PurchaseOrderPage() {
                     <Input id={`line-rev-${line.key}`} label="Revision" placeholder="e.g. Rev A" value={line.revision} onChange={(e) => updateLine(line.key, 'revision', e.target.value)} />
                     <Input id={`line-qty-${line.key}`} label="Quantity *" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => updateLine(line.key, 'quantity', e.target.value ? parseFloat(e.target.value) : null)} />
                     <Input id={`line-reqdate-${line.key}`} label="Required Date" type="date" value={line.requiredDate} onChange={(e) => updateLine(line.key, 'requiredDate', e.target.value)} />
+                    <Input id={`line-note-${line.key}`} label="Note" placeholder="Note for this item..." value={line.note} onChange={(e) => updateLine(line.key, 'note', e.target.value)} />
                   </div>
                 </div>
               ))}
@@ -320,24 +383,24 @@ export default function PurchaseOrderPage() {
 
           <div>
             <h3 className="text-xs font-semibold text-text-primary mb-3">Terms & Conditions</h3>
-            <textarea
-              id="termsConditions"
-              className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-sm transition-colors text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary resize-y min-h-[60px]"
-              placeholder="Enter terms and conditions..."
-              value={form.termsConditions}
-              onChange={(e) => setVal('termsConditions', e.target.value)}
-            />
-          </div>
-
-          <div>
-            <h3 className="text-xs font-semibold text-text-primary mb-3">Notes</h3>
-            <textarea
-              id="poNotes"
-              className="block w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-sm transition-colors text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary resize-y min-h-[60px]"
-              placeholder="Additional notes..."
-              value={form.notes}
-              onChange={(e) => setVal('notes', e.target.value)}
-            />
+            {poTerms.length === 0 ? (
+              <p className="text-xs text-text-muted">No terms & conditions defined. Add them under Setting → Purchase Order Terms.</p>
+            ) : (
+              <div className="space-y-2">
+                {poTerms.map((term) => (
+                  <label key={term.id} className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border bg-surface cursor-pointer hover:bg-sidebar-hover transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={form.selectedTermIds.includes(term.id)}
+                      onChange={() => toggleTerm(term.id)}
+                      disabled={mode === 'view'}
+                      className="mt-0.5 w-4 h-4 accent-[var(--color-primary)]"
+                    />
+                    <span className="text-sm text-text-primary">{term.text}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </SlidePanel>

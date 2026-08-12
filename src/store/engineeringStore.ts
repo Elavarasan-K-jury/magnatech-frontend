@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ProductDetail, PartDetail, BOM, EngineeringChangeNote, ProcessDetail, ProcessMachineMapping } from '@/types'
+import type { ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping } from '@/types'
 import * as api from '@/lib/api'
 
 interface EngineeringStore {
@@ -30,9 +30,11 @@ interface EngineeringStore {
   updateBOM: (id: string, data: Partial<BOM>) => Promise<void>
   deleteBOM: (id: string) => Promise<void>
 
-  addECN: (data: Omit<EngineeringChangeNote, 'id' | 'createdAt' | 'updatedAt'>) => Promise<EngineeringChangeNote>
-  updateECN: (id: string, data: Partial<EngineeringChangeNote>) => Promise<void>
+  addECN: (data: EngineeringChangeNoteInput) => Promise<EngineeringChangeNote>
+  updateECN: (id: string, data: Partial<EngineeringChangeNoteInput>) => Promise<void>
   deleteECN: (id: string) => Promise<void>
+  approveECN: (id: string) => Promise<void>
+  updateECNActionStatus: (ecnId: string, actionId: string, status: string) => Promise<void>
 
   addProcessDetail: (data: Omit<ProcessDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProcessDetail>
   updateProcessDetail: (id: string, data: Partial<ProcessDetail>) => Promise<void>
@@ -120,7 +122,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   },
 
   addECN: async (data) => {
-    const record = await api.createEcn(data as Partial<EngineeringChangeNote>)
+    const record = await api.createEcn(data)
     set((s) => ({ ecns: [...s.ecns, record] }))
     return record
   },
@@ -131,6 +133,14 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   deleteECN: async (id) => {
     await api.deleteEcn(id)
     set((s) => ({ ecns: s.ecns.filter((e) => e.id !== id) }))
+  },
+  approveECN: async (id) => {
+    const record = await api.approveEcn(id)
+    set((s) => ({ ecns: s.ecns.map((e) => (e.id === id ? record : e)) }))
+  },
+  updateECNActionStatus: async (ecnId, actionId, status) => {
+    const record = await api.updateEcnActionStatus(ecnId, actionId, status)
+    set((s) => ({ ecns: s.ecns.map((e) => (e.id === ecnId ? record : e)) }))
   },
 
   addProcessDetail: async (data) => {

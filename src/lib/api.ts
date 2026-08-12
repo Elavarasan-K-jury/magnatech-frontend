@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, StockRegister, MaterialIssue, RejectionReturn } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, StockRegister, MaterialIssue, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats } from '@/types'
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -442,6 +442,51 @@ export async function deleteMaterialInward(id: string) {
   await api.delete(`/materials/material-inward/${id}`)
 }
 
+export async function getPurchaseInwardList(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/purchase-inward', { params })
+  return data as ApiResponse<PurchaseInward[]>
+}
+
+export async function createPurchaseInward(payload: {
+  purchaseOrderId: string
+  supplierId?: string | null
+  supplierName: string
+  orderNumber: string
+  dcReference?: string | null
+  dcDate?: string | null
+  notes?: string | null
+  lines: { purchaseOrderLineId?: string | null; partNumber?: string | null; description?: string | null; revision?: string | null; quantityOrdered?: number | null; quantityReceived: number; requiredDate?: string | null }[]
+}) {
+  const { data } = await api.post('/materials/purchase-inward', payload)
+  return data.data as PurchaseInward
+}
+
+export async function updatePurchaseInward(id: string, payload: Partial<Parameters<typeof createPurchaseInward>[0]>) {
+  const { data } = await api.put(`/materials/purchase-inward/${id}`, payload)
+  return data.data as PurchaseInward
+}
+
+export async function deletePurchaseInward(id: string) {
+  await api.delete(`/materials/purchase-inward/${id}`)
+}
+
+export interface InspectionLinePayload {
+  purchaseInwardLineId: string
+  quantityAccepted: number
+  quantityRejected: number
+  rejectionReason?: string | null
+}
+
+export async function inspectPurchaseInward(id: string, payload: { inspectedBy: string; lines: InspectionLinePayload[] }) {
+  const { data } = await api.patch(`/materials/purchase-inward/${id}/inspection`, payload)
+  return data.data as PurchaseInward
+}
+
+export async function returnPurchaseInwardLines(id: string, payload: { returnedBy: string; lines: { purchaseInwardLineId: string; denote: string; quantityReturned: number; reason?: string | null }[] }) {
+  const { data } = await api.post(`/materials/purchase-inward/${id}/return`, payload)
+  return data.data as PurchaseInward
+}
+
 export async function getQuarantineReviews(params?: Record<string, string>) {
   const { data } = await api.get('/materials/quarantine-review', { params })
   return data as ApiResponse<QuarantineReview[]>
@@ -769,6 +814,25 @@ export async function getMaterialIssues(params?: Record<string, string>) {
   return data as ApiResponse<MaterialIssue[]>
 }
 
+export async function getMaterialRequirements(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/material-requirements', { params })
+  return data as ApiResponse<MaterialRequirement[]>
+}
+
+export async function createMaterialRequirement(payload: Partial<MaterialRequirement>) {
+  const { data } = await api.post('/materials/material-requirements', payload)
+  return data.data as MaterialRequirement
+}
+
+export async function updateMaterialRequirement(id: string, payload: Partial<MaterialRequirement>) {
+  const { data } = await api.put(`/materials/material-requirements/${id}`, payload)
+  return data.data as MaterialRequirement
+}
+
+export async function deleteMaterialRequirement(id: string) {
+  await api.delete(`/materials/material-requirements/${id}`)
+}
+
 export async function getMaterialIssue(id: string) {
   const { data } = await api.get(`/materials/material-issues/${id}`)
   return data.data as MaterialIssue
@@ -904,18 +968,28 @@ export async function getEcn(id: string) {
   return data.data as EngineeringChangeNote
 }
 
-export async function createEcn(payload: Partial<EngineeringChangeNote>) {
+export async function createEcn(payload: EngineeringChangeNoteInput) {
   const { data } = await api.post('/engineering/ecns', payload)
   return data.data as EngineeringChangeNote
 }
 
-export async function updateEcn(id: string, payload: Partial<EngineeringChangeNote>) {
+export async function updateEcn(id: string, payload: Partial<EngineeringChangeNoteInput>) {
   const { data } = await api.put(`/engineering/ecns/${id}`, payload)
   return data.data as EngineeringChangeNote
 }
 
 export async function deleteEcn(id: string) {
   await api.delete(`/engineering/ecns/${id}`)
+}
+
+export async function approveEcn(id: string) {
+  const { data } = await api.post(`/engineering/ecns/${id}/approve`)
+  return data.data as EngineeringChangeNote
+}
+
+export async function updateEcnActionStatus(ecnId: string, actionId: string, status: string) {
+  const { data } = await api.put(`/engineering/ecns/${ecnId}/actions/${actionId}/status`, { status })
+  return data.data as EngineeringChangeNote
 }
 
 /* ─────────── ENGINEERING - PROCESS DETAILS ─────────── */
@@ -1072,6 +1146,32 @@ export async function updateFixtureDetail(id: string, payload: Partial<FixtureDe
 
 export async function deleteFixtureDetail(id: string) {
   await api.delete(`/production/fixture-details/${id}`)
+}
+
+/* ─────────── PRODUCTION - BATCHES ─────────── */
+
+export async function getProductionBatches(params?: Record<string, string>) {
+  const { data } = await api.get('/production/batches', { params })
+  return data as ApiResponse<ProductionBatch[]>
+}
+
+export async function getProductionBatch(id: string) {
+  const { data } = await api.get(`/production/batches/${id}`)
+  return data.data as ProductionBatch
+}
+
+export async function createProductionBatch(payload: Partial<ProductionBatch>) {
+  const { data } = await api.post('/production/batches', payload)
+  return data.data as ProductionBatch
+}
+
+export async function updateProductionBatch(id: string, payload: Partial<ProductionBatch>) {
+  const { data } = await api.put(`/production/batches/${id}`, payload)
+  return data.data as ProductionBatch
+}
+
+export async function deleteProductionBatch(id: string) {
+  await api.delete(`/production/batches/${id}`)
 }
 
 /* ─────────── MAINTENANCE - MACHINES ─────────── */
@@ -1384,6 +1484,83 @@ export async function updateCalibrationPlan(id: string, payload: Partial<Calibra
 
 export async function deleteCalibrationPlan(id: string) {
   await api.delete(`/quality/calibration-plans/${id}`)
+}
+
+/* ─────────── SETTINGS - SUPPLIER SCOPES ─────────── */
+
+export async function getSupplierScopes(params?: Record<string, string>) {
+  const { data } = await api.get('/settings/supplier-scopes', { params })
+  return data as ApiResponse<SupplierScope[]>
+}
+
+export async function getSupplierScope(id: string) {
+  const { data } = await api.get(`/settings/supplier-scopes/${id}`)
+  return data.data as SupplierScope
+}
+
+export async function createSupplierScope(payload: Partial<SupplierScope>) {
+  const { data } = await api.post('/settings/supplier-scopes', payload)
+  return data.data as SupplierScope
+}
+
+export async function updateSupplierScope(id: string, payload: Partial<SupplierScope>) {
+  const { data } = await api.put(`/settings/supplier-scopes/${id}`, payload)
+  return data.data as SupplierScope
+}
+
+export async function deleteSupplierScope(id: string) {
+  await api.delete(`/settings/supplier-scopes/${id}`)
+}
+
+/* ─────────── SETTINGS - CUSTOMER SEGMENTS ─────────── */
+
+export async function getCustomerSegments(params?: Record<string, string>) {
+  const { data } = await api.get('/settings/customer-segments', { params })
+  return data as ApiResponse<CustomerSegment[]>
+}
+
+export async function getCustomerSegment(id: string) {
+  const { data } = await api.get(`/settings/customer-segments/${id}`)
+  return data.data as CustomerSegment
+}
+
+export async function createCustomerSegment(payload: Partial<CustomerSegment>) {
+  const { data } = await api.post('/settings/customer-segments', payload)
+  return data.data as CustomerSegment
+}
+
+export async function updateCustomerSegment(id: string, payload: Partial<CustomerSegment>) {
+  const { data } = await api.put(`/settings/customer-segments/${id}`, payload)
+  return data.data as CustomerSegment
+}
+
+export async function deleteCustomerSegment(id: string) {
+  await api.delete(`/settings/customer-segments/${id}`)
+}
+
+export async function getMaterialStats(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/stats', { params })
+  return data.data as MaterialStats
+}
+
+export async function getSalesStats(params?: Record<string, string>) {
+  const { data } = await api.get('/sales/stats', { params })
+  return data.data as SalesStats
+}
+
+export async function getEngineeringStats(params?: Record<string, string>) {
+  const { data } = await api.get('/engineering/stats', { params })
+  return data.data as EngineeringStats
+}
+
+export async function getProductionStats(params?: Record<string, string>) {
+  const { data } = await api.get('/production/stats', { params })
+  return data.data as ProductionStats
+}
+
+export async function getQualityStats(params?: Record<string, string>) {
+  const { data } = await api.get('/quality/stats', { params })
+  return data.data as QualityStats
 }
 
 export default api

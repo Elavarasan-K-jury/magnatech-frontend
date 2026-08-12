@@ -1,6 +1,63 @@
 import { create } from 'zustand'
-import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, Vendor } from '@/types'
+import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, Vendor, PurchaseOrder, PurchaseInward } from '@/types'
 import * as api from '@/lib/api'
+
+function mapPO(po: PurchaseOrder): MaterialPurchaseOrder {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    date: po.poDate || null,
+    supplierId: po.supplierId,
+    supplierName: po.supplier?.name || '',
+    supplierReference: po.supplierReference || null,
+    supplierReferenceDate: po.supplierReferenceDate || null,
+    currency: po.currency || null,
+    notes: po.notes || null,
+    status: po.status || 'draft',
+    deliveryStatus: po.deliveryStatus || 'open',
+    selectedTermIds: (po.termSelections || []).map((ts) => ts.termId),
+    createdAt: po.createdAt,
+    updatedAt: po.updatedAt,
+  }
+}
+
+function mapPOLine(po: PurchaseOrder): MaterialPurchaseOrderLine[] {
+  const items = po.lines && po.lines.length > 0 ? po.lines : (po.items || [])
+  return items.map((it) => ({
+    id: it.id || `${po.id}-${it.description || ''}-${it.quantity}`,
+    purchaseOrderId: po.id,
+    partNumber: it.partNumber || '',
+    description: it.description || null,
+    revision: it.revision || null,
+    quantity: it.quantity,
+    requiredDate: it.requiredDate || null,
+    note: it.note || null,
+    received: it.received,
+    pending: it.pending,
+    fullyDelivered: it.fullyDelivered,
+  }))
+}
+
+function toPO(header: Partial<MaterialPurchaseOrder>, lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[], termIds?: string[]) {
+  return {
+    poNumber: header.poNumber,
+    supplierId: header.supplierId,
+    poDate: header.date || null,
+    supplierReference: header.supplierReference || null,
+    supplierReferenceDate: header.supplierReferenceDate || null,
+    currency: header.currency || 'Rs',
+    notes: header.notes || null,
+    items: lines.map((l) => ({
+      partNumber: l.partNumber,
+      description: l.description || null,
+      revision: l.revision || null,
+      quantity: l.quantity,
+      requiredDate: l.requiredDate || null,
+      note: l.note || null,
+    })),
+    termIds: termIds || [],
+  }
+}
 
 interface MaterialStore {
   suppliers: SupplierDetail[]
@@ -23,15 +80,16 @@ interface MaterialStore {
   updateSupplier: (id: string, data: Partial<SupplierDetail>) => Promise<void>
   deleteSupplier: (id: string) => Promise<void>
 
-  addPurchaseOrder: (data: { header: Omit<MaterialPurchaseOrder, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[] }) => Promise<MaterialPurchaseOrder>
-  updatePurchaseOrder: (id: string, data: { header: Partial<MaterialPurchaseOrder>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[] }) => Promise<void>
+  addPurchaseOrder: (data: { header: Omit<MaterialPurchaseOrder, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[]; termIds?: string[] }) => Promise<MaterialPurchaseOrder>
+  updatePurchaseOrder: (id: string, data: { header: Partial<MaterialPurchaseOrder>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[]; termIds?: string[] }) => Promise<void>
   deletePurchaseOrder: (id: string) => Promise<void>
 
   addMaterialInward: (data: Omit<MaterialInwardRecord, 'id' | 'createdAt' | 'updatedAt'>) => Promise<MaterialInwardRecord>
   updateMaterialInward: (id: string, data: Partial<MaterialInwardRecord>) => Promise<void>
   deleteMaterialInward: (id: string) => Promise<void>
+  inspectPurchaseInward: (id: string, payload: { inspectedBy: string; lines: { purchaseInwardLineId: string; quantityAccepted: number; quantityRejected: number; rejectionReason?: string | null }[] }) => Promise<PurchaseInward>
 
-  addStockRegister: (data: Omit<StockRegister, 'id' | 'createdAt' | 'updatedAt'>) => Promise<StockRegister>
+  addStockRegister: (data: Omit<StockRegister, 'id' | 'createdAt' | 'updatedAt' | 'lastUpdated'>) => Promise<StockRegister>
   updateStockRegister: (id: string, data: Partial<StockRegister>) => Promise<void>
   deleteStockRegister: (id: string) => Promise<void>
 
@@ -60,20 +118,25 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       id: v.id, supplierName: v.name, supplierId: v.code,
       contactPerson1: v.contactPerson || '', contactPerson2: null,
       phone1: v.phone || '', phone2: null,
-      addressLine1: v.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      addressLine1: v.addressLine1 || v.address || '', addressLine2: v.addressLine2 || '',
+      addressLine3: v.addressLine3 || '', addressLine4: v.addressLine4 || '',
       gstinNo: v.taxId || null, panNo: null,
       gstDocUrl: v.gstDocUrl || null, panDocUrl: v.panDocUrl || null,
-      isSupplierActive: v.status !== 'inactive', supplierScope: '',
+      registrationFormUrl: v.registrationFormUrl || null,
+      isSupplierActive: v.isActive !== false, supplierScope: '',
       createdAt: v.createdAt, updatedAt: v.updatedAt,
     })) as SupplierDetail[]
     set({ suppliers: mapped })
   },
   fetchPurchaseOrders: async (params) => {
     const res = await api.getPurchaseOrders(params)
-    set({ purchaseOrders: res.data as unknown as MaterialPurchaseOrder[], purchaseOrderLines: [] })
+    const data = res.data as unknown as PurchaseOrder[]
+    const POs = data.map(mapPO)
+    const lines = data.flatMap(mapPOLine)
+    set({ purchaseOrders: POs, purchaseOrderLines: lines })
   },
   fetchMaterialInwards: async (params) => {
-    const res = await api.getMaterialInward(params)
+    const res = await api.getPurchaseInwardList(params)
     set({ materialInwards: res.data as unknown as MaterialInwardRecord[] })
   },
   fetchStockRegister: async (params) => {
@@ -95,9 +158,14 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       contactPerson: data.contactPerson1 || undefined,
       phone: data.phone1 || undefined,
       address: data.addressLine1 || undefined,
+      addressLine1: data.addressLine1 || undefined,
+      addressLine2: data.addressLine2 || undefined,
+      addressLine3: data.addressLine3 || undefined,
+      addressLine4: data.addressLine4 || undefined,
       taxId: data.gstinNo || undefined,
       gstDocUrl: data.gstDocUrl || undefined,
       panDocUrl: data.panDocUrl || undefined,
+      registrationFormUrl: data.registrationFormUrl || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.createVendor(payload as any)
@@ -105,10 +173,12 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       id: record.id, supplierName: record.name, supplierId: record.code,
       contactPerson1: record.contactPerson || '', contactPerson2: null,
       phone1: record.phone || '', phone2: null,
-      addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      addressLine1: record.addressLine1 || record.address || '', addressLine2: record.addressLine2 || '',
+      addressLine3: record.addressLine3 || '', addressLine4: record.addressLine4 || '',
       gstinNo: record.taxId || null, panNo: null,
       gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
-      isSupplierActive: record.status !== 'inactive', supplierScope: '',
+      registrationFormUrl: record.registrationFormUrl || null,
+      isSupplierActive: record.isActive !== false, supplierScope: '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
     set((s) => ({ suppliers: [...s.suppliers, mapped] }))
@@ -120,9 +190,14 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       contactPerson: data.contactPerson1 || undefined,
       phone: data.phone1 || undefined,
       address: data.addressLine1 || undefined,
+      addressLine1: data.addressLine1 || undefined,
+      addressLine2: data.addressLine2 || undefined,
+      addressLine3: data.addressLine3 || undefined,
+      addressLine4: data.addressLine4 || undefined,
       taxId: data.gstinNo || undefined,
       gstDocUrl: data.gstDocUrl || undefined,
       panDocUrl: data.panDocUrl || undefined,
+      registrationFormUrl: data.registrationFormUrl || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.updateVendor(id, payload as any)
@@ -130,10 +205,12 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       id: record.id, supplierName: record.name, supplierId: record.code,
       contactPerson1: record.contactPerson || '', contactPerson2: null,
       phone1: record.phone || '', phone2: null,
-      addressLine1: record.address || '', addressLine2: null, addressLine3: null, addressLine4: null,
+      addressLine1: record.addressLine1 || record.address || '', addressLine2: record.addressLine2 || '',
+      addressLine3: record.addressLine3 || '', addressLine4: record.addressLine4 || '',
       gstinNo: record.taxId || null, panNo: null,
       gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
-      isSupplierActive: record.status !== 'inactive', supplierScope: '',
+      registrationFormUrl: record.registrationFormUrl || null,
+      isSupplierActive: record.isActive !== false, supplierScope: '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
     set((s) => ({ suppliers: s.suppliers.map((c) => (c.id === id ? mapped : c)) }))
@@ -144,13 +221,21 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   },
 
   addPurchaseOrder: async (data) => {
-    const po = await api.createPurchaseOrder(data as any)
-    set((s) => ({ purchaseOrders: [...s.purchaseOrders, po as unknown as MaterialPurchaseOrder] }))
-    return po as unknown as MaterialPurchaseOrder
+    const payload = toPO(data.header, data.lines, data.termIds)
+    const po = (await api.createPurchaseOrder(payload as any)) as unknown as PurchaseOrder
+    set((s) => ({
+      purchaseOrders: [...s.purchaseOrders.filter((p) => p.id !== po.id), mapPO(po)],
+      purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== po.id), ...mapPOLine(po)],
+    }))
+    return mapPO(po)
   },
   updatePurchaseOrder: async (id, data) => {
-    const po = await api.updatePurchaseOrder(id, data as any)
-    set((s) => ({ purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? po as unknown as MaterialPurchaseOrder : p)) }))
+    const payload = toPO(data.header, data.lines, data.termIds)
+    const po = (await api.updatePurchaseOrder(id, payload as any)) as unknown as PurchaseOrder
+    set((s) => ({
+      purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? mapPO(po) : p)),
+      purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== id), ...mapPOLine(po)],
+    }))
   },
   deletePurchaseOrder: async (id) => {
     await api.deletePurchaseOrder(id)
@@ -158,17 +243,22 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   },
 
   addMaterialInward: async (data) => {
-    const record = await api.createMaterialInward(data as any)
+    const record = await api.createPurchaseInward(data as any)
     set((s) => ({ materialInwards: [...s.materialInwards, record as unknown as MaterialInwardRecord] }))
     return record as unknown as MaterialInwardRecord
   },
   updateMaterialInward: async (id, data) => {
-    const record = await api.updateMaterialInward(id, data as any)
+    const record = await api.updatePurchaseInward(id, data as any)
     set((s) => ({ materialInwards: s.materialInwards.map((m) => (m.id === id ? record as unknown as MaterialInwardRecord : m)) }))
   },
   deleteMaterialInward: async (id) => {
-    await api.deleteMaterialInward(id)
+    await api.deletePurchaseInward(id)
     set((s) => ({ materialInwards: s.materialInwards.filter((m) => m.id !== id) }))
+  },
+  inspectPurchaseInward: async (id, payload) => {
+    const record = await api.inspectPurchaseInward(id, payload)
+    set((s) => ({ materialInwards: s.materialInwards.map((m) => (m.id === id ? record as unknown as MaterialInwardRecord : m)) }))
+    return record
   },
 
   addStockRegister: async (data) => {

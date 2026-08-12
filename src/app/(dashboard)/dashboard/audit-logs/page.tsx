@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { useAuthStore } from '@/store/authStore'
 import { getLoginLogs, getDepartments } from '@/lib/api'
-import { Search, Filter, CalendarDays, Eye } from 'lucide-react'
+import { Filter, CalendarDays, Eye } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 
 type LoginLog = Awaited<ReturnType<typeof getLoginLogs>>[number]
 
@@ -22,6 +25,9 @@ export default function LoginLogsPage() {
   const [logs, setLogs] = useState<LoginLog[]>([])
   const [departments, setDepartments] = useState<Awaited<ReturnType<typeof getDepartments>>>([])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0])
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -49,11 +55,24 @@ export default function LoginLogsPage() {
     getDepartments().then(setDepartments)
   }, [])
 
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim()
+    return logs.filter(
+      (r) =>
+        inDateRange(r.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          (r.user?.firstName || '').toLowerCase().includes(q) ||
+          (r.user?.lastName || '').toLowerCase().includes(q) ||
+          (r.user?.email || '').toLowerCase().includes(q) ||
+          (r.user?.employeeCode || '').toLowerCase().includes(q))
+    )
+  }, [logs, search, dateFrom, dateTo, fyStart, fyEnd])
+
   if (!isSuperAdmin) {
     return <p className="text-text-muted">Access denied. Super admin only.</p>
   }
 
-  const grouped = logs.reduce<Record<string, { user: NonNullable<LoginLog['user']>; sessions: { loginAt: Date; logoutAt: Date | null }[] }>>((acc, log) => {
+  const grouped = filtered.reduce<Record<string, { user: NonNullable<LoginLog['user']>; sessions: { loginAt: Date; logoutAt: Date | null }[] }>>((acc, log) => {
     if (!log.user) return acc
     const key = log.userId
     if (!acc[key]) {
@@ -84,16 +103,17 @@ export default function LoginLogsPage() {
             className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-          <input
-            type="text"
-            placeholder="Search by name, email, or code..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        <FilterBar
+          searchPlaceholder="Search audit logs..."
+          searchValue={search}
+          onSearchChange={setSearch}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onDateFromChange={setDateFrom}
+          onDateToChange={setDateTo}
+          onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+          count={employees.length}
+        />
         <div className="relative min-w-[160px]">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
           <select
@@ -107,7 +127,6 @@ export default function LoginLogsPage() {
             ))}
           </select>
         </div>
-        <span className="text-xs text-text-muted">{employees.length} employees</span>
       </div>
 
       <div className="space-y-2">

@@ -84,9 +84,15 @@ export interface Vendor {
   email: string | null
   phone: string | null
   address: string | null
+  addressLine1: string | null
+  addressLine2: string | null
+  addressLine3: string | null
+  addressLine4: string | null
   taxId: string | null
   gstDocUrl: string | null
   panDocUrl: string | null
+  registrationFormUrl: string | null
+  isActive: boolean | null
   status: string
   createdAt: string
   updatedAt: string
@@ -139,10 +145,17 @@ export interface MaterialInward {
 
 export interface PurchaseOrderItem {
   id?: string
+  partNumber?: string
   description: string | null
+  revision?: string | null
   quantity: number
+  requiredDate?: string | null
+  note?: string | null
   unitPrice: number | null
   discount: number
+  received?: number
+  pending?: number
+  fullyDelivered?: boolean
 }
 
 export interface POTerm {
@@ -165,8 +178,10 @@ export interface PurchaseOrder {
   requiredDate: string | null
   notLaterDate: string | null
   items: PurchaseOrderItem[]
+  lines?: PurchaseOrderItem[]
   termSelections?: { id: string; termId: string; isChecked: boolean; term?: POTerm }[]
   status: string
+  deliveryStatus?: 'open' | 'partial' | 'complete'
   revision: number
   createdAt: string
   updatedAt: string
@@ -315,13 +330,17 @@ export interface CustomerOrder {
   orderNumber: string
   date: string | null
   customerName: string
+  quotationReference: string | null
+  productId: string | null
   partNumberName: string | null
   revision: string | null
   quantity: number | null
+  price: number | null
+  orderQuantity: number | null
+  agreedQuantity: number | null
+  agreedDate: string | null
   deliveryDate: string | null
-  invoiceNo: string | null
-  dispatchedQuantity: number | null
-  dispatchDate: string | null
+  requiredDate: string | null
   createdAt: string
   updatedAt: string
 }
@@ -330,6 +349,7 @@ export interface WorkOrder {
   id: string
   customerOrderId: string
   customerOrderNumber: string | null
+  productId: string | null
   date: string | null
   workOrderBatchNumber: string
   workOrderDate: string | null
@@ -363,6 +383,10 @@ export interface ProductDetail {
   drawingRevision: string | null
   processSheet: string | null
   processSheetRevision: string | null
+  approvalStatus: string
+  status: string | null
+  sourceOrderNumber: string | null
+  sourceCustomer: string | null
   createdAt: string
   updatedAt: string
 }
@@ -374,6 +398,8 @@ export interface PartDetail {
   revision: string | null
   drawingNo: string | null
   drawingRevision: string | null
+  make: string | null
+  manufacturing: string | null
   createdAt: string
   updatedAt: string
 }
@@ -389,8 +415,47 @@ export interface BOM {
   quantityRequired: number
   unit: string | null
   revision: string | null
+  componentRevision: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface EngineeringChangeAction {
+  id: string
+  ecnId: string
+  action: string
+  employeeId: string
+  employeeName: string | null
+  employeeDepartment: string | null
+  employeeRole: string | null
+  targetDate: string | null
+  sequenceNo: number
+  status: string
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface EngineeringChangeActionInput {
+  action: string
+  employeeId: string
+  employeeName: string | null
+  employeeDepartment: string | null
+  employeeRole: string | null
+  targetDate: string | null
+  status: string
+}
+
+export interface EngineeringChangeNoteInput {
+  ecnNo: string
+  date: string | null
+  productId: string
+  productNo: string
+  name: string | null
+  revision: string | null
+  ecnDetails: string | null
+  approvalStatus?: string
+  actions: EngineeringChangeActionInput[]
 }
 
 export interface EngineeringChangeNote {
@@ -402,7 +467,10 @@ export interface EngineeringChangeNote {
   name: string | null
   revision: string | null
   ecnDetails: string | null
-  partNumber: string | null
+  approvalStatus: string | null
+  approvedBy: string | null
+  approvedAt: string | null
+  actions: EngineeringChangeAction[]
   createdAt: string
   updatedAt: string
 }
@@ -412,8 +480,14 @@ export interface ProcessDetail {
   productId: string
   productNumber: string | null
   operationDetail: string
+  description: string | null
   revision: string | null
-  programNumber: string | null
+  ncProgram: string | null
+  fixtureUsed: string | null
+  toolList: string | null
+  machine: string | null
+  notes: string | null
+  operationImages: string[] | null
   setupTime: string | null
   machineTime: string | null
   createdAt: string
@@ -449,6 +523,7 @@ export interface SupplierDetail {
   panNo: string | null
   gstDocUrl: string | null
   panDocUrl: string | null
+  registrationFormUrl: string | null
   isSupplierActive: boolean
   supplierScope: string
   createdAt: string
@@ -463,6 +538,10 @@ export interface MaterialPurchaseOrderLine {
   revision: string | null
   quantity: number
   requiredDate: string | null
+  note: string | null
+  received?: number
+  pending?: number
+  fullyDelivered?: boolean
 }
 
 export interface MaterialPurchaseOrder {
@@ -475,7 +554,9 @@ export interface MaterialPurchaseOrder {
   supplierReferenceDate: string | null
   currency: string | null
   notes: string | null
-  termsConditions: string | null
+  status?: string
+  deliveryStatus?: 'open' | 'partial' | 'complete'
+  selectedTermIds: string[]
   createdAt: string
   updatedAt: string
 }
@@ -487,6 +568,7 @@ export interface MaterialInwardRecord {
   partNumber: string | null
   description: string | null
   revision: string | null
+  unit: string | null
   quantityOrdered: number | null
   quantityReceived: number | null
   dcReference: string | null
@@ -495,14 +577,53 @@ export interface MaterialInwardRecord {
   updatedAt: string
 }
 
+export interface PurchaseInwardLine {
+  id: string
+  purchaseInwardId: string
+  purchaseOrderLineId: string | null
+  partNumber: string | null
+  description: string | null
+  revision: string | null
+  quantityOrdered: number | null
+  quantityReceived: number | null
+  requiredDate: string | null
+  inspectionStatus?: string
+  quantityAccepted?: number | null
+  quantityRejected?: number | null
+  rejectionReason?: string | null
+  inspectedBy?: string | null
+  inspectedAt?: string | null
+  quantityReturned?: number | null
+  returnDenote?: string | null
+  returnedAt?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface PurchaseInward {
+  id: string
+  purchaseOrderId: string
+  supplierId: string | null
+  supplierName: string
+  orderNumber: string
+  dcReference: string | null
+  dcDate: string | null
+  status: string
+  notes: string | null
+  lines: PurchaseInwardLine[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface StockRegister {
   id: string
   partNumber: string
   description: string | null
-  revision: string | null
-  quantityIn: number | null
-  quantityOut: number | null
+  unit: string | null
   locationBin: string | null
+  currentStock: number
+  reorderLevel: number | null
+  lastUpdated: string | null
   createdAt: string
   updatedAt: string
 }
@@ -514,8 +635,29 @@ export interface MaterialIssue {
   partNumber: string
   description: string | null
   quantityIssued: number
-  issuedTo: string | null
+  issuedTo?: string | null
+  mrNumber?: string | null
+  mrRequirementId?: string | null
   remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MaterialRequirement {
+  id: string
+  mrNumber: string | null
+  workOrderId: string | null
+  workOrderBatchNumber: string | null
+  workOrderDate: string | null
+  productPartNo: string | null
+  productPartName: string | null
+  componentPartNo: string
+  componentPartName: string | null
+  unit: string | null
+  quantityRequired: number
+  quantityTotal: number
+  issuedQuantity: number
+  status: string
   createdAt: string
   updatedAt: string
 }
@@ -525,9 +667,13 @@ export interface RejectionReturn {
   rejectionNo: string
   date: string | null
   supplierName: string
+  orderNumber?: string | null
+  dcReference?: string | null
   partNumber: string
+  description?: string | null
   quantityRejected: number
   reason: string | null
+  purchaseInwardLineId?: string | null
   returnStatus: string
   createdAt: string
   updatedAt: string
@@ -538,22 +684,35 @@ export interface RouteCardLine {
   routeCardId: string
   sequenceNo: number
   operationDetail: string
+  description: string | null
+  fixtureUsed: string | null
+  toolList: string | null
   machineAssigned: string | null
   setupTime: string | null
   machineTime: string | null
+  ncProgram: string | null
+  operationImages: string[] | null
   status: string
+  acceptedQty: string | null
+  rejectedQty: string | null
+  rejectionRemarks: string | null
+  nonConformingQty: string | null
+  nonConformingRemarks: string | null
 }
 
 export interface RouteCard {
   id: string
   routeCardNo: string
   workOrderId: string
+  batchId: string | null
+  productId: string | null
   workOrderBatchNumber: string | null
   partNumberName: string | null
   revision: string | null
   dateCreated: string | null
   totalOperations: number
   status: string
+  lines?: RouteCardLine[]
   createdAt: string
   updatedAt: string
 }
@@ -571,6 +730,41 @@ export interface MachineSchedule {
   status: string
   createdAt: string
   updatedAt: string
+}
+
+export interface ProductionBatch {
+  id: string
+  workOrderId: string | null
+  productId: string
+  productNo: string | null
+  productName: string | null
+  batchNumber: string
+  seriesPrefix: string | null
+  seriesStart: string | null
+  seriesEnd: string | null
+  challanNumber: string | null
+  challanQuantity: string | null
+  batchQuantity: string | null
+  heatCode: string | null
+  committedDate: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProductionBatchInput {
+  workOrderId: string | null
+  productId: string
+  productNo: string | null
+  productName: string | null
+  batchNumber: string
+  seriesPrefix: string | null
+  seriesStart: string | null
+  seriesEnd: string | null
+  challanNumber: string | null
+  challanQuantity: string | null
+  batchQuantity: string | null
+  heatCode: string | null
+  committedDate: string | null
 }
 
 export interface LogEntry {
@@ -869,6 +1063,24 @@ export interface CalibrationPlan {
   updatedAt: string
 }
 
+export interface SupplierScope {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CustomerSegment {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string
@@ -898,4 +1110,75 @@ export interface AuthState {
   canManageRBAC: () => boolean
   isSuperAdmin: () => boolean
   hasModuleAccess: (modulePrefix: string) => boolean
+}
+
+export interface MonthCount {
+  month: string | null
+  count: number
+}
+
+export interface StatusCount {
+  status: string
+  count: number
+}
+
+export interface MaterialStats {
+  purchaseOrders: {
+    total: number
+    byStatus: StatusCount[]
+    byMonth: MonthCount[]
+  }
+  purchaseInwards: {
+    total: number
+    byMonth: MonthCount[]
+  }
+  inspection: {
+    total: number
+    byStatus: StatusCount[]
+    rejectedQtyByPart: { partNumber: string; rejectedQty: number }[]
+    qtyByPart: { partNumber: string; acceptedQty: number; rejectedQty: number }[]
+  }
+  stock: { totalParts: number; totalQuantity: number }
+  materialRequirements: {
+    total: number
+    open: number
+    byStatus: StatusCount[]
+    byMonth: MonthCount[]
+  }
+  materialIssues: { total: number }
+  rejectionReturns: { total: number }
+  vendors: { total: number }
+  quarantine: { total: number; totalQuantity: number; byStatus: StatusCount[] }
+}
+
+export interface SalesStats {
+  customers: { total: number }
+  quotations: { total: number; byMonth: MonthCount[]; totalQuantity: number; totalAmount: number }
+  customerOrders: { total: number; byMonth: MonthCount[]; totalQuantity: number; totalAmount: number; invoicedAmount?: number }
+  workOrders: { total: number; byMonth: MonthCount[]; totalQuantity: number }
+  saleInvoices: { total: number; byMonth: MonthCount[]; totalAmount: number }
+}
+
+export interface EngineeringStats {
+  products: { total: number }
+  parts: { total: number }
+  boms: { total: number; totalComponentQuantity: number }
+  engineeringChangeNotes: { total: number; byMonth: MonthCount[] }
+  processDetails: { total: number }
+  processMachineMappings: { total: number }
+}
+
+export interface ProductionStats {
+  routeCards: { total: number; byStatus: StatusCount[]; byMonth: MonthCount[] }
+  machineSchedules: { total: number; byStatus: StatusCount[] }
+  logEntries: { total: number; byMonth: MonthCount[] }
+}
+
+export interface QualityStats {
+  qualityPlans: { total: number }
+  faiReports: { total: number; byStatus: StatusCount[]; byMonth: MonthCount[] }
+  inspections: { incoming: number; inprocess: number; final: number }
+  dimensionReports: { total: number }
+  instruments: { total: number }
+  calibrationPlans: { total: number; overdue: number }
 }

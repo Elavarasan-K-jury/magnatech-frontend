@@ -7,9 +7,13 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { DimensionReport } from '@/types'
 
 interface LineForm {
@@ -57,6 +61,9 @@ export default function DimensionReportPage() {
   const { parts, fetchParts } = useEngineeringStore()
   useEffect(() => { fetchParts(); fetchDimensionReports(); fetchInstruments(); fetchIncomingInspections(); fetchInprocessInspections(); fetchFinalInspections(); fetchFaiReports() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -91,15 +98,16 @@ export default function DimensionReportPage() {
   }, [dimensionReports, dimensionLines])
 
   const filtered = useMemo(() => {
-    if (!search) return tableRows
     const q = search.toLowerCase()
     return tableRows.filter(
       (r) =>
-        r.reportNo.toLowerCase().includes(q) ||
-        r.partNumber.toLowerCase().includes(q) ||
-        (r.line?.featureName || '').toLowerCase().includes(q)
+        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          r.reportNo.toLowerCase().includes(q) ||
+          r.partNumber.toLowerCase().includes(q) ||
+          (r.line?.featureName || '').toLowerCase().includes(q))
     )
-  }, [tableRows, search])
+  }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -214,6 +222,11 @@ export default function DimensionReportPage() {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -228,18 +241,22 @@ export default function DimensionReportPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search dimension reports..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search dimension reports..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching reports found' : 'No records yet. Click "Create New" to add a dimension report.'}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Report No</th>
@@ -252,7 +269,7 @@ export default function DimensionReportPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((r) => (
+                  {paged.map((r) => (
                     <tr key={`${r.id}-${r.line?.id || 'header'}`} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{r.reportNo}</td>
                       <td className="px-3 py-2 text-text-muted">{r.date || '-'}</td>
@@ -273,6 +290,7 @@ export default function DimensionReportPage() {
                 </tbody>
               </table>
             </div>
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>

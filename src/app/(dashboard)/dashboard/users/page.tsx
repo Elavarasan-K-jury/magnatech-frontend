@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
@@ -9,10 +9,13 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartments, getRoles, getRole, getModulesWithActions, updateUser } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { User, Permission, PermissionAction } from '@/types'
-import { Eye, Plus, Pencil, Trash2, ToggleRight, Search, Check } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
 const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
@@ -39,6 +42,10 @@ export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
@@ -69,6 +76,22 @@ export default function UsersPage() {
   }, [search])
 
   useEffect(() => { load() }, [load])
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim()
+    return users.filter(
+      (u) =>
+        inDateRange(u.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!statusFilter || (statusFilter === 'active' ? u.isActive : !u.isActive)) &&
+        (!q ||
+          u.firstName.toLowerCase().includes(q) ||
+          u.lastName.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.employeeCode || '').toLowerCase().includes(q) ||
+          (u.department?.name || '').toLowerCase().includes(q) ||
+          (u.role?.name || '').toLowerCase().includes(q))
+    )
+  }, [users, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
   useEffect(() => {
     getDepartments().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
     getRoles().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name, departmentId: x.departmentId }))))
@@ -186,15 +209,29 @@ export default function UsersPage() {
 
       <Card>
         <CardHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-            <input
-              className="w-full pl-10 pr-4 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-              placeholder="Search users..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+          <FilterBar
+            searchPlaceholder="Search users..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter('') }}
+            count={filtered.length}
+          >
+            <Select
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              options={[
+                { value: '', label: 'All Statuses' },
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+              className="w-44"
             />
-          </div>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           <Table
@@ -235,7 +272,7 @@ export default function UsersPage() {
                 ),
               },
             ]}
-            data={users}
+            data={filtered}
             onRowClick={(u) => router.push(`/dashboard/users/${u.id}`)}
           />
         </CardContent>

@@ -1,0 +1,458 @@
+'use client'
+
+import { useState, useEffect, useMemo, Fragment } from 'react'
+import { Card, CardContent, CardHeader } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { SlidePanel } from '@/components/ui/SlidePanel'
+import { Modal } from '@/components/ui/Modal'
+import { useProductionStore } from '@/store/productionStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
+import { useSalesStore } from '@/store/salesStore'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
+import { useFY } from '@/store/fyStore'
+import type { ProductionBatch } from '@/types'
+
+interface BatchLine {
+  key: string
+  batchNumber: string
+  seriesPrefix: string
+  seriesStart: string
+  seriesEnd: string
+  challanNumber: string
+  challanQuantity: string
+  batchQuantity: string
+  heatCode: string
+  committedDate: string
+}
+
+interface FormData {
+  workOrderId: string
+  productId: string
+  productNo: string
+  productName: string
+  lines: BatchLine[]
+}
+
+type Errors = Record<string, string>
+
+const emptyLine = (): BatchLine => ({
+  key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+  batchNumber: '',
+  seriesPrefix: '',
+  seriesStart: '',
+  seriesEnd: '',
+  challanNumber: '',
+  challanQuantity: '',
+  batchQuantity: '',
+  heatCode: '',
+  committedDate: '',
+})
+
+const emptyForm: FormData = {
+  workOrderId: '',
+  productId: '',
+  productNo: '',
+  productName: '',
+  lines: [emptyLine()],
+}
+
+export default function BatchesPage() {
+  const { batches, fetchBatches, addBatch, updateBatch, deleteBatch } = useProductionStore()
+  const { products, fetchProducts } = useEngineeringStore()
+  const { workOrders, fetchWorkOrders } = useSalesStore()
+  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders() }, [])
+  const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [form, setForm] = useState<FormData>(emptyForm)
+  const [errors, setErrors] = useState<Errors>({})
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+
+  const productOpts = products
+    .filter((p) => p.status !== 'Inactive')
+    .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+
+  const workOrderOpts = workOrders.map((w) => ({
+    value: w.id,
+    label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No part'}${w.revision ? ` (Rev ${w.revision})` : ''}`,
+  }))
+
+  const filtered = batches.filter((b) => {
+    const q = search.toLowerCase().trim()
+    const inRange = !b.committedDate || (b.committedDate >= (dateFrom || fyStart) && b.committedDate <= (dateTo || fyEnd))
+    const wo = workOrders.find((w) => w.id === b.workOrderId)
+    return inRange && (!q ||
+      b.batchNumber.toLowerCase().includes(q) ||
+      (b.productNo || '').toLowerCase().includes(q) ||
+      (b.productName || '').toLowerCase().includes(q) ||
+      (b.challanNumber || '').toLowerCase().includes(q) ||
+      (b.heatCode || '').toLowerCase().includes(q) ||
+      (wo?.workOrderBatchNumber || '').toLowerCase().includes(q))
+  })
+
+  function groupKey(b: ProductionBatch) {
+    return `${b.workOrderId || 'no-wo'}-${b.productId}`
+  }
+
+  const groups = useMemo(() => {
+    const map = new Map<string, ProductionBatch[]>()
+    filtered.forEach((b) => {
+      const key = groupKey(b)
+      if (!map.has(key)) map.set(key, [])
+      map.get(key)!.push(b)
+    })
+    return map
+  }, [filtered])
+
+  function addLine() {
+    setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
+  }
+
+  function removeLine(key: string) {
+    setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }))
+  }
+
+  function validate(): Errors {
+    const e: Errors = {}
+    if (!form.productId) e.productId = 'Select a product'
+    form.lines.forEach((line, i) => {
+      if (!line.batchNumber.trim()) e[`batchNumber-${line.key}`] = `Line ${i + 1}: Batch Number is required`
+      const start = Number(line.seriesStart)
+      const end = Number(line.seriesEnd)
+      const qty = Number(line.batchQuantity)
+      if (line.seriesStart && line.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start)) {
+        e[`batchQuantity-${line.key}`] = `Line ${i + 1}: Quantity cannot exceed the series range (max ${end - start})`
+      }
+    })
+    return e
+  }
+
+  function openCreate() {
+    setForm(emptyForm)
+    setErrors({})
+    setEditId(null)
+    setMode('create')
+    setShowForm(true)
+  }
+
+  function openEdit(item: ProductionBatch) {
+    setMode('edit')
+    setForm({
+      workOrderId: item.workOrderId || '',
+      productId: item.productId,
+      productNo: item.productNo || '',
+      productName: item.productName || '',
+      lines: [{
+        key: item.id,
+        batchNumber: item.batchNumber,
+        seriesPrefix: item.seriesPrefix || '',
+        seriesStart: item.seriesStart || '',
+        seriesEnd: item.seriesEnd || '',
+        challanNumber: item.challanNumber || '',
+        challanQuantity: item.challanQuantity || '',
+        batchQuantity: item.batchQuantity || '',
+        heatCode: item.heatCode || '',
+        committedDate: item.committedDate || '',
+      }],
+    })
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
+  }
+
+  function openView(item: ProductionBatch) {
+    openEdit(item)
+    setMode('view')
+  }
+
+  function handleWorkOrderChange(id: string) {
+    setForm((prev) => ({ ...prev, workOrderId: id }))
+  }
+
+  function handleProductChange(id: string) {
+    const p = products.find((x) => x.id === id)
+    setForm((prev) => ({ ...prev, productId: id, productNo: p?.productNo || '', productName: p?.name || '' }))
+    if (errors.productId) { const n = { ...errors }; delete n.productId; setErrors(n) }
+  }
+
+  function updateLine(lineKey: string, field: keyof BatchLine, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      lines: prev.lines.map((l) => l.key === lineKey ? { ...l, [field]: value } : l),
+    }))
+  }
+
+  function handleSeriesChange(lineKey: string, k: 'seriesStart' | 'seriesEnd', v: string) {
+    setForm((prev) => {
+      const lines = prev.lines.map((l) => {
+        if (l.key !== lineKey) return l
+        const updated = { ...l, [k]: v }
+        let nextQty = l.batchQuantity
+        if (updated.seriesStart !== '' && updated.seriesEnd !== '') {
+          const start = Number(updated.seriesStart)
+          const end = Number(updated.seriesEnd)
+          if (!isNaN(start) && !isNaN(end) && end >= start) {
+            nextQty = String(end - start)
+          }
+        }
+        return { ...updated, batchQuantity: nextQty }
+      })
+      return { ...prev, lines }
+    })
+  }
+
+  function handleQuantityChange(lineKey: string, v: string) {
+    setForm((prev) => {
+      const start = Number(prev.lines.find((l) => l.key === lineKey)?.seriesStart)
+      const end = Number(prev.lines.find((l) => l.key === lineKey)?.seriesEnd)
+      const qty = Number(v)
+      const line = prev.lines.find((l) => l.key === lineKey)
+      if (line?.seriesStart && line?.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start)) {
+        return prev
+      }
+      return {
+        ...prev,
+        lines: prev.lines.map((l) => l.key === lineKey ? { ...l, batchQuantity: v } : l),
+      }
+    })
+  }
+
+  function handleSave() {
+    const e = validate()
+    setErrors(e)
+    if (Object.keys(e).length > 0) return
+
+    const doSave = async () => {
+      for (const line of form.lines) {
+        const payload = {
+          workOrderId: form.workOrderId || null,
+          productId: form.productId,
+          productNo: form.productNo || null,
+          productName: form.productName || null,
+          batchNumber: line.batchNumber,
+          seriesPrefix: line.seriesPrefix || null,
+          seriesStart: line.seriesStart || null,
+          seriesEnd: line.seriesEnd || null,
+          challanNumber: line.challanNumber || null,
+          challanQuantity: line.challanQuantity || null,
+          batchQuantity: line.batchQuantity || null,
+          heatCode: line.heatCode || null,
+          committedDate: line.committedDate || null,
+        }
+        if (editId && form.lines.length === 1) {
+          await updateBatch(editId, payload)
+        } else {
+          await addBatch(payload)
+        }
+      }
+    }
+    doSave().then(() => {
+      setShowForm(false)
+    })
+  }
+
+  function seriesLabel(b: ProductionBatch) {
+    const parts = [b.seriesPrefix, b.seriesStart, b.seriesEnd].filter(Boolean)
+    return parts.length === 3 ? `${parts[0]}-${parts[1]} to ${parts[2]}` : (parts.join(' ') || '-')
+  }
+
+  function handleDelete() {
+    if (!deleteId) return
+    deleteBatch(deleteId)
+    setDeleteId(null)
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-xs text-text-muted">
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Batches</span>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div><h1 className="text-lg font-bold text-text-primary">Batches</h1><p className="text-sm text-text-muted mt-0.5">Production batch and challan records</p></div>
+            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <FilterBar
+            searchPlaceholder="Search by batch, product, challan, heat code..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
+
+          {filtered.length === 0 ? (
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching batches found' : 'No records yet. Click "Create New" to add a batch.'}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted w-8"></th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product No</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Batches</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted"></th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">
+                  {Array.from(groups.entries()).map((entry: [string, ProductionBatch[]]) => {
+                    const [key, groupBatches] = entry
+                    const wo = groupBatches[0].workOrderId ? workOrders.find((w) => w.id === groupBatches[0].workOrderId) : null
+                    const prod = groupBatches[0]
+                    const isExpanded = expandedGroups.has(key)
+                    return (
+<Fragment key={key}>
+                        <tr
+                          onClick={() => setExpandedGroups((prev) => {
+                            const next = new Set(prev)
+                            next.has(key) ? next.delete(key) : next.add(key)
+                            return next
+                          })}
+                          className="cursor-pointer"
+                        >
+                          <td className="px-3 py-2">
+                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
+                          </td>
+                          <td className="px-3 py-2 text-text-primary font-medium">
+                            {wo?.workOrderBatchNumber || 'No Work Order'}
+                            {wo?.partNumberName && <span className="text-text-muted ml-2">{wo.partNumberName}</span>}
+                          </td>
+                          <td className="px-3 py-2 text-text-primary">{prod.productNo || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted">{prod.productName || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted">{groupBatches.length} batch{groupBatches.length !== 1 && 'es'}</td>
+                          <td className="px-3 py-2 text-right">
+                            <span className="text-[11px] text-text-muted">Click to expand</span>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={6} className="px-6 py-2 bg-surface-muted">
+                              <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                <thead><tr className="border-b border-border bg-surface">
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Number</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Series</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Challan No</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Challan Qty</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Qty</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Committed Date</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                                </tr></thead>
+                                <tbody className="divide-y divide-border">
+                                  {groupBatches.map((b: ProductionBatch) => (
+                                    <tr key={b.id} className="hover:bg-sidebar-hover transition-colors">
+                                      <td className="px-3 py-2 text-text-primary font-medium">{b.batchNumber}</td>
+                                      <td className="px-3 py-2 text-text-muted">{seriesLabel(b)}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.challanNumber || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.challanQuantity || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.batchQuantity || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.heatCode || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.committedDate || '-'}</td>
+                                      <td className="px-3 py-2 text-right">
+                                        <div className="flex items-center justify-end gap-1">
+                                          <button onClick={() => openView(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openEdit(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => setDeleteId(b.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <SlidePanel mode={mode}
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editId ? 'Edit Batch' : 'Add Batch'}
+        width="lg"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
+            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Batch Details</h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <div className="col-span-2">
+                <SearchableSelect id="bProduct" label="Product *" entity="product" options={productOpts} placeholder="Search and select product..." value={form.productId} onChange={handleProductChange} disabled={mode === 'view'} />
+                {errors.productId && <p className="text-xs text-error mt-1">{errors.productId}</p>}
+              </div>
+              <div className="col-span-2">
+                <SearchableSelect id="bWorkOrder" label="Work Order (search & select)" entity="work order" options={workOrderOpts} placeholder="Search and select work order..." value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
+              </div>
+              <Input id="bProductNo" label="Product No" value={form.productNo} disabled />
+              <Input id="bProductName" label="Product Name" value={form.productName} disabled />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-semibold text-text-primary">Batch Lines</h3>
+              <Button variant="secondary" size="sm" onClick={addLine} disabled={mode === 'view'}><Plus className="w-3.5 h-3.5 mr-1" />Add Batch</Button>
+            </div>
+            <div className="space-y-3">
+              {form.lines.map((line, idx) => (
+                <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
+                  {form.lines.length > 1 && mode !== 'view' && (
+                    <button onClick={() => removeLine(line.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
+                  )}
+                  <div className="text-xs text-text-muted mb-2 font-medium">Batch #{idx + 1}</div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                    <Input id={`line-batchNo-${line.key}`} label="Batch Number *" placeholder="e.g. BT-25-0001" value={line.batchNumber} onChange={(e) => updateLine(line.key, 'batchNumber', e.target.value)} error={errors[`batchNumber-${line.key}`]} />
+                    <div className="col-span-2">
+                      <label className="block text-sm font-medium text-text-primary mb-1">Batch Series (Prefix - Start - End)</label>
+                      <div className="grid grid-cols-3 gap-2">
+                        <Input id={`line-seriesPrefix-${line.key}`} placeholder="Prefix e.g. BT-25" value={line.seriesPrefix} onChange={(e) => updateLine(line.key, 'seriesPrefix', e.target.value)} />
+                        <Input id={`line-seriesStart-${line.key}`} placeholder="Start No e.g. 0001" value={line.seriesStart} onChange={(e) => handleSeriesChange(line.key, 'seriesStart', e.target.value)} />
+                        <Input id={`line-seriesEnd-${line.key}`} placeholder="End No e.g. 0050" value={line.seriesEnd} onChange={(e) => handleSeriesChange(line.key, 'seriesEnd', e.target.value)} />
+                      </div>
+                    </div>
+                    <Input id={`line-challanNo-${line.key}`} label="Challan Number" placeholder="e.g. CHN-2026-001" value={line.challanNumber} onChange={(e) => updateLine(line.key, 'challanNumber', e.target.value)} />
+                    <Input id={`line-challanQty-${line.key}`} label="Challan Quantity" placeholder="e.g. 250" value={line.challanQuantity} onChange={(e) => updateLine(line.key, 'challanQuantity', e.target.value)} />
+                    <Input id={`line-batchQty-${line.key}`} label="Batch Quantity" placeholder="e.g. 500" value={line.batchQuantity} onChange={(e) => handleQuantityChange(line.key, e.target.value)} error={errors[`batchQuantity-${line.key}`]} />
+                    <Input id={`line-committedDate-${line.key}`} label="Committed Date" type="date" value={line.committedDate} onChange={(e) => updateLine(line.key, 'committedDate', e.target.value)} />
+                    <Input id={`line-heatCode-${line.key}`} label="Heat Code" placeholder="e.g. HT-8842-A" value={line.heatCode} onChange={(e) => updateLine(line.key, 'heatCode', e.target.value)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </SlidePanel>
+
+      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Batch" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
+        <p className="text-xs text-text-muted">Are you sure you want to delete this batch?</p>
+      </Modal>
+    </div>
+  )
+}

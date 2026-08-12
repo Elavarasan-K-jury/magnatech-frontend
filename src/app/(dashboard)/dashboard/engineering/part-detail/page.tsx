@@ -6,23 +6,31 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { FilterBar } from '@/components/ui/FilterBar'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 import type { PartDetail } from '@/types'
 
 interface FormData {
   partNo: string; name: string; revision: string; drawingNo: string; drawingRevision: string
+  make: string; manufacturing: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   partNo: '', name: '', revision: '', drawingNo: '', drawingRevision: '',
+  make: '', manufacturing: '',
 }
 
 export default function PartDetailPage() {
   const { parts, addPart, updatePart, deletePart, fetchParts } = useEngineeringStore()
   useEffect(() => { fetchParts() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -31,15 +39,18 @@ export default function PartDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const filtered = useMemo(() => {
-    if (!search) return parts
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return parts.filter(
       (p) =>
-        p.partNo.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        (p.drawingNo || '').toLowerCase().includes(q)
+        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          p.partNo.toLowerCase().includes(q) ||
+          p.name.toLowerCase().includes(q) ||
+          (p.drawingNo || '').toLowerCase().includes(q) ||
+          (p.make || '').toLowerCase().includes(q) ||
+          (p.manufacturing || '').toLowerCase().includes(q))
     )
-  }, [parts, search])
+  }, [parts, search, dateFrom, dateTo, fyStart, fyEnd])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -59,6 +70,7 @@ export default function PartDetailPage() {
     setForm({
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
+      make: item.make || '', manufacturing: item.manufacturing || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -71,6 +83,7 @@ function openView(item: PartDetail) {
     setForm({
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
+      make: item.make || '', manufacturing: item.manufacturing || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -104,24 +117,28 @@ function openView(item: PartDetail) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Part Detail</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Raw Material Details</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Part Detail</h1><p className="text-sm text-text-muted mt-0.5">Part master data</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">Raw Material Details</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search parts..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          <FilterBar
+            searchPlaceholder="Search parts..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            count={filtered.length}
+          />
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching parts found' : 'No records yet. Click "Create New" to add a part.'}</p>
@@ -134,6 +151,8 @@ function openView(item: PartDetail) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturing</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -144,6 +163,10 @@ function openView(item: PartDetail) {
                       <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.drawingNo || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.drawingRevision || '-'}</td>
+                      <td className="px-3 py-2">
+                        {item.make ? <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${item.make === 'Make' ? 'bg-primary/10 text-primary' : 'bg-warning/10 text-warning'}`}>{item.make}</span> : '-'}
+                      </td>
+                      <td className="px-3 py-2 text-text-muted">{item.manufacturing || '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -177,6 +200,8 @@ function openView(item: PartDetail) {
           <Input id="revision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
           <Input id="drawingNo" label="Drawing No" placeholder="e.g. DWG-001" value={form.drawingNo} onChange={(e) => setVal('drawingNo', e.target.value)} />
           <Input id="drawingRevision" label="Drawing Revision" placeholder="e.g. Rev A" value={form.drawingRevision} onChange={(e) => setVal('drawingRevision', e.target.value)} />
+          <Input id="make" label="Make" placeholder="e.g. Make / Buy" value={form.make} onChange={(e) => setVal('make', e.target.value)} />
+          <Input id="manufacturing" label="Manufacturing" placeholder="e.g. CNC Machining" value={form.manufacturing} onChange={(e) => setVal('manufacturing', e.target.value)} />
         </div>
       </SlidePanel>
 

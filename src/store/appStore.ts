@@ -217,7 +217,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set((s) => {
       const entry = s.stockRegister.find((x) => x.partNumber === d.partNumber)
       if (entry) {
-        const currentStock = (entry.currentStock || 0) - (d.quantity || 0)
+        const currentStock = (entry.currentStock || 0) - (d.quantityIssued || 0)
         return {
           materialIssues: [...s.materialIssues, r],
           stockRegister: s.stockRegister.map((x) => x.id === entry.id ? { ...x, currentStock: Math.max(0, currentStock), updatedAt: now() } : x),

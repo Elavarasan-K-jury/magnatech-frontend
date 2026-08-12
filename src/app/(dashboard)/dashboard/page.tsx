@@ -3,14 +3,16 @@
 import { useEffect, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import ErpDashboard from '@/components/dashboard/ErpDashboard'
 import { useAuthStore } from '@/store/authStore'
 import { getMe, getUsers, getDepartments, getRoles, getUpcomingBirthdays, getTodayBirthdays, getAbsentToday, getLoggedInToday } from '@/lib/api'
 import type { User } from '@/types'
-import { Users, Building2, ShieldCheck, Cake, CalendarDays, UserX, Sparkles, LogIn } from 'lucide-react'
+import { Users, Building2, ShieldCheck, Cake, CalendarDays, UserX, Sparkles, LogIn, LayoutDashboard, BarChart3 } from 'lucide-react'
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)()
+  const [tab, setTab] = useState<'people' | 'erp'>('people')
   const [profile, setProfile] = useState<{ firstName: string; lastName: string; email: string } | null>(null)
   const [counts, setCounts] = useState({ users: 0, departments: 0, roles: 0 })
   const [upcoming, setUpcoming] = useState<(User & { daysUntilBirthday: number })[]>([])
@@ -81,6 +83,30 @@ export default function DashboardPage() {
 
       {isSuperAdmin && (
         <>
+          <div className="flex items-center gap-1 border-b border-border pb-3">
+            <button
+              onClick={() => setTab('people')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                tab === 'people' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              People & Attendance
+            </button>
+            <button
+              onClick={() => setTab('erp')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                tab === 'erp' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              ERP Overview
+            </button>
+          </div>
+
+          {tab === 'erp' && <ErpDashboard />}
+          {tab === 'people' && (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             {stats.map((stat) => {
               const Icon = stat.icon
@@ -220,6 +246,8 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+          </>
+          )}
         </>
       )}
 

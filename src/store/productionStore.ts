@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail } from '@/types'
+import type { RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch } from '@/types'
 import * as api from '@/lib/api'
 
 interface ProductionStore {
@@ -8,12 +8,14 @@ interface ProductionStore {
   machineSchedules: MachineSchedule[]
   logEntries: LogEntry[]
   fixtureDetails: FixtureDetail[]
+  batches: ProductionBatch[]
   loading: boolean
 
   fetchRouteCards: (params?: Record<string, string>) => Promise<void>
   fetchMachineSchedules: (params?: Record<string, string>) => Promise<void>
   fetchLogEntries: (params?: Record<string, string>) => Promise<void>
   fetchFixtureDetails: (params?: Record<string, string>) => Promise<void>
+  fetchBatches: (params?: Record<string, string>) => Promise<void>
 
   addRouteCard: (data: { header: Omit<RouteCard, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<RouteCard>
   updateRouteCard: (id: string, data: { header: Partial<RouteCard>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<void>
@@ -30,6 +32,10 @@ interface ProductionStore {
   addFixtureDetail: (data: Omit<FixtureDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<FixtureDetail>
   updateFixtureDetail: (id: string, data: Partial<FixtureDetail>) => Promise<void>
   deleteFixtureDetail: (id: string) => Promise<void>
+
+  addBatch: (data: Omit<ProductionBatch, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProductionBatch>
+  updateBatch: (id: string, data: Partial<ProductionBatch>) => Promise<void>
+  deleteBatch: (id: string) => Promise<void>
 }
 
 export const useProductionStore = create<ProductionStore>((set) => ({
@@ -38,11 +44,14 @@ export const useProductionStore = create<ProductionStore>((set) => ({
   machineSchedules: [],
   logEntries: [],
   fixtureDetails: [],
+  batches: [],
   loading: false,
 
   fetchRouteCards: async (params) => {
     const res = await api.getRouteCards(params)
-    set({ routeCards: res.data as RouteCard[], routeCardLines: [] })
+    const cards = res.data as RouteCard[]
+    const lines = cards.flatMap((c) => (c.lines || []).map((l) => l))
+    set({ routeCards: cards, routeCardLines: lines })
   },
   fetchMachineSchedules: async (params) => {
     const res = await api.getMachineSchedules(params)
@@ -56,15 +65,22 @@ export const useProductionStore = create<ProductionStore>((set) => ({
     const res = await api.getFixtureDetails(params)
     set({ fixtureDetails: res.data as FixtureDetail[] })
   },
+  fetchBatches: async (params) => {
+    const res = await api.getProductionBatches(params)
+    set({ batches: res.data as ProductionBatch[] })
+  },
 
   addRouteCard: async (data) => {
     const rc = await api.createRouteCard(data as any)
-    set((s) => ({ routeCards: [...s.routeCards, rc] }))
+    set((s) => ({ routeCards: [...s.routeCards, rc], routeCardLines: [...s.routeCardLines, ...(rc.lines || [])] }))
     return rc
   },
   updateRouteCard: async (id, data) => {
     const rc = await api.updateRouteCard(id, data as any)
-    set((s) => ({ routeCards: s.routeCards.map((r) => (r.id === id ? rc : r)) }))
+    set((s) => ({
+      routeCards: s.routeCards.map((r) => (r.id === id ? rc : r)),
+      routeCardLines: [...s.routeCardLines.filter((l) => l.routeCardId !== id), ...(rc.lines || [])],
+    }))
   },
   deleteRouteCard: async (id) => {
     await api.deleteRouteCard(id)
@@ -111,5 +127,19 @@ export const useProductionStore = create<ProductionStore>((set) => ({
   deleteFixtureDetail: async (id) => {
     await api.deleteFixtureDetail(id)
     set((s) => ({ fixtureDetails: s.fixtureDetails.filter((f) => f.id !== id) }))
+  },
+
+  addBatch: async (data) => {
+    const record = await api.createProductionBatch(data as Partial<ProductionBatch>)
+    set((s) => ({ batches: [...s.batches, record] }))
+    return record
+  },
+  updateBatch: async (id, data) => {
+    const record = await api.updateProductionBatch(id, data)
+    set((s) => ({ batches: s.batches.map((b) => (b.id === id ? record : b)) }))
+  },
+  deleteBatch: async (id) => {
+    await api.deleteProductionBatch(id)
+    set((s) => ({ batches: s.batches.filter((b) => b.id !== id) }))
   },
 }))

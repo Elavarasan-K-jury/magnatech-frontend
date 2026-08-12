@@ -9,21 +9,24 @@ export const metadata: Metadata = {
 const themeScript = `
 (function() {
   var key = 'theme-mode';
-  var mode = localStorage.getItem(key) || 'dark';
-  var effective = mode === 'system'
-    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-    : mode;
-  document.documentElement.setAttribute('data-theme', effective);
+  var mode = 'light';
+  try {
+    mode = localStorage.getItem(key) || 'light';
+  } catch(e) {}
+  if (mode === 'system') {
+    mode = 'light';
+  }
+  document.documentElement.setAttribute('data-theme', mode);
 })()
 `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
-      <head>
+      <body className="h-full bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
-      <body className="h-full bg-background text-text-primary">{children}</body>
+        {children}
+      </body>
     </html>
   )
 }

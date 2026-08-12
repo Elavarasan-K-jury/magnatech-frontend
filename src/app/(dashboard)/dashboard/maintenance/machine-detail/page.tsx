@@ -8,7 +8,10 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
-import { Eye, Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { inDateRange } from '@/lib/utils'
+import { useFY } from '@/store/fyStore'
 
 interface FormData {
   machineId: string; machineName: string; machineType: string
@@ -41,6 +44,10 @@ export default function MachineDetailPage() {
   const { machines, addMachine, updateMachine, deleteMachine, fetchMachines } = useMaintenanceStore()
   useEffect(() => { fetchMachines() }, [])
   const [search, setSearch] = useState('')
+  const { start: fyStart, end: fyEnd } = useFY()
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [status, setStatus] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -49,16 +56,18 @@ export default function MachineDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const filtered = useMemo(() => {
-    if (!search) return machines
-    const q = search.toLowerCase()
+    const q = search.toLowerCase().trim()
     return machines.filter(
       (m) =>
-        m.machineId.toLowerCase().includes(q) ||
-        m.machineName.toLowerCase().includes(q) ||
-        (m.makeModel || '').toLowerCase().includes(q) ||
-        (m.location || '').toLowerCase().includes(q)
+        inDateRange(m.installationDate || m.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!status || m.status === status) &&
+        (!q ||
+          m.machineId.toLowerCase().includes(q) ||
+          m.machineName.toLowerCase().includes(q) ||
+          (m.makeModel || '').toLowerCase().includes(q) ||
+          (m.location || '').toLowerCase().includes(q))
     )
-  }, [machines, search])
+  }, [machines, search, dateFrom, dateTo, fyStart, fyEnd, status])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -138,13 +147,22 @@ function openView(item: typeof machines[0]) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-              <input className="w-full pl-9 pr-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/40 focus:border-primary focus:ring-1 focus:ring-primary" placeholder="Search machines..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterBar
+            searchPlaceholder="Search machines..."
+            searchValue={search}
+            onSearchChange={setSearch}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatus('') }}
+            count={filtered.length}
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...statusOpts]} value={status} onChange={(e) => setStatus(e.target.value)} />
             </div>
-            <span className="text-xs text-text-muted">{filtered.length} record{filtered.length !== 1 && 's'}</span>
-          </div>
+          </FilterBar>
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching machines found' : 'No records yet. Click "Create New" to add a machine.'}</p>
