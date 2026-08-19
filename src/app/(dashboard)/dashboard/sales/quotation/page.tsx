@@ -12,20 +12,26 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Badge } from '@/components/ui/Badge'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
-import type { Quotation } from '@/types'
+import type { Quotation, QuotationLineInput } from '@/types'
+
+interface LineRow extends QuotationLineInput {
+  _key: number
+}
 
 interface FormData {
-  quotationReference: string; date: string; customerName: string; partNumberName: string
-  revision: string; quantity: number | null; price: number | null; leadTime: string; orderReceived: boolean
+  quotationReference: string; date: string; customerName: string; leadTime: string; orderReceived: boolean
+  lines: LineRow[]
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
+let lineKey = 0
+const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', revision: '', quantity: null, price: null })
+
 const emptyForm: FormData = {
-  quotationReference: '', date: '', customerName: '', partNumberName: '',
-  revision: '', quantity: null, price: null, leadTime: '', orderReceived: false,
+  quotationReference: '', date: '', customerName: '', leadTime: '', orderReceived: false, lines: [newLine()],
 }
 
 function todayStr() {
@@ -45,7 +51,7 @@ export default function QuotationPage() {
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm })
+  const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
@@ -70,23 +76,27 @@ export default function QuotationPage() {
     const e: Errors = {}
     if (!form.quotationReference.trim()) e.quotationReference = 'Quotation Reference is required'
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
+    if (form.lines.length === 0) e.lines = 'Add at least one product'
+    else if (!form.lines.some((l) => l.productNoName.trim())) e.lines = 'Product Number / Name is required for each product'
     return e
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, date: todayStr() })
+    setForm({ ...emptyForm, date: todayStr(), lines: [newLine()] })
     setErrors({})
     setFormError('')
     setEditId(null)
+    setMode('create')
     setShowForm(true)
   }
 
   function openEdit(item: Quotation) {
+    const lines: LineRow[] = item.lines && item.lines.length
+      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price }))
+      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price }]
     setForm({
       quotationReference: item.quotationReference, date: item.date || '',
-      customerName: item.customerName, partNumberName: item.partNumberName || '',
-      revision: item.revision || '', quantity: item.quantity, price: item.price,
-      leadTime: item.leadTime || '', orderReceived: item.orderReceived,
+      customerName: item.customerName, leadTime: item.leadTime || '', orderReceived: item.orderReceived, lines,
     })
     setErrors({})
     setEditId(item.id)
@@ -94,31 +104,47 @@ export default function QuotationPage() {
     setShowForm(true)
   }
 
-
-function openView(item: Quotation) {
-    setForm({
-      quotationReference: item.quotationReference, date: item.date || '',
-      customerName: item.customerName, partNumberName: item.partNumberName || '',
-      revision: item.revision || '', quantity: item.quantity, price: item.price,
-      leadTime: item.leadTime || '', orderReceived: item.orderReceived,
-    })
-    setErrors({})
-    setEditId(item.id)
+  function openView(item: Quotation) {
+    openEdit(item)
     setMode('view')
-    setShowForm(true)
-
   }
+
+  function setLine(key: number, patch: Partial<LineRow>) {
+    setForm((prev) => ({ ...prev, lines: prev.lines.map((l) => (l._key === key ? { ...l, ...patch } : l)) }))
+    if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
+    if (formError) setFormError('')
+  }
+
+  function addLine() {
+    setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }))
+    if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
+  }
+
+  function removeLine(key: number) {
+    setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l._key !== key) }))
+  }
+
   async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
     setSaving(true)
     setFormError('')
+    const payload = {
+      header: {
+        quotationReference: form.quotationReference,
+        date: form.date,
+        customerName: form.customerName,
+        leadTime: form.leadTime || undefined,
+        orderReceived: form.orderReceived,
+      },
+      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price })),
+    }
     try {
       if (editId) {
-        await updateQuotation(editId, form)
+        await updateQuotation(editId, payload)
       } else {
-        await addQuotation(form)
+        await addQuotation(payload)
       }
       setShowForm(false)
     } catch (err: unknown) {
@@ -148,6 +174,8 @@ function openView(item: Quotation) {
   const [pageSize, setPageSize] = useState(10)
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
+  const firstProduct = (item: Quotation) => item.partNumberName || item.lines?.[0]?.productNoName || '-'
 
   return (
     <div className="space-y-4">
@@ -201,7 +229,7 @@ function openView(item: Quotation) {
                       <td className="px-3 py-2 text-text-primary font-medium">{item.quotationReference}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.partNumberName || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{firstProduct(item)}{item.lines && item.lines.length > 1 ? ` (+${item.lines.length - 1} more)` : ''}</td>
                       <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantity != null ? item.quantity : '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.leadTime || '-'}</td>
@@ -226,7 +254,7 @@ function openView(item: Quotation) {
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
-        title={editId ? 'Edit Quotation' : 'Add Quotation'}
+        title={editId ? (mode === 'view' ? 'View Quotation' : 'Edit Quotation') : 'Add Quotation'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -234,34 +262,57 @@ function openView(item: Quotation) {
           </div>
         }
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+        <div className="space-y-4">
           {formError && (
-            <p className="col-span-2 px-3 py-2 rounded-lg bg-error/10 border border-error/30 text-xs text-error">{formError}</p>
+            <p className="px-3 py-2 rounded-lg bg-error/10 border border-error/30 text-xs text-error">{formError}</p>
           )}
-          <Input id="quoRef" label="Quotation Reference *" placeholder="e.g. QTN-001" value={form.quotationReference} onChange={(e) => setVal('quotationReference', e.target.value)} error={errors.quotationReference} />
-          <Input id="quoDate" label="Date" type="date" value={form.date || todayStr()} onChange={(e) => setVal('date', e.target.value)} disabled />
-          <div className="col-span-2">
-            <SearchableSelect
-              id="quoCustomer"
-              label="Customer Name *"
-              placeholder={customers.length > 0 ? 'Type at least 1 letter to search customers...' : 'No customers yet'}
-              options={customerOpts}
-              value={form.customerName}
-              onChange={(v) => setVal('customerName', v)}
-              error={errors.customerName}
-              maxResults={20}
-            />
-          </div>
-          <Input id="quoPart" label="Product Number / Name" placeholder="e.g. PRD-001 / iPhone" value={form.partNumberName} onChange={(e) => setVal('partNumberName', e.target.value)} />
-          <Input id="quoRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
-          <Input id="quoQty" label="Quantity" type="number" placeholder="e.g. 100" value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} />
-          <Input id="quoPrice" label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={form.price ?? ''} onChange={(e) => setVal('price', e.target.value ? parseFloat(e.target.value) : null)} />
-          <Input id="quoLead" label="Lead Time" placeholder="e.g. 4 weeks" value={form.leadTime} onChange={(e) => setVal('leadTime', e.target.value)} />
-          {mode !== 'create' && (
-            <div className="col-span-2 grid grid-cols-2 gap-x-4">
-              <Select id="quoOrderReceived" label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={form.orderReceived ? 'true' : 'false'} onChange={(e) => setVal('orderReceived', e.target.value === 'true')} />
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Input id="quoRef" label="Quotation Reference *" placeholder="e.g. QTN-001" value={form.quotationReference} onChange={(e) => setVal('quotationReference', e.target.value)} error={errors.quotationReference} />
+            <Input id="quoDate" label="Date" type="date" value={form.date || todayStr()} onChange={(e) => setVal('date', e.target.value)} disabled />
+            <div className="col-span-2">
+              <SearchableSelect
+                id="quoCustomer"
+                label="Customer Name *"
+                placeholder={customers.length > 0 ? 'Type at least 1 letter to search customers...' : 'No customers yet'}
+                options={customerOpts}
+                value={form.customerName}
+                onChange={(v) => setVal('customerName', v)}
+                error={errors.customerName}
+                maxResults={20}
+              />
             </div>
-          )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] font-medium text-text-muted">Products</label>
+              {mode !== 'view' && <button type="button" onClick={addLine} className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1"><Plus className="w-3 h-3" />Add Product</button>}
+            </div>
+            {errors.lines && <p className="text-xs text-error mb-2">{errors.lines}</p>}
+            <div className="space-y-2">
+              {form.lines.map((line, idx) => (
+                <div key={line._key} className="rounded-lg border border-border p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-text-muted">Product {idx + 1}</span>
+                    {mode !== 'view' && (
+                      <button type="button" onClick={() => removeLine(line._key)} className="p-1 text-text-muted hover:text-error rounded"><Minus className="w-3.5 h-3.5" /></button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    <Input id={`quoLinePart-${line._key}`} label="Product Number / Name *" placeholder="e.g. PRD-001 / iPhone" value={line.productNoName} onChange={(e) => setLine(line._key, { productNoName: e.target.value })} />
+                    <Input id={`quoLineRev-${line._key}`} label="Revision" placeholder="e.g. Rev A" value={line.revision || ''} onChange={(e) => setLine(line._key, { revision: e.target.value })} />
+                    <Input id={`quoLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
+                    <Input id={`quoLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-4">
+            <Input id="quoLead" label="Lead Time" placeholder="e.g. 4 weeks" value={form.leadTime} onChange={(e) => setVal('leadTime', e.target.value)} />
+            <Select id="quoOrderReceived" label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={form.orderReceived ? 'true' : 'false'} onChange={(e) => setVal('orderReceived', e.target.value === 'true')} />
+          </div>
         </div>
       </SlidePanel>
 

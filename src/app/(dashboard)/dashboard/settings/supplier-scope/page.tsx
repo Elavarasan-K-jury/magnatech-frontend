@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, Fragment, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSettingsStore } from '@/store/settingsStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Lock } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 
@@ -152,22 +152,44 @@ export default function SupplierScopePage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.name}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/50 text-text-muted'}`}>{item.isActive ? 'Active' : 'Inactive'}</span>
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {paged.map((item) => {
+                    const locked = !!item.locked
+                    return (
+                      <Fragment key={item.id}>
+                        {locked && (
+                          <tr>
+                            <td colSpan={4} className="px-3 pt-3">
+                              <div className="border-t-2 border-dashed border-border" />
+                              <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wide text-text-muted">System Scope — Not Editable / Deletable</p>
+                            </td>
+                          </tr>
+                        )}
+                        <tr className={`transition-colors ${locked ? 'bg-secondary/10' : 'hover:bg-sidebar-hover'}`}>
+                          <td className="px-3 py-2 text-text-primary font-medium">
+                            <span className="inline-flex items-center gap-1.5">
+                              {locked && <Lock className="w-3.5 h-3.5 text-secondary" />}
+                              {item.name}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
+                          <td className="px-3 py-2">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/50 text-text-muted'}`}>{item.isActive ? 'Active' : 'Inactive'}</span>
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            {locked ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] text-text-muted"><Lock className="w-3 h-3" />Locked</span>
+                            ) : (
+                              <div className="flex items-center justify-end gap-1">
+                                <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                                <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

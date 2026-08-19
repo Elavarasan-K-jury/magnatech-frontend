@@ -10,6 +10,9 @@ import { Modal } from '@/components/ui/Modal'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useMaintenanceStore } from '@/store/maintenanceStore'
+import { useProductionStore } from '@/store/productionStore'
+import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText, ChevronDown } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
@@ -25,7 +28,7 @@ interface ProcessBox {
   id?: string
   key: string
   operationDetail: string; description: string
-  ncProgram: string; fixtureUsed: string; toolList: string; machine: string; notes: string
+  ncProgram: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machine: string; alternateMachines: string[]; notes: string
   setupTime: string; machineTime: string
   imageUrls: string[]
   newImageFiles: NewImage[]
@@ -45,7 +48,7 @@ const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toS
 const emptyBox = (): ProcessBox => ({
   key: genKey(),
   operationDetail: '', description: '',
-  ncProgram: '', fixtureUsed: '', toolList: '', machine: '', notes: '',
+  ncProgram: '', fixtureUsed: '', fixtureIds: [], toolList: '', toolIds: [], machine: '', alternateMachines: [], notes: '',
   setupTime: '', machineTime: '',
   imageUrls: [], newImageFiles: [],
 })
@@ -61,7 +64,10 @@ interface Group {
 
 export default function ProcessDetailPage() {
   const { products, processDetails, addProcessDetail, updateProcessDetail, deleteProcessDetail, fetchProducts, fetchProcessDetails } = useEngineeringStore()
-  useEffect(() => { fetchProducts(); fetchProcessDetails() }, [])
+  const { machines, fetchMachines } = useMaintenanceStore()
+  const { tools, fetchTools } = useProductionStore()
+  const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
+  useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchMachines(); fetchTools(); fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -77,6 +83,15 @@ export default function ProcessDetailPage() {
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
 
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
+
+  const UNAVAILABLE_STATUSES = ['Breakdown', 'Under Maintenance', 'Under Repair']
+  const machineOpts = machines
+    .filter((m) => !UNAVAILABLE_STATUSES.includes(m.status) || form.boxes.some((b) => b.machine === m.machineName || b.alternateMachines.includes(m.machineName)))
+    .map((m) => ({ value: m.machineName, label: `${m.machineName}${m.machineType ? ` | ${m.machineType}` : ''}${m.makeModel ? ` | ${m.makeModel}` : ''}` }))
+
+  const toolOpts = tools.map((t) => ({ value: t.id, label: `${t.partNumber}${t.description ? ` - ${t.description}` : ''}` }))
+
+  const fixtureOpts = fixtureDetails.map((f) => ({ value: f.id, label: `${f.fixtureId} - ${f.fixtureName}${f.linkedMachine ? ` | ${f.linkedMachine}` : ''}` }))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -130,8 +145,8 @@ export default function ProcessDetailPage() {
     return {
       id: item.id, key: item.id,
       operationDetail: item.operationDetail, description: item.description || '',
-      ncProgram: item.ncProgram || '', fixtureUsed: item.fixtureUsed || '',
-      toolList: item.toolList || '', machine: item.machine || '', notes: item.notes || '',
+      ncProgram: item.ncProgram || '', fixtureUsed: item.fixtureUsed || '', fixtureIds: item.fixtureIds || [],
+      toolList: item.toolList || '', toolIds: item.toolIds || [], machine: item.machine || '', alternateMachines: item.alternateMachines || [], notes: item.notes || '',
       setupTime: item.setupTime || '',
       machineTime: item.machineTime || '',
       imageUrls: item.operationImages || [], newImageFiles: [],
@@ -172,12 +187,17 @@ export default function ProcessDetailPage() {
           const uploaded = await uploadFile(img.file)
           urls.push(uploaded.url)
         }
+        const selectedTools = tools.filter((t) => box.toolIds.includes(t.id))
+        const selectedFixtures = fixtureDetails.filter((f) => box.fixtureIds.includes(f.id))
         const payload = {
           productId: form.productId, productNumber: form.productNumber,
           operationDetail: box.operationDetail, description: box.description || null,
           revision: form.revision || null, ncProgram: box.ncProgram || null,
-          fixtureUsed: box.fixtureUsed || null, toolList: box.toolList || null,
-          machine: box.machine || null, notes: box.notes || null,
+          fixtureUsed: selectedFixtures.length > 0 ? selectedFixtures.map((f) => f.fixtureName).join(', ') : (box.fixtureUsed || null),
+          fixtureIds: box.fixtureIds.length > 0 ? box.fixtureIds : null,
+          toolList: selectedTools.length > 0 ? selectedTools.map((t) => t.partNumber).join(', ') : (box.toolList || null),
+          toolIds: box.toolIds.length > 0 ? box.toolIds : null,
+          machine: box.machine || null, alternateMachines: box.alternateMachines.filter(Boolean).length > 0 ? box.alternateMachines.filter(Boolean) : null, notes: box.notes || null,
           operationImages: urls,
           setupTime: box.setupTime || null, machineTime: box.machineTime || null,
         }
@@ -228,10 +248,31 @@ export default function ProcessDetailPage() {
     setForm((prev) => ({ ...prev, boxes: prev.boxes.filter((b) => b.key !== key) }))
   }
 
-  function updateBox(key: string, field: keyof ProcessBox, value: string) {
+  function updateBox(key: string, field: keyof ProcessBox, value: string | string[]) {
     setForm((prev) => ({
       ...prev,
       boxes: prev.boxes.map((b) => (b.key === key ? { ...b, [field]: value } : b)),
+    }))
+  }
+
+  function addAlternateMachine(key: string) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) => (b.key === key && b.alternateMachines.length < 2 ? { ...b, alternateMachines: [...b.alternateMachines, ''] } : b)),
+    }))
+  }
+
+  function setAlternateMachine(key: string, idx: number, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, alternateMachines: b.alternateMachines.map((m, i) => (i === idx ? value : m)) } : b)),
+    }))
+  }
+
+  function removeAlternateMachine(key: string, idx: number) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, alternateMachines: b.alternateMachines.filter((_, i) => i !== idx) } : b)),
     }))
   }
 
@@ -364,7 +405,7 @@ export default function ProcessDetailPage() {
                                       <td className="px-3 py-2 text-text-muted">{item.ncProgram || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.fixtureUsed || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted max-w-[160px] truncate" title={item.toolList || ''}>{item.toolList || '-'}</td>
-                                      <td className="px-3 py-2 text-text-muted">{item.machine || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.machine || '-'}{(item.alternateMachines || []).filter(Boolean).length > 0 && <span className="text-[10px] text-text-muted/70"> +{(item.alternateMachines || []).filter(Boolean).length} alt</span>}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.setupTime || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.machineTime || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
@@ -443,9 +484,58 @@ export default function ProcessDetailPage() {
                     <Input id={`box-op-${box.key}`} label="Process Details *" placeholder="e.g. CNC Turning" value={box.operationDetail} onChange={(e) => updateBox(box.key, 'operationDetail', e.target.value)} />
                     <Input id={`box-nc-${box.key}`} label="NC Program" placeholder="e.g. O1001" value={box.ncProgram} onChange={(e) => updateBox(box.key, 'ncProgram', e.target.value)} />
                     <div className="col-span-2"><Input id={`box-desc-${box.key}`} label="Description" placeholder="Brief description of the operation" value={box.description} onChange={(e) => updateBox(box.key, 'description', e.target.value)} /></div>
-                    <Input id={`box-fixture-${box.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={box.fixtureUsed} onChange={(e) => updateBox(box.key, 'fixtureUsed', e.target.value)} />
-                    <Input id={`box-tools-${box.key}`} label="Tool List" placeholder="e.g. T1 - End Mill 10mm, T2 - Drill 6mm" value={box.toolList} onChange={(e) => updateBox(box.key, 'toolList', e.target.value)} />
-                    <Input id={`box-machine-${box.key}`} label="Machine" placeholder="e.g. VMC-02" value={box.machine} onChange={(e) => updateBox(box.key, 'machine', e.target.value)} />
+                    <Input id={`box-fixture-${box.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={box.fixtureUsed} disabled />
+                    <div className="col-span-2">
+                      <MultiSearchSelect
+                        id={`box-fixtures-${box.key}`}
+                        label="Fixtures (select from Fixture Details)"
+                        options={fixtureOpts}
+                        value={box.fixtureIds}
+                        onChange={(ids) => updateBox(box.key, 'fixtureIds', ids)}
+                        placeholder="Search and select fixtures..."
+                        searchPlaceholder="Search by fixture ID / name / machine..."
+                        disabled={mode === 'view'}
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <MultiSearchSelect
+                        id={`box-tools-${box.key}`}
+                        label="Tools (select from Tool master)"
+                        options={toolOpts}
+                        value={box.toolIds}
+                        onChange={(ids) => updateBox(box.key, 'toolIds', ids)}
+                        placeholder="Search and select tools..."
+                        searchPlaceholder="Search by tool part number / description..."
+                        disabled={mode === 'view'}
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-sm font-medium text-text-primary mb-1">Machine <span className="text-text-muted font-normal">(main + up to 2 alternates · machines under maintenance/breakdown hidden)</span></label>
+                      {mode === 'view' ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(box.machine ? [box.machine, ...box.alternateMachines.filter(Boolean)] : box.alternateMachines.filter(Boolean)).length === 0 ? (
+                            <span className="text-sm text-text-muted">-</span>
+                          ) : (
+                            [box.machine, ...box.alternateMachines.filter(Boolean)].filter(Boolean).map((m, i) => (
+                              <span key={m + i} className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${i === 0 ? 'bg-primary/10 text-primary font-medium' : 'bg-text-muted/10 text-text-muted'}`}>{i === 0 ? 'Main: ' : `Alt ${i}: `}{m}</span>
+                            ))
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Select id={`box-machine-${box.key}`} placeholder="Select main machine..." options={machineOpts} value={box.machine} onChange={(e) => updateBox(box.key, 'machine', e.target.value)} />
+                          {box.alternateMachines.map((m, altIdx) => (
+                            <div key={altIdx} className="flex items-center gap-2">
+                              <Select className="flex-1" placeholder={`Select alternate ${altIdx + 1}...`} options={machineOpts} value={m} onChange={(e) => setAlternateMachine(box.key, altIdx, e.target.value)} />
+                              <button onClick={() => removeAlternateMachine(box.key, altIdx)} className="shrink-0 p-1 text-text-muted hover:text-error rounded" title="Remove alternate machine"><X className="w-3.5 h-3.5" /></button>
+                            </div>
+                          ))}
+                          {box.alternateMachines.length < 2 && (
+                            <Button variant="secondary" size="sm" type="button" onClick={() => addAlternateMachine(box.key)}><Plus className="w-3.5 h-3.5 mr-1" />Add Alternate Machine</Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     <Input id={`box-setup-${box.key}`} label="Setup Time" placeholder="e.g. 30 min" value={box.setupTime} onChange={(e) => updateBox(box.key, 'setupTime', e.target.value)} />
                     <Input id={`box-machtime-${box.key}`} label="Machine Time" placeholder="e.g. 15 min" value={box.machineTime} onChange={(e) => updateBox(box.key, 'machineTime', e.target.value)} />
                     <Input id={`box-notes-${box.key}`} label="Notes" placeholder="Any additional notes" value={box.notes} onChange={(e) => updateBox(box.key, 'notes', e.target.value)} />

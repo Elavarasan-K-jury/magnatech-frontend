@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch } from '@/types'
+import type { RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool } from '@/types'
 import * as api from '@/lib/api'
 
 interface ProductionStore {
@@ -9,6 +9,7 @@ interface ProductionStore {
   logEntries: LogEntry[]
   fixtureDetails: FixtureDetail[]
   batches: ProductionBatch[]
+  tools: Tool[]
   loading: boolean
 
   fetchRouteCards: (params?: Record<string, string>) => Promise<void>
@@ -16,6 +17,7 @@ interface ProductionStore {
   fetchLogEntries: (params?: Record<string, string>) => Promise<void>
   fetchFixtureDetails: (params?: Record<string, string>) => Promise<void>
   fetchBatches: (params?: Record<string, string>) => Promise<void>
+  fetchTools: (params?: Record<string, string>) => Promise<void>
 
   addRouteCard: (data: { header: Omit<RouteCard, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<RouteCard>
   updateRouteCard: (id: string, data: { header: Partial<RouteCard>; lines: Omit<RouteCardLine, 'id' | 'routeCardId'>[] }) => Promise<void>
@@ -36,6 +38,10 @@ interface ProductionStore {
   addBatch: (data: Omit<ProductionBatch, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProductionBatch>
   updateBatch: (id: string, data: Partial<ProductionBatch>) => Promise<void>
   deleteBatch: (id: string) => Promise<void>
+
+  addTool: (data: Omit<Tool, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Tool>
+  updateTool: (id: string, data: Partial<Tool>) => Promise<void>
+  deleteTool: (id: string) => Promise<void>
 }
 
 export const useProductionStore = create<ProductionStore>((set) => ({
@@ -45,6 +51,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
   logEntries: [],
   fixtureDetails: [],
   batches: [],
+  tools: [],
   loading: false,
 
   fetchRouteCards: async (params) => {
@@ -69,14 +76,18 @@ export const useProductionStore = create<ProductionStore>((set) => ({
     const res = await api.getProductionBatches(params)
     set({ batches: res.data as ProductionBatch[] })
   },
+  fetchTools: async (params) => {
+    const res = await api.getTools(params)
+    set({ tools: res.data as Tool[] })
+  },
 
   addRouteCard: async (data) => {
-    const rc = await api.createRouteCard(data as any)
+    const rc = await api.createRouteCard(data)
     set((s) => ({ routeCards: [...s.routeCards, rc], routeCardLines: [...s.routeCardLines, ...(rc.lines || [])] }))
     return rc
   },
   updateRouteCard: async (id, data) => {
-    const rc = await api.updateRouteCard(id, data as any)
+    const rc = await api.updateRouteCard(id, data)
     set((s) => ({
       routeCards: s.routeCards.map((r) => (r.id === id ? rc : r)),
       routeCardLines: [...s.routeCardLines.filter((l) => l.routeCardId !== id), ...(rc.lines || [])],
@@ -141,5 +152,19 @@ export const useProductionStore = create<ProductionStore>((set) => ({
   deleteBatch: async (id) => {
     await api.deleteProductionBatch(id)
     set((s) => ({ batches: s.batches.filter((b) => b.id !== id) }))
+  },
+
+  addTool: async (data) => {
+    const record = await api.createTool(data as Partial<Tool>)
+    set((s) => ({ tools: [...s.tools, record] }))
+    return record
+  },
+  updateTool: async (id, data) => {
+    const record = await api.updateTool(id, data)
+    set((s) => ({ tools: s.tools.map((t) => (t.id === id ? record : t)) }))
+  },
+  deleteTool: async (id) => {
+    await api.deleteTool(id)
+    set((s) => ({ tools: s.tools.filter((t) => t.id !== id) }))
   },
 }))

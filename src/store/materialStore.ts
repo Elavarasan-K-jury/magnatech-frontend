@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, Vendor, PurchaseOrder, PurchaseInward } from '@/types'
+import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, MaterialReturn, MaterialReturnedNote, Vendor, PurchaseOrder, PurchaseInward } from '@/types'
 import * as api from '@/lib/api'
 
 function mapPO(po: PurchaseOrder): MaterialPurchaseOrder {
@@ -67,6 +67,8 @@ interface MaterialStore {
   stockRegister: StockRegister[]
   materialIssues: MaterialIssue[]
   rejectionReturns: RejectionReturn[]
+  materialReturns: MaterialReturn[]
+  materialReturnedNotes: MaterialReturnedNote[]
   loading: boolean
 
   fetchSuppliers: (params?: Record<string, string>) => Promise<void>
@@ -75,6 +77,8 @@ interface MaterialStore {
   fetchStockRegister: (params?: Record<string, string>) => Promise<void>
   fetchMaterialIssues: (params?: Record<string, string>) => Promise<void>
   fetchRejectionReturns: (params?: Record<string, string>) => Promise<void>
+  fetchMaterialReturns: (params?: Record<string, string>) => Promise<void>
+  fetchMaterialReturnedNotes: (params?: Record<string, string>) => Promise<void>
 
   addSupplier: (data: Omit<SupplierDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<SupplierDetail>
   updateSupplier: (id: string, data: Partial<SupplierDetail>) => Promise<void>
@@ -110,6 +114,8 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   stockRegister: [],
   materialIssues: [],
   rejectionReturns: [],
+  materialReturns: [],
+  materialReturnedNotes: [],
   loading: false,
 
   fetchSuppliers: async (params) => {
@@ -123,7 +129,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       gstinNo: v.taxId || null, panNo: null,
       gstDocUrl: v.gstDocUrl || null, panDocUrl: v.panDocUrl || null,
       registrationFormUrl: v.registrationFormUrl || null,
-      isSupplierActive: v.isActive !== false, supplierScope: '',
+      isSupplierActive: v.isActive !== false, supplierScope: v.supplierScope || '',
       createdAt: v.createdAt, updatedAt: v.updatedAt,
     })) as SupplierDetail[]
     set({ suppliers: mapped })
@@ -151,6 +157,14 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
     const res = await api.getRejectionReturns(params)
     set({ rejectionReturns: res.data as RejectionReturn[] })
   },
+  fetchMaterialReturns: async (params) => {
+    const res = await api.getMaterialReturns(params)
+    set({ materialReturns: res.data as MaterialReturn[] })
+  },
+  fetchMaterialReturnedNotes: async (params) => {
+    const res = await api.getMaterialReturnedNotes(params)
+    set({ materialReturnedNotes: res.data as MaterialReturnedNote[] })
+  },
 
   addSupplier: async (data) => {
     const payload = {
@@ -166,6 +180,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       gstDocUrl: data.gstDocUrl || undefined,
       panDocUrl: data.panDocUrl || undefined,
       registrationFormUrl: data.registrationFormUrl || undefined,
+      supplierScope: data.supplierScope || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.createVendor(payload as any)
@@ -178,7 +193,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       gstinNo: record.taxId || null, panNo: null,
       gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
       registrationFormUrl: record.registrationFormUrl || null,
-      isSupplierActive: record.isActive !== false, supplierScope: '',
+      isSupplierActive: record.isActive !== false, supplierScope: record.supplierScope || '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
     set((s) => ({ suppliers: [...s.suppliers, mapped] }))
@@ -198,6 +213,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       gstDocUrl: data.gstDocUrl || undefined,
       panDocUrl: data.panDocUrl || undefined,
       registrationFormUrl: data.registrationFormUrl || undefined,
+      supplierScope: data.supplierScope || undefined,
       isActive: data.isSupplierActive,
     }
     const record = await api.updateVendor(id, payload as any)
@@ -210,7 +226,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       gstinNo: record.taxId || null, panNo: null,
       gstDocUrl: record.gstDocUrl || null, panDocUrl: record.panDocUrl || null,
       registrationFormUrl: record.registrationFormUrl || null,
-      isSupplierActive: record.isActive !== false, supplierScope: '',
+      isSupplierActive: record.isActive !== false, supplierScope: record.supplierScope || '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
     set((s) => ({ suppliers: s.suppliers.map((c) => (c.id === id ? mapped : c)) }))

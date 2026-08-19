@@ -20,6 +20,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --background: #0B0F14;
   --foreground: #E8E8E8;
   --muted: #8A94A0;
@@ -36,6 +37,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --color-background: #F8F9FA;
   --color-surface: #FFFFFF;
   --color-surface-muted: #E9EDF2;
@@ -130,17 +132,39 @@ body {
 .bg-warning\/20 { background-color: color-mix(in srgb, var(--color-warning) 20%, transparent) !important; }
 .bg-sidebar-active\/10 { background-color: color-mix(in srgb, var(--color-sidebar-active) 10%, transparent) !important; }
 .bg-sidebar-hover\/50 { background-color: color-mix(in srgb, var(--color-sidebar-hover) 50%, transparent) !important; }
+.bg-sidebar-hover\/60 { background-color: color-mix(in srgb, var(--color-sidebar-hover) 60%, transparent) !important; }
+.bg-sidebar-hover\/40 { background-color: color-mix(in srgb, var(--color-sidebar-hover) 40%, transparent) !important; }
 .bg-text-muted\/40 { background-color: color-mix(in srgb, var(--color-text-muted) 40%, transparent) !important; }
+.bg-text-muted\/10 { background-color: color-mix(in srgb, var(--color-text-muted) 10%, transparent) !important; }
+.bg-muted\/50 { background-color: color-mix(in srgb, var(--color-text-muted) 50%, transparent) !important; }
+.bg-border\/60 { background-color: color-mix(in srgb, var(--color-border) 60%, transparent) !important; }
+.bg-error\/5 { background-color: color-mix(in srgb, var(--color-error) 5%, transparent) !important; }
+.bg-success\/5 { background-color: color-mix(in srgb, var(--color-success) 5%, transparent) !important; }
+.bg-background\/10 { background-color: color-mix(in srgb, var(--color-background) 10%, transparent) !important; }
+.bg-background\/30 { background-color: color-mix(in srgb, var(--color-background) 30%, transparent) !important; }
 .text-text-muted\/50 { color: color-mix(in srgb, var(--color-text-muted) 50%, transparent) !important; }
 .text-text-muted\/60 { color: color-mix(in srgb, var(--color-text-muted) 60%, transparent) !important; }
+.text-text-muted\/70 { color: color-mix(in srgb, var(--color-text-muted) 70%, transparent) !important; }
+.text-text-muted\/30 { color: color-mix(in srgb, var(--color-text-muted) 30%, transparent) !important; }
+.text-error\/70 { color: color-mix(in srgb, var(--color-error) 70%, transparent) !important; }
+.text-primary\/70 { color: color-mix(in srgb, var(--color-primary) 70%, transparent) !important; }
+.text-success\/60 { color: color-mix(in srgb, var(--color-success) 60%, transparent) !important; }
+.text-success\/70 { color: color-mix(in srgb, var(--color-success) 70%, transparent) !important; }
+.text-success\/80 { color: color-mix(in srgb, var(--color-success) 80%, transparent) !important; }
 .border-primary\/20 { border-color: color-mix(in srgb, var(--color-primary) 20%, transparent) !important; }
 .border-primary\/50 { border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important; }
+.border-secondary\/40 { border-color: color-mix(in srgb, var(--color-secondary) 40%, transparent) !important; }
+.border-secondary\/50 { border-color: color-mix(in srgb, var(--color-secondary) 50%, transparent) !important; }
+.border-success\/40 { border-color: color-mix(in srgb, var(--color-success) 40%, transparent) !important; }
 .border-error\/30 { border-color: color-mix(in srgb, var(--color-error) 30%, transparent) !important; }
 .border-success\/30 { border-color: color-mix(in srgb, var(--color-success) 30%, transparent) !important; }
 .hover\:bg-primary\/10:hover { background-color: color-mix(in srgb, var(--color-primary) 10%, transparent) !important; }
+.hover\:bg-primary\/20:hover { background-color: color-mix(in srgb, var(--color-primary) 20%, transparent) !important; }
 .hover\:bg-error\/10:hover { background-color: color-mix(in srgb, var(--color-error) 10%, transparent) !important; }
 .hover\:bg-success\/10:hover { background-color: color-mix(in srgb, var(--color-success) 10%, transparent) !important; }
 .hover\:bg-sidebar-hover\/50:hover { background-color: color-mix(in srgb, var(--color-sidebar-hover) 50%, transparent) !important; }
+.hover\:border-secondary\/50:hover { border-color: color-mix(in srgb, var(--color-secondary) 50%, transparent) !important; }
+.hover\:border-primary\/50:hover { border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important; }
 .peer-hover\:border-primary\/50:is(:where(.peer):hover~*) { border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important; }
 .focus\:border-primary:focus { border-color: var(--color-primary) !important; }
 .focus\:ring-primary:focus { --tw-ring-color: var(--color-primary) !important; }

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan } from '@/types'
+import type { QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory } from '@/types'
 import * as api from '@/lib/api'
 
 interface QualityStore {
@@ -13,6 +13,7 @@ interface QualityStore {
   dimensionLines: DimensionLine[]
   instruments: Instrument[]
   calibrationPlans: CalibrationPlan[]
+  calibrationHistory: CalibrationHistory[]
   loading: boolean
 
   fetchQualityPlans: (params?: Record<string, string>) => Promise<void>
@@ -23,20 +24,23 @@ interface QualityStore {
   fetchDimensionReports: (params?: Record<string, string>) => Promise<void>
   fetchInstruments: (params?: Record<string, string>) => Promise<void>
   fetchCalibrationPlans: (params?: Record<string, string>) => Promise<void>
+  fetchCalibrationHistory: (instrumentId: string) => Promise<void>
+  addCalibrationRecord: (instrumentId: string, data: { calibrationDate: string; certNo?: string | null; remarks?: string | null }) => Promise<CalibrationHistory>
 
-  addQualityPlan: (data: Omit<QualityPlan, 'id' | 'createdAt' | 'updatedAt'>) => Promise<QualityPlan>
-  updateQualityPlan: (id: string, data: Partial<QualityPlan>) => Promise<void>
+  addQualityPlan: (data: { header: Omit<QualityPlan, 'id' | 'createdAt' | 'updatedAt' | 'lines' | 'lineCount'>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) => Promise<QualityPlan>
+  updateQualityPlan: (id: string, data: { header: Partial<QualityPlan>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) => Promise<void>
   deleteQualityPlan: (id: string) => Promise<void>
+  fetchNextQualityPlanId: () => Promise<string>
 
   addIncomingInspection: (data: Omit<IncomingInspection, 'id' | 'createdAt' | 'updatedAt'>) => Promise<IncomingInspection>
   updateIncomingInspection: (id: string, data: Partial<IncomingInspection>) => Promise<void>
   deleteIncomingInspection: (id: string) => Promise<void>
 
-  addInprocessInspection: (data: Omit<InprocessInspection, 'id' | 'createdAt' | 'updatedAt'>) => Promise<InprocessInspection>
+  addInprocessInspection: (data: Partial<Omit<InprocessInspection, 'id' | 'createdAt' | 'updatedAt'>>) => Promise<InprocessInspection>
   updateInprocessInspection: (id: string, data: Partial<InprocessInspection>) => Promise<void>
   deleteInprocessInspection: (id: string) => Promise<void>
 
-  addFinalInspection: (data: Omit<FinalInspection, 'id' | 'createdAt' | 'updatedAt'>) => Promise<FinalInspection>
+  addFinalInspection: (data: Partial<Omit<FinalInspection, 'id' | 'createdAt' | 'updatedAt'>>) => Promise<FinalInspection>
   updateFinalInspection: (id: string, data: Partial<FinalInspection>) => Promise<void>
   deleteFinalInspection: (id: string) => Promise<void>
 
@@ -68,6 +72,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
   dimensionLines: [],
   instruments: [],
   calibrationPlans: [],
+  calibrationHistory: [],
   loading: false,
 
   fetchQualityPlans: async (params) => {
@@ -104,8 +109,8 @@ export const useQualityStore = create<QualityStore>((set) => ({
   },
 
   addQualityPlan: async (data) => {
-    const record = await api.createQualityPlan(data as Partial<QualityPlan>)
-    set((s) => ({ qualityPlans: [...s.qualityPlans, record] }))
+    const record = await api.createQualityPlan(data)
+    set((s) => ({ qualityPlans: [record, ...s.qualityPlans] }))
     return record
   },
   updateQualityPlan: async (id, data) => {
@@ -115,6 +120,10 @@ export const useQualityStore = create<QualityStore>((set) => ({
   deleteQualityPlan: async (id) => {
     await api.deleteQualityPlan(id)
     set((s) => ({ qualityPlans: s.qualityPlans.filter((p) => p.id !== id) }))
+  },
+  fetchNextQualityPlanId: async () => {
+    const { planId } = await api.getNextQualityPlanId()
+    return planId
   },
 
   addIncomingInspection: async (data) => {
@@ -213,5 +222,21 @@ export const useQualityStore = create<QualityStore>((set) => ({
   deleteCalibrationPlan: async (id) => {
     await api.deleteCalibrationPlan(id)
     set((s) => ({ calibrationPlans: s.calibrationPlans.filter((c) => c.id !== id) }))
+  },
+  fetchCalibrationHistory: async (instrumentId) => {
+    const res = await api.getCalibrationHistory(instrumentId)
+    set({ calibrationHistory: res as CalibrationHistory[] })
+  },
+  addCalibrationRecord: async (instrumentId, data) => {
+    const record = await api.createCalibrationRecord(instrumentId, data)
+    set((s) => ({
+      calibrationHistory: [record, ...s.calibrationHistory],
+      calibrationPlans: s.calibrationPlans.map((c) =>
+        c.instrumentId === instrumentId
+          ? { ...c, lastCalibrationDate: record.calibrationDate, certNo: record.certNo, remarks: record.remarks, nextDueDate: record.nextDueDate }
+          : c
+      ),
+    }))
+    return record
   },
 }))

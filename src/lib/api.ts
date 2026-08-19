@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, StockRegister, MaterialIssue, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -695,12 +695,12 @@ export async function getQuotation(id: string) {
   return data.data as Quotation
 }
 
-export async function createQuotation(payload: Partial<Quotation>) {
+export async function createQuotation(payload: SaveQuotationPayload) {
   const { data } = await api.post('/sales/quotations', payload)
   return data.data as Quotation
 }
 
-export async function updateQuotation(id: string, payload: Partial<Quotation>) {
+export async function updateQuotation(id: string, payload: Partial<SaveQuotationPayload>) {
   const { data } = await api.put(`/sales/quotations/${id}`, payload)
   return data.data as Quotation
 }
@@ -719,12 +719,12 @@ export async function getCustomerOrder(id: string) {
   return data.data as CustomerOrder
 }
 
-export async function createCustomerOrder(payload: Partial<CustomerOrder>) {
+export async function createCustomerOrder(payload: SaveCustomerOrderPayload) {
   const { data } = await api.post('/sales/customer-orders', payload)
   return data.data as CustomerOrder
 }
 
-export async function updateCustomerOrder(id: string, payload: Partial<CustomerOrder>) {
+export async function updateCustomerOrder(id: string, payload: Partial<SaveCustomerOrderPayload>) {
   const { data } = await api.put(`/sales/customer-orders/${id}`, payload)
   return data.data as CustomerOrder
 }
@@ -824,6 +824,11 @@ export async function createMaterialRequirement(payload: Partial<MaterialRequire
   return data.data as MaterialRequirement
 }
 
+export async function createMaterialRequirements(payload: Partial<MaterialRequirement>[]) {
+  const { data } = await api.post('/materials/material-requirements/bulk', payload)
+  return data.data as MaterialRequirement[]
+}
+
 export async function updateMaterialRequirement(id: string, payload: Partial<MaterialRequirement>) {
   const { data } = await api.put(`/materials/material-requirements/${id}`, payload)
   return data.data as MaterialRequirement
@@ -850,6 +855,58 @@ export async function updateMaterialIssue(id: string, payload: Partial<MaterialI
 
 export async function deleteMaterialIssue(id: string) {
   await api.delete(`/materials/material-issues/${id}`)
+}
+
+/* ─────────── MATERIAL RETURNS ─────────── */
+
+export async function getMaterialReturns(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/material-returns', { params })
+  return data as ApiResponse<MaterialReturn[]>
+}
+
+export async function getMaterialReturn(id: string) {
+  const { data } = await api.get(`/materials/material-returns/${id}`)
+  return data.data as MaterialReturn
+}
+
+export async function createMaterialReturn(payload: Partial<MaterialReturn>) {
+  const { data } = await api.post('/materials/material-returns', payload)
+  return data.data as MaterialReturn
+}
+
+export async function updateMaterialReturn(id: string, payload: Partial<MaterialReturn>) {
+  const { data } = await api.put(`/materials/material-returns/${id}`, payload)
+  return data.data as MaterialReturn
+}
+
+export async function deleteMaterialReturn(id: string) {
+  await api.delete(`/materials/material-returns/${id}`)
+}
+
+/* ─────────── MATERIAL RETURNED NOTES ─────────── */
+
+export async function getMaterialReturnedNotes(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/material-returned-notes', { params })
+  return data as ApiResponse<MaterialReturnedNote[]>
+}
+
+export async function getMaterialReturnedNote(id: string) {
+  const { data } = await api.get(`/materials/material-returned-notes/${id}`)
+  return data.data as MaterialReturnedNote
+}
+
+export async function createMaterialReturnedNote(payload: Partial<MaterialReturnedNote>) {
+  const { data } = await api.post('/materials/material-returned-notes', payload)
+  return data.data as MaterialReturnedNote
+}
+
+export async function updateMaterialReturnedNote(id: string, payload: Partial<MaterialReturnedNote>) {
+  const { data } = await api.put(`/materials/material-returned-notes/${id}`, payload)
+  return data.data as MaterialReturnedNote
+}
+
+export async function deleteMaterialReturnedNote(id: string) {
+  await api.delete(`/materials/material-returned-notes/${id}`)
 }
 
 /* ─────────── REJECTION RETURNS ─────────── */
@@ -1174,6 +1231,25 @@ export async function deleteProductionBatch(id: string) {
   await api.delete(`/production/batches/${id}`)
 }
 
+export async function getTools(params?: Record<string, string>) {
+  const { data } = await api.get('/production/tools', { params })
+  return data as ApiResponse<Tool[]>
+}
+
+export async function createTool(payload: Partial<Tool>) {
+  const { data } = await api.post('/production/tools', payload)
+  return data.data as Tool
+}
+
+export async function updateTool(id: string, payload: Partial<Tool>) {
+  const { data } = await api.put(`/production/tools/${id}`, payload)
+  return data.data as Tool
+}
+
+export async function deleteTool(id: string) {
+  await api.delete(`/production/tools/${id}`)
+}
+
 /* ─────────── MAINTENANCE - MACHINES ─────────── */
 
 export async function getMachines(params?: Record<string, string>) {
@@ -1290,13 +1366,18 @@ export async function getQualityPlan(id: string) {
   return data.data as QualityPlan
 }
 
-export async function createQualityPlan(payload: Partial<QualityPlan>) {
-  const { data } = await api.post('/quality/quality-plans', payload)
+export async function getNextQualityPlanId() {
+  const { data } = await api.get('/quality/quality-plans/next-id')
+  return data.data as { planId: string }
+}
+
+export async function createQualityPlan(payload: { header: Omit<QualityPlan, 'id' | 'createdAt' | 'updatedAt' | 'lines' | 'lineCount'>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) {
+  const { data } = await api.post('/quality/quality-plans', { ...payload.header, lines: payload.lines })
   return data.data as QualityPlan
 }
 
-export async function updateQualityPlan(id: string, payload: Partial<QualityPlan>) {
-  const { data } = await api.put(`/quality/quality-plans/${id}`, payload)
+export async function updateQualityPlan(id: string, payload: { header: Partial<QualityPlan>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) {
+  const { data } = await api.put(`/quality/quality-plans/${id}`, { ...payload.header, lines: payload.lines })
   return data.data as QualityPlan
 }
 
@@ -1484,6 +1565,16 @@ export async function updateCalibrationPlan(id: string, payload: Partial<Calibra
 
 export async function deleteCalibrationPlan(id: string) {
   await api.delete(`/quality/calibration-plans/${id}`)
+}
+
+export async function getCalibrationHistory(instrumentId: string) {
+  const { data } = await api.get(`/quality/instruments/${instrumentId}/calibrations`)
+  return data.data as CalibrationHistory[]
+}
+
+export async function createCalibrationRecord(instrumentId: string, payload: { calibrationDate: string; certNo?: string | null; remarks?: string | null }) {
+  const { data } = await api.post(`/quality/instruments/${instrumentId}/calibrations`, payload)
+  return data.data as CalibrationHistory
 }
 
 /* ─────────── SETTINGS - SUPPLIER SCOPES ─────────── */

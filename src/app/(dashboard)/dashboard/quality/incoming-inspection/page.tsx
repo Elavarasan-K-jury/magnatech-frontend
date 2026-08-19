@@ -49,6 +49,7 @@ export default function IncomingInspectionPage() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [result, setResult] = useState('')
+  const [selectedSupplier, setSelectedSupplier] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -56,7 +57,7 @@ export default function IncomingInspectionPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [inspectTarget, setInspectTarget] = useState<{ inward: PurchaseInward; line: PurchaseInwardLine } | null>(null)
-  const [inspectForm, setInspectForm] = useState({ quantityAccepted: '', quantityRejected: '', rejectionReason: '', inspectedBy: '' })
+  const [inspectForm, setInspectForm] = useState({ inspectionNo: '', quantityAccepted: '', quantityRejected: '', rejectionReason: '', inspectedBy: '' })
   const [inspectErrors, setInspectErrors] = useState<Record<string, string>>({})
 
   const inwards = materialInwards as unknown as PurchaseInward[]
@@ -93,6 +94,9 @@ export default function IncomingInspectionPage() {
     }))
     inwards.forEach((i) => (i.lines || []).forEach((l) => {
       if (!l.inspectionStatus || l.inspectionStatus === 'pending') return
+      const inspectedOn = (l.inspectedAt || i.dcDate || '').slice(0, 10)
+      const covered = incomingInspections.some((r) => r.orderNumber === i.orderNumber && r.partNumber === (l.partNumber || '') && (r.date || '').slice(0, 10) === inspectedOn)
+      if (covered) return
       rows.push({
         key: `line-${l.id}`, record: null,
         inspectionNo: '',
@@ -112,7 +116,7 @@ export default function IncomingInspectionPage() {
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
   const inwardOpts = materialInwards.map((m) => ({ value: m.orderNumber, label: `${m.orderNumber} - ${m.supplierName}` }))
   const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
-  const qpOpts = qualityPlans.filter((q) => q.inspectionStage === 'Incoming').map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo} - ${q.characteristic}` }))
+  const qpOpts = qualityPlans.map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -120,13 +124,14 @@ export default function IncomingInspectionPage() {
       (i) =>
         inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
         (!result || i.result === result) &&
+        (!selectedSupplier || i.supplierName === selectedSupplier) &&
         (!q ||
           i.inspectionNo.toLowerCase().includes(q) ||
           i.supplierName.toLowerCase().includes(q) ||
           i.partNumber.toLowerCase().includes(q) ||
           i.orderNumber.toLowerCase().includes(q))
     )
-  }, [inspectionRows, search, dateFrom, dateTo, fyStart, fyEnd, result])
+  }, [inspectionRows, search, dateFrom, dateTo, fyStart, fyEnd, result, selectedSupplier])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -201,9 +206,18 @@ function openView(item: typeof incomingInspections[0]) {
     setDeleteId(null)
   }
 
+  function nextInspectionNo() {
+    const prefix = `II-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`
+    const nums = incomingInspections
+      .filter((i) => i.inspectionNo.startsWith(prefix))
+      .map((i) => parseInt(i.inspectionNo.split('-').pop() || '0', 10))
+    return `${prefix}${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`
+  }
+
   function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
     setInspectTarget({ inward, line })
     setInspectForm({
+      inspectionNo: nextInspectionNo(),
       quantityAccepted: String(Number(line.quantityReceived) || 0),
       quantityRejected: '0',
       rejectionReason: '',
@@ -234,8 +248,19 @@ function openView(item: typeof incomingInspections[0]) {
         rejectionReason: inspectForm.rejectionReason.trim() || null,
       }],
     })
+    const result = rejected === 0 ? 'Accepted' : accepted === 0 ? 'Rejected' : 'Accepted with Deviation'
+    await addIncomingInspection({
+      inspectionNo: inspectForm.inspectionNo, date: new Date().toISOString().slice(0, 10),
+      supplierName: inward.supplierName, orderNumber: inward.orderNumber || null,
+      partNumber: line.partNumber || '', qpRef: null,
+      quantityInspected: received, quantityAccepted: accepted, quantityRejected: rejected,
+      rejectionReason: inspectForm.rejectionReason.trim() || null,
+      inspectedBy: inspectForm.inspectedBy.trim() || null,
+      result,
+    })
     setInspectTarget(null)
     fetchMaterialInwards()
+    fetchIncomingInspections()
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -313,9 +338,20 @@ function openView(item: typeof incomingInspections[0]) {
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setResult('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setResult(''); setSelectedSupplier('') }}
             count={filtered.length}
           >
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Supplier</label>
+              <div className="w-56">
+                <SearchableSelect
+                  options={supplierOpts}
+                  value={selectedSupplier}
+                  onChange={setSelectedSupplier}
+                  placeholder="Search & select supplier..."
+                />
+              </div>
+            </div>
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Result</label>
               <Select className="w-44" options={[{ value: '', label: 'All Results' }, ...resultOpts]} value={result} onChange={(e) => setResult(e.target.value)} />
@@ -442,6 +478,7 @@ function openView(item: typeof incomingInspections[0]) {
               <div className="flex justify-between"><span className="text-text-muted">Quantity Received</span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Input id="inInspNo" label="Inspection No (Auto-generated)" placeholder="Auto-generated on open" disabled value={inspectForm.inspectionNo} />
               <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
               <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
               <div className="col-span-2">

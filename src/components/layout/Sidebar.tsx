@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch,
+  PackageSearch, Undo2,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Modal } from '@/components/ui/Modal'
@@ -48,6 +48,7 @@ const materialItems = [
   { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD' },
   { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK' },
   { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUE' },
+  { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS' },
   { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'MATERIAL_REJECTION' },
 ]
 
@@ -55,9 +56,11 @@ const productionItems = [
   { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT' },
   { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD' },
   { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS' },
+  { href: '/dashboard/production/material-returned-note', label: 'Material Returned Note', icon: Undo2, modulePrefix: 'MATERIAL_RETURNED_NOTES' },
   { href: '/dashboard/production/machine-schedule', label: 'Machine Schedule', icon: Settings, modulePrefix: 'PROD_MACHINE_SCHEDULE' },
   { href: '/dashboard/production/log-entry', label: 'Log Entry', icon: FileText, modulePrefix: 'PROD_LOG_ENTRY' },
   { href: '/dashboard/production/fixture-detail', label: 'Fixture Detail', icon: Wrench, modulePrefix: 'PROD_FIXTURE' },
+  { href: '/dashboard/production/tool', label: 'Tools', icon: Box, modulePrefix: 'PROD_TOOL' },
 ]
 
 const maintenanceItems = [
@@ -154,7 +157,7 @@ export function Sidebar() {
   ]
 
   return (
-    <aside className="w-64 bg-sidebar text-text-primary flex flex-col h-screen sticky top-0 border-r border-border">
+    <aside className="w-80 bg-sidebar text-text-primary flex flex-col h-screen sticky top-0 border-r border-border">
       <div className="px-4 py-3 border-b border-border">
         <Link href="/dashboard">
           <Logo className="w-50" />

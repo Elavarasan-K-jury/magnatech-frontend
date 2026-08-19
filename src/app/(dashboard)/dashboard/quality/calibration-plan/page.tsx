@@ -2,173 +2,102 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
-import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
-
-interface FormData {
-  calibrationId: string; instrumentId: string; instrumentName: string; agency: string
-  frequency: string; lastCalibrationDate: string; nextDueDate: string; certNo: string; status: string; remarks: string
-}
-type Errors = Partial<Record<keyof FormData, string>>
-
-const emptyForm: FormData = {
-  calibrationId: '', instrumentId: '', instrumentName: '', agency: '',
-  frequency: '', lastCalibrationDate: '', nextDueDate: '', certNo: '', status: 'Calibrated', remarks: '',
-}
-
-const freqOpts = [
-  { value: 'Monthly', label: 'Monthly' },
-  { value: 'Quarterly', label: 'Quarterly' },
-  { value: 'Half-Yearly', label: 'Half-Yearly' },
-  { value: 'Yearly', label: 'Yearly' },
-]
+import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
+import { statusBadgeClass } from '@/lib/calibration'
 
 const statusOpts = [
   { value: 'Calibrated', label: 'Calibrated' },
-  { value: 'Due', label: 'Due' },
-  { value: 'Overdue', label: 'Overdue' },
+  { value: 'Due in 30 Days', label: 'Due in 30 Days' },
+  { value: 'Due in 7 Days', label: 'Due in 7 Days' },
+  { value: 'Calibration Overdue', label: 'Calibration Overdue' },
 ]
 
 function calcNextDue(lastDate: string, frequency: string): string {
   if (!lastDate) return ''
-  const date = new Date(lastDate)
+  const date = new Date(`${lastDate}T00:00:00`)
   if (isNaN(date.getTime())) return ''
-  switch (frequency) {
-    case 'Monthly': date.setMonth(date.getMonth() + 1); break
-    case 'Quarterly': date.setMonth(date.getMonth() + 3); break
-    case 'Half-Yearly': date.setMonth(date.getMonth() + 6); break
-    case 'Yearly': date.setFullYear(date.getFullYear() + 1); break
-    default: break
+  const f = frequency.trim().toLowerCase()
+  const m = f.match(/(\d+)\s*(month|year|week|day)s?/)
+  if (m) {
+    const n = parseInt(m[1])
+    const unit = m[2]
+    if (unit === 'month') date.setMonth(date.getMonth() + n)
+    else if (unit === 'year') date.setFullYear(date.getFullYear() + n)
+    else if (unit === 'week') date.setDate(date.getDate() + 7 * n)
+    else date.setDate(date.getDate() + n)
+  } else {
+    switch (f) {
+      case 'monthly': date.setMonth(date.getMonth() + 1); break
+      case 'quarterly': date.setMonth(date.getMonth() + 3); break
+      case 'half-yearly': date.setMonth(date.getMonth() + 6); break
+      case 'yearly': date.setFullYear(date.getFullYear() + 1); break
+      default: return ''
+    }
   }
-  return date.toISOString().slice(0, 10)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 export default function CalibrationPlanPage() {
-  const { instruments, calibrationPlans, addCalibrationPlan, updateCalibrationPlan, deleteCalibrationPlan, fetchInstruments, fetchCalibrationPlans } = useQualityStore()
+  const { instruments, calibrationPlans, fetchInstruments, fetchCalibrationPlans } = useQualityStore()
   useEffect(() => { fetchInstruments(); fetchCalibrationPlans() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [status, setStatus] = useState('')
-  const [showForm, setShowForm] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
-  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm })
-  const [errors, setErrors] = useState<Errors>({})
+  const [statuses, setStatuses] = useState<string[]>([])
+  const [detailId, setDetailId] = useState<string | null>(null)
 
-  const instOpts = instruments.map((i) => ({ value: i.id, label: `${i.instrumentId} - ${i.instrumentName}` }))
+  const detailInstrument = detailId ? instruments.find((i) => i.id === detailId) || null : null
+  const detailPlan = detailId ? calibrationPlans.find((p) => p.instrumentId === detailId) : undefined
+
+  const purchaseDateOf = (item: typeof calibrationPlans[0]) => instruments.find((i) => i.id === item.instrumentId)?.dateOfPurchase || ''
+
+  const nextDueOf = (item: typeof calibrationPlans[0]) => {
+    if (item.nextDueDate) return { date: item.nextDueDate, auto: false }
+    const computed =
+      calcNextDue(item.lastCalibrationDate || '', item.frequency) ||
+      calcNextDue(purchaseDateOf(item) || '', item.frequency)
+    return computed ? { date: computed, auto: true } : { date: '', auto: false }
+  }
+
+  function statusOf(item: typeof calibrationPlans[0]): string {
+    const d = nextDueOf(item).date
+    if (!d) return 'Calibrated'
+    const due = new Date(`${d}T00:00:00`)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000)
+    if (diff < 0) return 'Calibration Overdue'
+    if (diff <= 7) return 'Due in 7 Days'
+    if (diff <= 30) return 'Due in 30 Days'
+    return 'Calibrated'
+  }
+
+  function toggleStatus(s: string) {
+    setStatuses((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]))
+  }
+
+  function statusBadge(s: string) {
+    const cls = statusBadgeClass(s)
+    return <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${cls}`}>{s}</span>
+  }
+
+  function statusColor(s: string): string {
+    return s === 'Calibration Overdue' ? 'bg-error/10'
+      : s === 'Due in 7 Days' ? 'bg-warning/10'
+      : s === 'Due in 30 Days' ? 'bg-primary/10'
+      : 'bg-success/10'
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     return calibrationPlans.filter(
       (c) =>
-        inDateRange(c.nextDueDate || '', dateFrom || fyStart, dateTo || fyEnd) &&
-        (!status || c.status === status) &&
+        (statuses.length === 0 || statuses.includes(statusOf(c))) &&
         (!q ||
           c.calibrationId.toLowerCase().includes(q) ||
           c.instrumentName.toLowerCase().includes(q))
     )
-  }, [calibrationPlans, search, dateFrom, dateTo, fyStart, fyEnd, status])
-
-  function validate(): Errors {
-    const e: Errors = {}
-    if (!form.calibrationId.trim()) e.calibrationId = 'Calibration ID is required'
-    if (!form.instrumentId) e.instrumentId = 'Instrument Name is required'
-    if (!form.nextDueDate.trim()) e.nextDueDate = 'Next Due Date is required'
-    return e
-  }
-
-  function openCreate() {
-    setForm({ ...emptyForm })
-    setErrors({})
-    setEditId(null)
-    setShowForm(true)
-  }
-
-  function openEdit(item: typeof calibrationPlans[0]) {
-    setForm({
-      calibrationId: item.calibrationId, instrumentId: item.instrumentId,
-      instrumentName: item.instrumentName, agency: item.agency || '',
-      frequency: item.frequency, lastCalibrationDate: item.lastCalibrationDate || '',
-      nextDueDate: item.nextDueDate || '', certNo: item.certNo || '',
-      status: item.status, remarks: item.remarks || '',
-    })
-    setErrors({})
-    setEditId(item.id)
-    setMode('edit')
-    setShowForm(true)
-  }
-
-
-function openView(item: typeof calibrationPlans[0]) {
-    setForm({
-      calibrationId: item.calibrationId, instrumentId: item.instrumentId,
-      instrumentName: item.instrumentName, agency: item.agency || '',
-      frequency: item.frequency, lastCalibrationDate: item.lastCalibrationDate || '',
-      nextDueDate: item.nextDueDate || '', certNo: item.certNo || '',
-      status: item.status, remarks: item.remarks || '',
-    })
-    setErrors({})
-    setEditId(item.id)
-    setMode('view')
-    setShowForm(true)
-
-  }
-  function handleSave() {
-    const e = validate()
-    setErrors(e)
-    if (Object.keys(e).length > 0) return
-    const payload = {
-      calibrationId: form.calibrationId, instrumentId: form.instrumentId,
-      instrumentName: form.instrumentName, agency: form.agency || null,
-      frequency: form.frequency, lastCalibrationDate: form.lastCalibrationDate || null,
-      nextDueDate: form.nextDueDate || null, certNo: form.certNo || null,
-      status: form.status, remarks: form.remarks || null,
-    }
-    if (editId) {
-      updateCalibrationPlan(editId, payload)
-    } else {
-      addCalibrationPlan(payload)
-    }
-    setShowForm(false)
-  }
-
-  function handleDelete() {
-    if (!deleteId) return
-    deleteCalibrationPlan(deleteId)
-    setDeleteId(null)
-  }
-
-  function handleInstrumentChange(id: string) {
-    const inst = instruments.find((x) => x.id === id)
-    setForm((prev) => ({
-      ...prev, instrumentId: id,
-      instrumentName: inst ? `${inst.instrumentId} - ${inst.instrumentName}` : '',
-    }))
-    if (errors.instrumentId) setErrors((prev) => { const n = { ...prev }; delete n.instrumentId; return n })
-  }
-
-  useEffect(() => {
-    if (form.lastCalibrationDate && form.frequency) {
-      const next = calcNextDue(form.lastCalibrationDate, form.frequency)
-      if (next) setForm((prev) => ({ ...prev, nextDueDate: next }))
-    }
-  }, [form.lastCalibrationDate, form.frequency])
-
-  function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
-    setForm((prev) => ({ ...prev, [k]: v }))
-    if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
-  }
+  }, [calibrationPlans, search, statuses])
 
   return (
     <div className="space-y-4">
@@ -179,8 +108,7 @@ function openView(item: typeof calibrationPlans[0]) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Calibration Plan</h1><p className="text-sm text-text-muted mt-0.5">Instrument calibration schedule</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            <div><h1 className="text-lg font-bold text-text-primary">Calibration Plan</h1><p className="text-sm text-text-muted mt-0.5">Instrument calibration schedule — auto-generated from instruments, status by next due date</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -188,49 +116,55 @@ function openView(item: typeof calibrationPlans[0]) {
             searchPlaceholder="Search calibration plans..."
             searchValue={search}
             onSearchChange={setSearch}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatus('') }}
+            onReset={() => { setSearch(''); setStatuses([]) }}
             count={filtered.length}
           >
-            <div>
-              <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...statusOpts]} value={status} onChange={(e) => setStatus(e.target.value)} />
+            <div className="flex items-end gap-4">
+              {statusOpts.map((s) => (
+                <label key={s.value} className="flex items-center gap-1.5 cursor-pointer pb-1.5">
+                  <input type="checkbox" checked={statuses.includes(s.value)} onChange={() => toggleStatus(s.value)} className="w-3.5 h-3.5 accent-[var(--color-primary)]" />
+                  <span className="text-[11px] text-text-primary whitespace-nowrap">{s.label}</span>
+                </label>
+              ))}
             </div>
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching records found' : 'No records yet. Click "Create New" to add a calibration plan.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search || status ? 'No matching records found' : 'No instruments yet. Add instruments in the Instrument master — calibration plans appear automatically.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Calibration ID</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Instrument Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Frequency</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Purchase Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Last Calibration</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Next Due Date</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Next Calibration Due</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Entered By</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Frequency</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Location</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                    <tr
+                      key={item.id}
+                      onClick={() => setDetailId(item.instrumentId)}
+                      className="hover:bg-sidebar-hover transition-colors cursor-pointer"
+                    >
                       <td className="px-3 py-2 text-text-primary font-medium">{item.calibrationId}</td>
                       <td className="px-3 py-2 text-text-primary">{item.instrumentName}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.frequency}</td>
+                      <td className="px-3 py-2 text-text-muted">{purchaseDateOf(item) ? String(purchaseDateOf(item)).slice(0, 10) : '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.lastCalibrationDate || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.nextDueDate || '-'}</td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.status === 'Calibrated' ? 'bg-success/10 text-success' : item.status === 'Due' ? 'bg-warning/10 text-warning' : 'bg-error/10 text-error'}`}>{item.status}</span></td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
+                      <td className="px-3 py-2 text-text-primary font-medium">
+                        {nextDueOf(item).date ? (
+                          <span>{nextDueOf(item).date}{nextDueOf(item).auto && <span className="ml-1 text-[10px] font-normal text-text-muted">(auto)</span>}</span>
+                        ) : '-'}
                       </td>
+                      <td className="px-3 py-2 text-text-muted">{item.lastCalibratedBy || '-'}</td>
+                      <td className={`px-3 py-2 text-center ${statusColor(statusOf(item))}`}>{statusBadge(statusOf(item))}</td>
+                      <td className={`px-3 py-2 font-medium text-text-primary ${statusColor(statusOf(item))}`}>{item.frequency}</td>
+                      <td className={`px-3 py-2 text-text-primary ${statusColor(statusOf(item))}`}>{instruments.find((i) => i.id === item.instrumentId)?.location || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -240,37 +174,14 @@ function openView(item: typeof calibrationPlans[0]) {
         </CardContent>
       </Card>
 
-      <SlidePanel mode={mode}
-        open={showForm}
-        onClose={() => setShowForm(false)}
-        title={editId ? 'Edit Calibration Plan' : 'Add Calibration Plan'}
-        footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
-          </div>
-        }
-      >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <Input id="cpCalibId" label="Calibration ID *" placeholder="e.g. CAL-001" value={form.calibrationId} onChange={(e) => setVal('calibrationId', e.target.value)} error={errors.calibrationId} />
-          {instOpts.length > 0 ? (
-            <Select id="cpInst" label="Instrument Name *" options={instOpts} placeholder="Select instrument..." value={form.instrumentId} onChange={(e) => handleInstrumentChange(e.target.value)} error={errors.instrumentId} />
-          ) : (
-            <Input id="cpInst" label="Instrument Name *" placeholder="No instruments yet" disabled value={form.instrumentName} />
-          )}
-          <Input id="cpAgency" label="Calibration Agency / Lab" placeholder="e.g. NABL Lab" value={form.agency} onChange={(e) => setVal('agency', e.target.value)} />
-          <Select id="cpFreq" label="Frequency" options={freqOpts} placeholder="Select frequency..." value={form.frequency} onChange={(e) => setVal('frequency', e.target.value)} />
-          <Input id="cpLastDate" label="Last Calibration Date" type="date" value={form.lastCalibrationDate} onChange={(e) => setVal('lastCalibrationDate', e.target.value)} />
-          <Input id="cpNextDue" label="Next Due Date *" type="date" value={form.nextDueDate} onChange={(e) => setVal('nextDueDate', e.target.value)} error={errors.nextDueDate} />
-          <Input id="cpCertNo" label="Certificate Number" placeholder="e.g. CERT-001" value={form.certNo} onChange={(e) => setVal('certNo', e.target.value)} />
-          <Select id="cpStatus" label="Status" options={statusOpts} value={form.status} onChange={(e) => setVal('status', e.target.value)} />
-          <Input id="cpRemarks" label="Remarks" placeholder="Additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />
-        </div>
-      </SlidePanel>
-
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Calibration Plan" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this calibration plan? This action cannot be undone.</p>
-      </Modal>
+      {detailInstrument && (
+        <InstrumentDetailOverlay
+          instrument={detailInstrument}
+          plan={detailPlan}
+          onClose={() => setDetailId(null)}
+          onEdit={() => { setDetailId(null); if (detailInstrument) window.location.href = `/dashboard/quality/instrument?edit=${detailInstrument.id}` }}
+        />
+      )}
     </div>
   )
 }

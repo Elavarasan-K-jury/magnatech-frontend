@@ -26,6 +26,8 @@ interface BatchLine {
   batchQuantity: string
   heatCode: string
   committedDate: string
+  processId: string
+  processName: string
 }
 
 interface FormData {
@@ -49,6 +51,8 @@ const emptyLine = (): BatchLine => ({
   batchQuantity: '',
   heatCode: '',
   committedDate: '',
+  processId: '',
+  processName: '',
 })
 
 const emptyForm: FormData = {
@@ -61,9 +65,9 @@ const emptyForm: FormData = {
 
 export default function BatchesPage() {
   const { batches, fetchBatches, addBatch, updateBatch, deleteBatch } = useProductionStore()
-  const { products, fetchProducts } = useEngineeringStore()
+  const { products, fetchProducts, processDetails, fetchProcessDetails } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders() }, [])
+  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchProcessDetails() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -161,6 +165,8 @@ export default function BatchesPage() {
         batchQuantity: item.batchQuantity || '',
         heatCode: item.heatCode || '',
         committedDate: item.committedDate || '',
+        processId: item.processId || '',
+        processName: item.processName || '',
       }],
     })
     setErrors({})
@@ -246,6 +252,8 @@ export default function BatchesPage() {
           batchQuantity: line.batchQuantity || null,
           heatCode: line.heatCode || null,
           committedDate: line.committedDate || null,
+          processId: line.processId || null,
+          processName: line.processName || null,
         }
         if (editId && form.lines.length === 1) {
           await updateBatch(editId, payload)
@@ -345,6 +353,7 @@ export default function BatchesPage() {
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Number</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Series</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan No</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan Qty</th>
@@ -357,6 +366,7 @@ export default function BatchesPage() {
                                   {groupBatches.map((b: ProductionBatch) => (
                                     <tr key={b.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{b.batchNumber}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.processName || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{seriesLabel(b)}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanNumber || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanQuantity || '-'}</td>
@@ -442,6 +452,19 @@ export default function BatchesPage() {
                     <Input id={`line-batchQty-${line.key}`} label="Batch Quantity" placeholder="e.g. 500" value={line.batchQuantity} onChange={(e) => handleQuantityChange(line.key, e.target.value)} error={errors[`batchQuantity-${line.key}`]} />
                     <Input id={`line-committedDate-${line.key}`} label="Committed Date" type="date" value={line.committedDate} onChange={(e) => updateLine(line.key, 'committedDate', e.target.value)} />
                     <Input id={`line-heatCode-${line.key}`} label="Heat Code" placeholder="e.g. HT-8842-A" value={line.heatCode} onChange={(e) => updateLine(line.key, 'heatCode', e.target.value)} />
+                    <div className="col-span-2">
+                      <SearchableSelect id={`line-process-${line.key}`} entity="process" options={processDetails
+                        .filter((pd) => !form.productId || pd.productId === form.productId || pd.productNumber === form.productNo)
+                        .map((pd) => ({ value: pd.id, label: `${pd.operationDetail}${pd.machine ? ` | ${pd.machine}` : ''}` }))}
+                        placeholder="Search and select process (needed for in-process inspection)..."
+                        value={line.processId} onChange={(id) => {
+                          const pd = processDetails.find((x) => x.id === id)
+                          setForm((prev) => ({
+                            ...prev,
+                            lines: prev.lines.map((l) => l.key === line.key ? { ...l, processId: id, processName: pd?.operationDetail || '' } : l),
+                          }))
+                        }} disabled={mode === 'view'} />
+                    </div>
                   </div>
                 </div>
               ))}

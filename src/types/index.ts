@@ -92,6 +92,7 @@ export interface Vendor {
   gstDocUrl: string | null
   panDocUrl: string | null
   registrationFormUrl: string | null
+  supplierScope: string | null
   isActive: boolean | null
   status: string
   createdAt: string
@@ -310,6 +311,18 @@ export interface SalesCustomer {
   updatedAt: string
 }
 
+export interface QuotationLine {
+  id: string
+  quotationId: string
+  productId: string | null
+  productNoName: string
+  revision: string | null
+  quantity: number | null
+  price: number | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Quotation {
   id: string
   quotationReference: string
@@ -321,6 +334,17 @@ export interface Quotation {
   price: number | null
   leadTime: string | null
   orderReceived: boolean
+  lines?: QuotationLine[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CustomerOrderLine {
+  id: string
+  customerOrderId: string
+  productId: string | null
+  productNoName: string
+  quantity: number | null
   createdAt: string
   updatedAt: string
 }
@@ -341,8 +365,54 @@ export interface CustomerOrder {
   agreedDate: string | null
   deliveryDate: string | null
   requiredDate: string | null
+  lines?: CustomerOrderLine[]
   createdAt: string
   updatedAt: string
+}
+
+export interface QuotationLineInput {
+  productId?: string
+  productNoName: string
+  revision?: string | null
+  quantity?: number | null
+  price?: number | null
+}
+
+export interface SaveQuotationPayload {
+  header: {
+    quotationReference: string
+    date?: string | null
+    customerName: string
+    leadTime?: string | null
+    orderReceived?: boolean
+  }
+  lines?: QuotationLineInput[]
+}
+
+export interface CustomerOrderLineInput {
+  productId?: string
+  productNoName: string
+  quantity?: number | null
+}
+
+export interface SaveCustomerOrderPayload {
+  header: {
+    orderNumber: string
+    date?: string | null
+    customerName: string
+    quotationReference?: string | null
+    productId?: string | null
+    partNumberName?: string | null
+    revision?: string | null
+    quantity?: number | null
+    price?: number | null
+    orderQuantity?: number | null
+    agreedQuantity?: number | null
+    agreedDate?: string | null
+    deliveryDate?: string | null
+    requiredDate?: string | null
+  }
+  lines?: CustomerOrderLineInput[]
 }
 
 export interface WorkOrder {
@@ -383,6 +453,10 @@ export interface ProductDetail {
   drawingRevision: string | null
   processSheet: string | null
   processSheetRevision: string | null
+  drawingFileUrl: string | null
+  drawingFileName: string | null
+  processSheetFileUrl: string | null
+  processSheetFileName: string | null
   approvalStatus: string
   status: string | null
   sourceOrderNumber: string | null
@@ -484,8 +558,11 @@ export interface ProcessDetail {
   revision: string | null
   ncProgram: string | null
   fixtureUsed: string | null
+  fixtureIds: string[] | null
   toolList: string | null
   machine: string | null
+  alternateMachines: string[] | null
+  toolIds: string[] | null
   notes: string | null
   operationImages: string[] | null
   setupTime: string | null
@@ -635,12 +712,51 @@ export interface MaterialIssue {
   partNumber: string
   description: string | null
   quantityIssued: number
+  quantityReturned?: number | null
   issuedTo?: string | null
   mrNumber?: string | null
   mrRequirementId?: string | null
   remarks: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface MaterialReturn {
+  id: string
+  returnNo: string
+  returnNoteNo?: string | null
+  date: string | null
+  issueNo?: string | null
+  msIssueId?: string | null
+  mrNumber?: string | null
+  partNumber: string
+  description: string | null
+  quantityIssued?: number | null
+  quantityReturned: number
+  reason?: string | null
+  remarks: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface MaterialReturnedNote {
+  id: string
+  returnNoteNo: string
+  date: string | null
+  mrNumber?: string | null
+  mrRequirementId?: string | null
+  workOrderBatchNumber?: string | null
+  productPartNo?: string | null
+  componentPartNo: string
+  componentPartName?: string | null
+  unit?: string | null
+  quantityRequired?: number | null
+  quantityIssued?: number | null
+  quantityReturned: number
+  reason?: string | null
+  remarks: string | null
+  createdAt?: string
+  updatedAt?: string
 }
 
 export interface MaterialRequirement {
@@ -686,8 +802,11 @@ export interface RouteCardLine {
   operationDetail: string
   description: string | null
   fixtureUsed: string | null
+  fixtureIds: string[] | null
   toolList: string | null
   machineAssigned: string | null
+  alternateMachines: string[] | null
+  toolIds: string[] | null
   setupTime: string | null
   machineTime: string | null
   ncProgram: string | null
@@ -747,6 +866,8 @@ export interface ProductionBatch {
   batchQuantity: string | null
   heatCode: string | null
   committedDate: string | null
+  processId: string | null
+  processName: string | null
   createdAt: string
   updatedAt: string
 }
@@ -765,6 +886,8 @@ export interface ProductionBatchInput {
   batchQuantity: string | null
   heatCode: string | null
   committedDate: string | null
+  processId: string | null
+  processName: string | null
 }
 
 export interface LogEntry {
@@ -781,6 +904,9 @@ export interface LogEntry {
   quantityRejected: number | null
   rejectionReason: string | null
   remarks: string | null
+  acceptedQty: number | null
+  qaBy: string | null
+  qaAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -795,6 +921,20 @@ export interface FixtureDetail {
   location: string | null
   lastMaintenanceDate: string | null
   remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Tool {
+  id: string
+  partNumber: string
+  description: string | null
+  preferredHolder: string | null
+  operation: string | null
+  overhang: string | null
+  cuttingMinutes: string | null
+  toolLife: string | null
+  images: string[] | null
   createdAt: string
   updatedAt: string
 }
@@ -854,9 +994,22 @@ export interface MachineDetail {
   location: string | null
   status: string
   installationDate: string | null
+  lastMaintenanceDate: string | null
+  maintenanceTypes: string[]
   remarks: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface Checkpoint {
+  id: string
+  text: string
+}
+
+export interface ChecklistItem {
+  id: string
+  text: string
+  isChecked: boolean
 }
 
 export interface PlannedMaintenance {
@@ -864,9 +1017,10 @@ export interface PlannedMaintenance {
   pmId: string
   machineId: string
   machineName: string
-  maintenanceType: string
+  maintenanceType: string | null
   frequency: string
   frequencyValue: number | null
+  checkpoints: Checkpoint[] | null
   lastDoneDate: string | null
   nextDueDate: string | null
   responsiblePerson: string | null
@@ -882,7 +1036,9 @@ export interface MaintenanceDetail {
   machineId: string
   machineName: string
   relatedPmId: string | null
+  plannedMaintenanceId: string | null
   maintenanceType: string
+  checklist: ChecklistItem[] | null
   problemDescription: string
   actionTaken: string | null
   sparesUsed: string | null
@@ -891,6 +1047,7 @@ export interface MaintenanceDetail {
   downtimeDuration: string | null
   technicianName: string
   status: string
+  completedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -912,18 +1069,31 @@ export interface SparesManagement {
   updatedAt: string
 }
 
+export interface QualityPlanLine {
+  id: string
+  qualityPlanId: string
+  balloonNo: string
+  zone: string
+  dimnDesc: string
+  characteristic: string
+  basicDimn: string
+  tolLower: string
+  tolUpper: string
+  instrumentRequired: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface QualityPlan {
   id: string
   planId: string
   productPartNo: string
+  productName: string | null
   revision: string | null
-  characteristic: string
-  specification: string | null
-  tolerance: string | null
-  inspectionStage: string
-  instrumentRequired: string | null
-  samplingPlan: string | null
-  remarks: string | null
+  processId: string | null
+  processName: string | null
+  lines?: QualityPlanLine[]
+  lineCount?: number
   createdAt: string
   updatedAt: string
 }
@@ -946,20 +1116,47 @@ export interface IncomingInspection {
   updatedAt: string
 }
 
+export interface InspectionReadingInput {
+  qualityPlanId: string
+  qualityPlanLineId: string
+  serialNumber: string
+  actualValue: string
+  remarks?: string
+}
+
+export interface InspectionReading {
+  id: string
+  inspectionNo: string
+  inspectionType: string
+  qualityPlanId: string
+  qualityPlanLineId: string
+  serialNumber: string
+  actualValue: string
+  remarks: string | null
+  result: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface InprocessInspection {
   id: string
   inspectionNo: string
   date: string | null
-  routeCardNo: string
+  routeCardNo: string | null
   operationDetail: string | null
   partNumber: string | null
   qpRef: string | null
+  batchId: string | null
+  batchNumber: string | null
   quantityChecked: number
   quantityAccepted: number | null
   quantityRejected: number | null
   rejectionReason: string | null
   inspectedBy: string | null
   result: string
+  status: string
+  readings?: InspectionReading[]
+  lines?: InspectionReadingInput[]
   createdAt: string
   updatedAt: string
 }
@@ -977,6 +1174,9 @@ export interface FinalInspection {
   rejectionReason: string | null
   inspectedBy: string | null
   result: string
+  status: string
+  readings?: InspectionReading[]
+  lines?: InspectionReadingInput[]
   createdAt: string
   updatedAt: string
 }
@@ -1036,12 +1236,13 @@ export interface Instrument {
   id: string
   instrumentId: string
   instrumentName: string
-  type: string
+  makeModel: string | null
   range: string | null
   leastCount: string | null
-  makeModel: string | null
+  calibrationFrequency: string | null
+  acceptableError: string | null
+  dateOfPurchase: string | null
   location: string | null
-  calibrationStatus: string
   remarks: string | null
   createdAt: string
   updatedAt: string
@@ -1057,8 +1258,21 @@ export interface CalibrationPlan {
   lastCalibrationDate: string | null
   nextDueDate: string | null
   certNo: string | null
+  lastCalibratedBy: string | null
   status: string
   remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CalibrationHistory {
+  id: string
+  instrumentId: string
+  calibrationDate: string
+  certNo: string | null
+  remarks: string | null
+  enteredBy: string | null
+  nextDueDate: string | null
   createdAt: string
   updatedAt: string
 }
@@ -1068,6 +1282,7 @@ export interface SupplierScope {
   name: string
   description: string | null
   isActive: boolean
+  locked?: boolean
   createdAt: string
   updatedAt: string
 }

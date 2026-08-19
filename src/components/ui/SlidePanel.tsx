@@ -10,14 +10,15 @@ interface SlidePanelProps {
   title: string
   children: React.ReactNode
   footer?: React.ReactNode
-  width?: 'md' | 'lg'
-  mode?: 'create' | 'edit' | 'view'
+  width?: 'md' | 'lg' | 'xl'
+  mode?: 'create' | 'edit' | 'view' | 'qa'
 }
 
 const modeBadge: Record<string, { label: string; variant: 'success' | 'danger' | 'warning' | 'info' | 'default' }> = {
   create: { label: 'Creating', variant: 'default' },
   edit: { label: 'Editing', variant: 'warning' },
   view: { label: 'Viewing', variant: 'info' },
+  qa: { label: 'QA', variant: 'warning' },
 }
 
 export function SlidePanel({ open, onClose, title, children, footer, width = 'md', mode }: SlidePanelProps) {
@@ -44,7 +45,7 @@ export function SlidePanel({ open, onClose, title, children, footer, width = 'md
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-black/70" onClick={onClose} />
       <div
-        className={`relative bg-surface shadow-xl border-l border-border h-full flex flex-col animate-slide-in ${width === 'lg' ? 'w-[720px]' : 'w-[560px]'}`}
+        className={`relative bg-surface shadow-xl border-l border-border h-full flex flex-col animate-slide-in ${width === 'xl' ? 'w-3/5' : width === 'lg' ? 'w-[720px]' : 'w-[560px]'}`}
         style={{ maxWidth: 'calc(100vw - 3rem)' }}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">

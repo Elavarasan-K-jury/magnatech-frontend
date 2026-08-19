@@ -45,12 +45,15 @@ const MODULES: ModuleDef[] = [
   { key: 'material-inward', label: 'Material Inward', href: '/dashboard/material-management/material-inward', icon: Package, section: 'Material Management', keywords: ['material inward', 'inward', 'receiving', 'goods receipt'] },
   { key: 'stock-register', label: 'Stock Register', href: '/dashboard/material-management/stock-register', icon: Search, section: 'Material Management', keywords: ['stock', 'inventory', 'register', 'stock register'] },
   { key: 'material-issue', label: 'Material Issue', href: '/dashboard/material-management/material-issue', icon: Search, section: 'Material Management', keywords: ['material issue', 'issue', 'issuance'] },
+  { key: 'material-returned', label: 'Material Returned', href: '/dashboard/material-management/material-returned', icon: Search, section: 'Material Management', keywords: ['material returned', 'material return', 'return', 'returned'] },
   { key: 'rejection-return', label: 'Rejection Return', href: '/dashboard/material-management/rejection-return', icon: Search, section: 'Material Management', keywords: ['rejection', 'return', 'reject', 'rework'] },
   { key: 'route-card', label: 'Route Card', href: '/dashboard/production/route-card', icon: Search, section: 'Production', keywords: ['route card', 'routing', 'operation routing'] },
   { key: 'batches', label: 'Batches', href: '/dashboard/production/batches', icon: Search, section: 'Production', keywords: ['batch', 'batches', 'challan', 'heat code', 'batch series'] },
   { key: 'machine-schedule', label: 'Machine Schedule', href: '/dashboard/production/machine-schedule', icon: Search, section: 'Production', keywords: ['machine schedule', 'machine allocation', 'scheduling'] },
   { key: 'log-entry', label: 'Log Entry', href: '/dashboard/production/log-entry', icon: Search, section: 'Production', keywords: ['log entry', 'production log', 'operator log'] },
   { key: 'fixture-detail', label: 'Fixture Detail', href: '/dashboard/production/fixture-detail', icon: Search, section: 'Production', keywords: ['fixture', 'jig', 'tooling', 'fixture detail'] },
+  { key: 'material-returned-note', label: 'Material Returned Note', href: '/dashboard/production/material-returned-note', icon: Search, section: 'Production', keywords: ['material returned note', 'return note', 'returned', 'return'] },
+  { key: 'tool', label: 'Tools', href: '/dashboard/production/tool', icon: Search, section: 'Production', keywords: ['tool', 'tools', 'cutting tool', 'holder', 'insert'] },
   { key: 'machine-detail', label: 'Machine Detail', href: '/dashboard/maintenance/machine-detail', icon: Search, section: 'Maintenance', keywords: ['machine', 'machines', 'machine detail'] },
   { key: 'planned-maintenance', label: 'Planned Maintenance', href: '/dashboard/maintenance/planned-maintenance', icon: Search, section: 'Maintenance', keywords: ['planned maintenance', 'pm', 'preventive'] },
   { key: 'maintenance-detail', label: 'Maintenance Detail', href: '/dashboard/maintenance/maintenance-detail', icon: Search, section: 'Maintenance', keywords: ['maintenance', 'breakdown', 'repair', 'work log'] },
@@ -82,6 +85,12 @@ function formatDate(d: string): string {
   try {
     return new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })
   } catch { return d }
+}
+
+function fmtNum(n: number | string | null | undefined): string {
+  const v = Number(n)
+  if (Number.isFinite(v)) return String(v)
+  return '-'
 }
 
 export function GlobalSearch() {
@@ -239,6 +248,16 @@ export function GlobalSearch() {
         pushIf({ label: rr.rejectionNo, subtitle: `${rr.supplierName} - ${rr.partNumber}${rr.date ? ` | ${formatDate(rr.date)}` : ''}`, href: '/dashboard/material-management/rejection-return', category: 'Material', type: 'record' })
       }
     })
+    mat.materialReturns.forEach((r) => {
+      if (matchField(r.returnNo, []) || matchField(r.partNumber, []) || matchField(r.issueNo, []) || matchField(r.mrNumber, []) || matchDate(r.date)) {
+        pushIf({ label: r.returnNo, subtitle: `Part: ${r.partNumber} | Returned ${fmtNum(r.quantityReturned)}${r.issueNo ? ` | Issue: ${r.issueNo}` : ''}`, href: '/dashboard/material-management/material-returned', category: 'Material', type: 'record' })
+      }
+    })
+    mat.materialReturnedNotes.forEach((rn) => {
+      if (matchField(rn.returnNoteNo, []) || matchField(rn.componentPartNo, []) || matchField(rn.mrNumber, []) || matchField(rn.workOrderBatchNumber, []) || matchDate(rn.date)) {
+        pushIf({ label: rn.returnNoteNo, subtitle: `Part: ${rn.componentPartNo} | Returned ${fmtNum(rn.quantityReturned)}${rn.mrNumber ? ` | MR: ${rn.mrNumber}` : ''}`, href: '/dashboard/production/material-returned-note', category: 'Production', type: 'record' })
+      }
+    })
 
     prod.routeCards.forEach((rc) => {
       if (matchField(rc.routeCardNo, []) || matchField(rc.workOrderBatchNumber, []) || matchField(rc.partNumberName, []) || matchDate(rc.dateCreated)) {
@@ -258,6 +277,11 @@ export function GlobalSearch() {
     prod.fixtureDetails.forEach((fd) => {
       if (matchField(fd.fixtureId, []) || matchField(fd.fixtureName, []) || matchField(fd.linkedPartNumber, []) || matchField(fd.linkedMachine, []) || matchField(fd.condition, []) || matchDate(fd.lastMaintenanceDate)) {
         pushIf({ label: `${fd.fixtureId} - ${fd.fixtureName}`, subtitle: `${fd.linkedPartNumber || fd.linkedMachine || ''}${fd.condition ? ` | ${fd.condition}` : ''}`, href: '/dashboard/production/fixture-detail', category: 'Production', type: 'record' })
+      }
+    })
+    prod.tools.forEach((t) => {
+      if (matchField(t.partNumber, []) || matchField(t.description, []) || matchField(t.preferredHolder, []) || matchField(t.operation, []) || matchDate(t.createdAt)) {
+        pushIf({ label: t.partNumber, subtitle: `${t.description || t.operation || ''}${t.preferredHolder ? ` | ${t.preferredHolder}` : ''}`, href: '/dashboard/production/tool', category: 'Production', type: 'record' })
       }
     })
 
@@ -283,8 +307,8 @@ export function GlobalSearch() {
     })
 
     quality.qualityPlans.forEach((q) => {
-      if (matchField(q.planId, []) || matchField(q.productPartNo, []) || matchField(q.characteristic, [])) {
-        pushIf({ label: q.planId, subtitle: `${q.productPartNo} - ${q.characteristic} (${q.inspectionStage})`, href: '/dashboard/quality/quality-plan', category: 'Quality', type: 'record' })
+      if (matchField(q.planId, []) || matchField(q.productPartNo, []) || matchField(q.processName || '', [])) {
+        pushIf({ label: q.planId, subtitle: `${q.productPartNo} - ${q.processName || q.productName || ''}`, href: '/dashboard/quality/quality-plan', category: 'Quality', type: 'record' })
       }
     })
     quality.incomingInspections.forEach((i) => {
@@ -313,8 +337,8 @@ export function GlobalSearch() {
       }
     })
     quality.instruments.forEach((i) => {
-      if (matchField(i.instrumentId, []) || matchField(i.instrumentName, []) || matchField(i.type, [])) {
-        pushIf({ label: `${i.instrumentId} - ${i.instrumentName}`, subtitle: `${i.type || ''}${i.calibrationStatus ? ` | ${i.calibrationStatus}` : ''}`, href: '/dashboard/quality/instrument', category: 'Quality', type: 'record' })
+      if (matchField(i.instrumentId, []) || matchField(i.instrumentName, []) || matchField(i.makeModel, [])) {
+        pushIf({ label: `${i.instrumentId} - ${i.instrumentName}`, subtitle: `${i.makeModel || ''}${i.range ? ` | ${i.range}` : ''}`, href: '/dashboard/quality/instrument', category: 'Quality', type: 'record' })
       }
     })
     quality.calibrationPlans.forEach((c) => {

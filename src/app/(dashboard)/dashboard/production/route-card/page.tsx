@@ -20,7 +20,7 @@ import { useFY } from '@/store/fyStore'
 import type { RouteCard } from '@/types'
 
 interface LineForm {
-  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; toolList: string; machineAssigned: string; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
+  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
 }
 
 interface FormData {
@@ -31,8 +31,8 @@ type Errors = Record<string, string>
 
 const emptyLine = (): LineForm => ({
   id: '', key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-  processId: '', sequenceNo: 0, operationDetail: '', description: '', fixtureUsed: '', toolList: '',
-  machineAssigned: '', setupTime: '', machineTime: '', ncProgram: '', operationImages: [], status: 'Pending',
+  processId: '', sequenceNo: 0, operationDetail: '', description: '', fixtureUsed: '', fixtureIds: [], toolList: '',
+  machineAssigned: '', alternateMachines: [], toolIds: [], setupTime: '', machineTime: '', ncProgram: '', operationImages: [], status: 'Pending',
   acceptedQty: '', rejectedQty: '', rejectionRemarks: '', nonConformingQty: '', nonConformingRemarks: '',
 })
 
@@ -52,7 +52,9 @@ export default function RouteCardPage() {
   const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
   const { products, processDetails, fetchProducts, fetchProcessDetails } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchWorkOrders() }, [])
+  const { tools, fetchTools } = useProductionStore()
+  const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
+  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -110,9 +112,10 @@ export default function RouteCardPage() {
       processId: p.id,
       operationDetail: p.operationDetail,
       description: p.description || '',
-      fixtureUsed: p.fixtureUsed || '',
-      toolList: p.toolList || '',
+      fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
+      toolList: p.toolList || '', toolIds: p.toolIds || [],
       machineAssigned: p.machine || '',
+      alternateMachines: p.alternateMachines || [],
       setupTime: p.setupTime || '',
       machineTime: p.machineTime || '',
       ncProgram: p.ncProgram || '',
@@ -155,6 +158,14 @@ export default function RouteCardPage() {
     const lineErrors: string[] = []
     form.lines.forEach((line, i) => {
       if (!line.operationDetail.trim()) lineErrors.push(`Line ${i + 1}: Operation Detail is required`)
+      const acc = Number(line.acceptedQty)
+      const rej = Number(line.rejectedQty)
+      const nonConf = Number(line.nonConformingQty)
+      if (line.acceptedQty !== '' && (Number.isNaN(acc) || acc < 0)) lineErrors.push(`Line ${i + 1}: Accepted Quantity must be a non-negative number`)
+      if (line.rejectedQty !== '' && (Number.isNaN(rej) || rej < 0)) lineErrors.push(`Line ${i + 1}: Rejected Quantity must be a non-negative number`)
+      if (rej > 0 && !line.rejectionRemarks.trim()) lineErrors.push(`Line ${i + 1}: Rejection Remarks is required when Rejected Quantity is more than 0`)
+      if (line.nonConformingQty !== '' && (Number.isNaN(nonConf) || nonConf < 0)) lineErrors.push(`Line ${i + 1}: Non-Conforming Quantity must be a non-negative number`)
+      if (nonConf > 0 && !line.nonConformingRemarks.trim()) lineErrors.push(`Line ${i + 1}: Non-Conforming Remarks is required when Non-Conforming Quantity is more than 0`)
     })
     if (lineErrors.length > 0) e.lines = lineErrors.join('; ')
     return e
@@ -180,8 +191,8 @@ function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       lines: lines.length > 0
         ? lines.map((l) => ({
             id: l.id, key: l.id, processId: '', sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
-            description: l.description || '', fixtureUsed: l.fixtureUsed || '', toolList: l.toolList || '',
-            machineAssigned: l.machineAssigned || '', setupTime: l.setupTime || '',
+            description: l.description || '', fixtureUsed: l.fixtureUsed || '', fixtureIds: l.fixtureIds || [], toolList: l.toolList || '', toolIds: l.toolIds || [],
+            machineAssigned: l.machineAssigned || '', alternateMachines: l.alternateMachines || [], setupTime: l.setupTime || '',
             machineTime: l.machineTime || '', ncProgram: l.ncProgram || '',
             operationImages: l.operationImages || [], status: l.status || 'Pending',
             acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
@@ -207,8 +218,8 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       lines: lines.length > 0
         ? lines.map((l) => ({
             id: l.id, key: l.id, processId: '', sequenceNo: l.sequenceNo, operationDetail: l.operationDetail,
-            description: l.description || '', fixtureUsed: l.fixtureUsed || '', toolList: l.toolList || '',
-            machineAssigned: l.machineAssigned || '', setupTime: l.setupTime || '',
+            description: l.description || '', fixtureUsed: l.fixtureUsed || '', fixtureIds: l.fixtureIds || [], toolList: l.toolList || '', toolIds: l.toolIds || [],
+            machineAssigned: l.machineAssigned || '', alternateMachines: l.alternateMachines || [], setupTime: l.setupTime || '',
             machineTime: l.machineTime || '', ncProgram: l.ncProgram || '',
             operationImages: l.operationImages || [], status: l.status || 'Pending',
             acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
@@ -244,8 +255,11 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     const lines = form.lines.map((l, i) => ({
       id: l.id || undefined,
       sequenceNo: i + 1, operationDetail: l.operationDetail,
-      description: l.description || null, fixtureUsed: l.fixtureUsed || null, toolList: l.toolList || null,
+      description: l.description || null, fixtureUsed: l.fixtureUsed || null,
+      fixtureIds: l.fixtureIds.length > 0 ? l.fixtureIds : null, toolList: l.toolList || null,
       machineAssigned: l.machineAssigned || null,
+      alternateMachines: l.alternateMachines.filter(Boolean).length > 0 ? l.alternateMachines.filter(Boolean) : null,
+      toolIds: l.toolIds.length > 0 ? l.toolIds : null,
       setupTime: l.setupTime || null, machineTime: l.machineTime || null,
       ncProgram: l.ncProgram || null,
       operationImages: l.operationImages.length > 0 ? l.operationImages : null,
@@ -334,7 +348,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                       <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{r.partNumberName || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{r.line?.operationDetail || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.machineAssigned || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{r.line?.machineAssigned || '-'}{(r.line?.alternateMachines || []).filter(Boolean).length > 0 && <span className="text-[10px] text-text-muted/70"> +{(r.line?.alternateMachines || []).filter(Boolean).length} alt</span>}</td>
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.line?.status === 'Completed' ? 'bg-success/10 text-success' : r.line?.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.line?.status || r.status}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -408,10 +422,51 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                     <Input id={`line-op-${line.key}`} label="Operation Detail" placeholder="e.g. CNC Turning" value={line.operationDetail} disabled />
-                    <Input id={`line-mc-${line.key}`} label="Machine Assigned" placeholder="e.g. CNC-01" value={line.machineAssigned} disabled />
+                    <div className="col-span-2">
+                      <label className="block text-sm font-medium text-text-primary mb-1">Machine Assigned <span className="text-text-muted font-normal">(from process detail)</span></label>
+                      {[line.machineAssigned, ...line.alternateMachines].filter(Boolean).length === 0 ? (
+                        <p className="text-sm text-text-muted">-</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {[line.machineAssigned, ...line.alternateMachines].filter(Boolean).map((m, i) => (
+                            <span key={m + i} className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${i === 0 ? 'bg-primary/10 text-primary font-medium' : 'bg-text-muted/10 text-text-muted'}`}>{i === 0 ? 'Main: ' : `Alt ${i}: `}{m}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <div className="col-span-2"><Input id={`line-desc-${line.key}`} label="Description" placeholder="e.g. Rough cut on billet" value={line.description} disabled /></div>
                     <Input id={`line-fixture-${line.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={line.fixtureUsed} disabled />
+                    <div className="col-span-2">
+                      <label className="block text-sm font-medium text-text-primary mb-1">Fixtures <span className="text-text-muted font-normal">(from process detail)</span></label>
+                      {line.fixtureIds.length === 0 ? (
+                        <p className="text-sm text-text-muted">-</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {line.fixtureIds.map((fid) => {
+                            const f = fixtureDetails.find((x) => x.id === fid)
+                            return f ? (
+                              <span key={fid} className="inline-flex items-center px-2 py-0.5 rounded bg-success/10 text-success text-xs font-medium">{f.fixtureId} - {f.fixtureName}</span>
+                            ) : null
+                          })}
+                        </div>
+                      )}
+                    </div>
                     <Input id={`line-tools-${line.key}`} label="Tool List" placeholder="e.g. T01 - Face Mill, T02 - Drill" value={line.toolList} disabled />
+                    <div className="col-span-2">
+                      <label className="block text-sm font-medium text-text-primary mb-1">Tools <span className="text-text-muted font-normal">(from process detail)</span></label>
+                      {line.toolIds.length === 0 ? (
+                        <p className="text-sm text-text-muted">-</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {line.toolIds.map((tid) => {
+                            const t = tools.find((x) => x.id === tid)
+                            return t ? (
+                              <span key={tid} className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">{t.partNumber}{t.description ? ` - ${t.description}` : ''}</span>
+                            ) : null
+                          })}
+                        </div>
+                      )}
+                    </div>
                     <Input id={`line-setup-${line.key}`} label="Setup Time" placeholder="e.g. 30 min" value={line.setupTime} onChange={(e) => updateLine(line.key, 'setupTime', e.target.value)} />
                     <Input id={`line-mt-${line.key}`} label="Machine Time" placeholder="e.g. 15 min" value={line.machineTime} onChange={(e) => updateLine(line.key, 'machineTime', e.target.value)} />
                     <div className="col-span-2">

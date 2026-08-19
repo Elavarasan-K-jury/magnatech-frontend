@@ -5,148 +5,296 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { SlidePanel } from '@/components/ui/SlidePanel'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
-import { useSalesStore } from '@/store/salesStore'
+import { useProductionStore } from '@/store/productionStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
+import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
+import type { MatrixReading } from '@/components/ui/InspectionMatrix'
+import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X } from 'lucide-react'
 
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
-  qpRef: string; quantityInspected: string; quantityAccepted: string
-  quantityRejected: string; rejectionReason: string; inspectedBy: string; result: string
+  qpRef: string; inspectedBy: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   inspectionNo: '', date: '', workOrderBatchNumber: '', partNumber: '',
-  qpRef: '', quantityInspected: '', quantityAccepted: '',
-  quantityRejected: '', rejectionReason: '', inspectedBy: '', result: 'Accepted',
+  qpRef: '', inspectedBy: '',
 }
 
-const resultOpts = [
-  { value: 'Accepted', label: 'Accepted' },
-  { value: 'Rejected', label: 'Rejected' },
-  { value: 'Accepted with Deviation', label: 'Accepted with Deviation' },
+const draftOpts = [
+  { value: 'Draft', label: 'Draft' },
+  { value: 'Completed', label: 'Completed' },
 ]
 
 export default function FinalInspectionPage() {
-  const { finalInspections, qualityPlans, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections } = useQualityStore()
-  const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchWorkOrders(); fetchQualityPlans(); fetchFinalInspections() }, [])
+  const { finalInspections, qualityPlans, inprocessInspections, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections, fetchInprocessInspections } = useQualityStore()
+  const { batches, fetchBatches } = useProductionStore()
+  const { products, fetchProducts } = useEngineeringStore()
+  const { parts, fetchParts } = useEngineeringStore()
+  const authUser = useAuthStore((s) => s.user)
+  const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
+  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [result, setResult] = useState('')
+  const [status, setStatus] = useState('')
+  const [selectedBatchNo, setSelectedBatchNo] = useState('')
+  const [selectedProductNo, setSelectedProductNo] = useState('')
+  const [selectedProcessId, setSelectedProcessId] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [readings, setReadings] = useState<MatrixReading[]>([])
+  const [serialInput, setSerialInput] = useState('')
+  const [serialError, setSerialError] = useState('')
+  const [formError, setFormError] = useState('')
 
-  const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: `${w.workOrderBatchNumber} - ${w.partNumberName || ''}` }))
-  const qpOpts = qualityPlans.filter((q) => q.inspectionStage === 'Final').map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo} - ${q.characteristic}` }))
+  const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+  const productOpts = [
+    ...products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
+    ...parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
+  ]
+  const filterProcOpts = useMemo(() => {
+    const seen = new Map<string, { value: string; label: string }>()
+    for (const q of qualityPlans) {
+      if (selectedProductNo && q.productPartNo !== selectedProductNo) continue
+      if (!q.processId || seen.has(q.processId)) continue
+      seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
+    }
+    return [...seen.values()]
+  }, [qualityPlans, selectedProductNo])
+  const completedInprocess = useMemo(
+    () => inprocessInspections.filter((i) => i.status === 'Completed' && i.qpRef && i.batchNumber),
+    [inprocessInspections]
+  )
+  const qpOpts = qualityPlans
+    .filter((q) => completedInprocess.some((i) => i.qpRef === q.planId && (!form.workOrderBatchNumber || i.batchNumber === form.workOrderBatchNumber)))
+    .map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
+  const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
+  const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
+  const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
+  const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
 
-  function handleWoChange(val: string) {
-    const wo = workOrders.find((w) => w.workOrderBatchNumber === val)
-    setForm((prev) => ({
-      ...prev, workOrderBatchNumber: val,
-      partNumber: wo?.partNumberName || '',
-    }))
-    if (errors.workOrderBatchNumber) setErrors((prev) => { const n = { ...prev }; delete n.workOrderBatchNumber; return n })
-  }
+  const serialWarnings = useMemo(() => {
+    const warnings: Record<string, string> = {}
+    if (!form.qpRef || !form.workOrderBatchNumber) return warnings
+    for (const s of serials) {
+      const tested = inprocessInspections.some((i) => i.status === 'Completed' && i.qpRef === form.qpRef && i.batchNumber === form.workOrderBatchNumber && (i.readings || []).some((r) => r.serialNumber === s))
+      if (tested) warnings[s] = 'Already tested in in-process'
+    }
+    return warnings
+  }, [serials, inprocessInspections, form.qpRef, form.workOrderBatchNumber])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
-    return finalInspections.filter(
-      (i) =>
-        inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
-        (!result || i.result === result) &&
+    interface Row {
+      key: string
+      planId: string
+      inspectionNo: string | null
+      date: string | null
+      partNumber: string | null
+      batchNumber: string | null
+      serials: number
+      failed: number
+        rejectionRemarks: string | null
+      status: string
+      result: string | null
+      insp: typeof finalInspections[0] | null
+    }
+    const rows: Row[] = []
+    const seen = new Set<string>()
+    for (const ci of completedInprocess) {
+      const key = `${ci.qpRef}|${ci.batchNumber}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (selectedBatchNo && ci.batchNumber !== selectedBatchNo) continue
+      const plan = qualityPlans.find((p) => p.planId === ci.qpRef)
+      if (!plan) continue
+      if (selectedProductNo && plan.productPartNo !== selectedProductNo) continue
+      if (selectedProcessId && plan.processId !== selectedProcessId) continue
+      const insp = finalInspections.find((f) => f.qpRef === plan.planId && f.workOrderBatchNumber === ci.batchNumber) || null
+      rows.push({
+        key,
+        planId: plan.planId,
+        inspectionNo: insp?.inspectionNo || null,
+        date: insp?.date || null,
+        partNumber: plan.productPartNo,
+        batchNumber: ci.batchNumber,
+        serials: [...new Set((insp?.readings || []).map((r) => r.serialNumber))].length,
+        failed: insp?.quantityRejected || 0,
+        rejectionRemarks: (insp?.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
+        status: insp ? insp.status : 'Not Started',
+        result: insp?.result || null,
+        insp,
+      })
+    }
+    for (const i of finalInspections) {
+      const key = `${i.qpRef}|${i.workOrderBatchNumber}`
+      if (i.qpRef && seen.has(key)) continue
+      if (selectedBatchNo && i.workOrderBatchNumber !== selectedBatchNo) continue
+      if (selectedProductNo && i.partNumber !== selectedProductNo) continue
+      const fplan = i.qpRef ? qualityPlans.find((p) => p.planId === i.qpRef) : null
+      if (selectedProcessId && fplan?.processId !== selectedProcessId) continue
+      rows.push({
+        key: i.id,
+        planId: i.qpRef || '-',
+        inspectionNo: i.inspectionNo,
+        date: i.date || null,
+        partNumber: i.partNumber || null,
+        batchNumber: i.workOrderBatchNumber,
+        serials: [...new Set((i.readings || []).map((r) => r.serialNumber))].length,
+        failed: i.quantityRejected || 0,
+        rejectionRemarks: (i.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
+        status: i.status || 'Draft',
+        result: i.result || null,
+        insp: i,
+      })
+    }
+    return rows.filter(
+      (r) =>
+        (!status || r.status === status) &&
         (!q ||
-          i.inspectionNo.toLowerCase().includes(q) ||
-          i.workOrderBatchNumber.toLowerCase().includes(q) ||
-          (i.partNumber || '').toLowerCase().includes(q))
+          r.planId.toLowerCase().includes(q) ||
+          (r.inspectionNo || '').toLowerCase().includes(q) ||
+          (r.partNumber || '').toLowerCase().includes(q) ||
+          (r.batchNumber || '').toLowerCase().includes(q))
     )
-  }, [finalInspections, search, dateFrom, dateTo, fyStart, fyEnd, result])
+  }, [finalInspections, qualityPlans, completedInprocess, selectedBatchNo, selectedProductNo, selectedProcessId, search, status])
 
-  function validate(): Errors {
-    const e: Errors = {}
-    if (!form.inspectionNo.trim()) e.inspectionNo = 'Inspection No is required'
-    if (!form.date.trim()) e.date = 'Date is required'
-    if (!form.workOrderBatchNumber.trim()) e.workOrderBatchNumber = 'Work Order / Batch Number is required'
-    if (!form.quantityInspected.trim()) e.quantityInspected = 'Quantity Inspected is required'
-    return e
+  function nextInspectionNo() {
+    const prefix = `FI-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`
+    const nums = finalInspections
+      .filter((i) => i.inspectionNo.startsWith(prefix))
+      .map((i) => parseInt(i.inspectionNo.split('-').pop() || '0', 10))
+    return `${prefix}${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`
+  }
+
+  function openStart(planId: string, batchNumber: string) {
+    const plan = qualityPlans.find((pl) => pl.planId === planId)
+    setForm({
+      ...emptyForm,
+      inspectionNo: nextInspectionNo(),
+      date: new Date().toISOString().slice(0, 10),
+      qpRef: planId,
+      workOrderBatchNumber: batchNumber,
+      partNumber: plan?.productPartNo || '',
+      inspectedBy: authName,
+    })
+    setErrors({})
+    setReadings([])
+    setSerialInput('')
+    setSerialError('')
+    setFormError('')
+    setEditId(null)
+    setMode('create')
+    setShowForm(true)
   }
 
   function openCreate() {
     setForm({ ...emptyForm })
     setErrors({})
+    setReadings([])
+    setSerialInput('')
+    setSerialError('')
+    setFormError('')
     setEditId(null)
+    setMode('create')
     setShowForm(true)
   }
 
-  function openEdit(item: typeof finalInspections[0]) {
+  function openEdit(item: typeof finalInspections[0], view = false) {
     setForm({
       inspectionNo: item.inspectionNo, date: item.date || '',
       workOrderBatchNumber: item.workOrderBatchNumber, partNumber: item.partNumber || '',
-      qpRef: item.qpRef || '',
-      quantityInspected: item.quantityInspected.toString(),
-      quantityAccepted: item.quantityAccepted?.toString() || '',
-      quantityRejected: item.quantityRejected?.toString() || '',
-      rejectionReason: item.rejectionReason || '', inspectedBy: item.inspectedBy || '',
-      result: item.result,
+      qpRef: item.qpRef || '', inspectedBy: item.inspectedBy || '',
     })
+    setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
+    setSerialInput('')
+    setSerialError('')
+    setFormError('')
     setEditId(item.id)
-    setMode('edit')
+    setMode(view ? 'view' : 'edit')
     setShowForm(true)
   }
 
-
-function openView(item: typeof finalInspections[0]) {
-    setForm({
-      inspectionNo: item.inspectionNo, date: item.date || '',
-      workOrderBatchNumber: item.workOrderBatchNumber, partNumber: item.partNumber || '',
-      qpRef: item.qpRef || '',
-      quantityInspected: item.quantityInspected.toString(),
-      quantityAccepted: item.quantityAccepted?.toString() || '',
-      quantityRejected: item.quantityRejected?.toString() || '',
-      rejectionReason: item.rejectionReason || '', inspectedBy: item.inspectedBy || '',
-      result: item.result,
-    })
-    setErrors({})
-    setEditId(item.id)
-    setMode('view')
-    setShowForm(true)
-
+  function addSerial() {
+    const s = serialInput.trim()
+    setSerialError('')
+    if (!s) return
+    if (serials.includes(s)) { setSerialError(`Serial number ${s} already added.`); return }
+    const tested = inprocessInspections.some((i) => i.status === 'Completed' && i.qpRef === form.qpRef && i.batchNumber === form.workOrderBatchNumber && (i.readings || []).some((r) => r.serialNumber === s))
+    if (tested) { setSerialError(`Serial number ${s} is already tested in in-process inspection. It cannot be re-tested in final inspection.`); return }
+    const lines = selectedPlan?.lines || []
+    const ootNoRemarks = readings.filter((r) => r.actualValue.trim() && lines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
+    if (ootNoRemarks.length) {
+      setSerialError(`Enter remarks for the ${ootNoRemarks.length} out-of-tolerance reading${ootNoRemarks.length > 1 ? 's' : ''} (red cells) before adding another serial.`)
+      return
+    }
+    setReadings((prev) => [...prev, ...lines.map((l) => ({ serialNumber: s, qualityPlanLineId: l.id, actualValue: '', remarks: '' }))])
+    setSerialInput('')
   }
-  function handleSave() {
-    const e = validate()
-    setErrors(e)
-    if (Object.keys(e).length > 0) return
-    const qtyInsp = parseInt(form.quantityInspected) || 0
-    const qtyAcc = form.quantityAccepted ? parseInt(form.quantityAccepted) : null
-    const qtyRej = form.quantityRejected ? parseInt(form.quantityRejected) : null
+
+  function removeSerial(s: string) {
+    setReadings((prev) => prev.filter((r) => r.serialNumber !== s))
+  }
+
+  function setReading(r: MatrixReading) {
+    setReadings((prev) => {
+      const i = prev.findIndex((x) => x.serialNumber === r.serialNumber && x.qualityPlanLineId === r.qualityPlanLineId)
+      if (i < 0) return [...prev, r]
+      const next = [...prev]
+      next[i] = r
+      return next
+    })
+  }
+
+  function validateFor(statusFlag: 'Draft' | 'Completed'): string {
+    if (!form.inspectionNo.trim()) return 'Inspection No is required'
+    if (!form.date.trim()) return 'Date is required'
+    if (!form.workOrderBatchNumber.trim()) return 'Work Order / Batch Number is required'
+    if (!form.qpRef) return 'Select a Quality Plan (only plans with completed in-process inspection are available)'
+    if (!serials.length) return 'Add at least one serial number'
+    const lines = selectedPlan?.lines || []
+    if (statusFlag === 'Completed') {
+      const missing = readings.filter((r) => !r.actualValue.trim())
+      if (missing.length) return `Complete all actual readings first (${missing.length} empty cell${missing.length > 1 ? 's' : ''}). You can Save Draft and continue later.`
+      const ootNoRemarks = readings.filter((r) => r.actualValue.trim() && lines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
+      if (ootNoRemarks.length) return `Enter remarks for ${ootNoRemarks.length} out-of-tolerance reading${ootNoRemarks.length > 1 ? 's' : ''} (highlighted in red).`
+    }
+    return ''
+  }
+
+  async function handleSave(statusFlag: 'Draft' | 'Completed') {
+    const err = validateFor(statusFlag)
+    if (err) { setFormError(err); return }
+    const lines = readings
+      .filter((r) => r.actualValue.trim() || r.remarks.trim())
+      .map((r) => ({ qualityPlanId: selectedPlan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
     const payload = {
       inspectionNo: form.inspectionNo, date: form.date || null,
       workOrderBatchNumber: form.workOrderBatchNumber, partNumber: form.partNumber || null,
-      qpRef: form.qpRef || null,
-      quantityInspected: qtyInsp, quantityAccepted: qtyAcc, quantityRejected: qtyRej,
-      rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
-      result: form.result,
+      qpRef: form.qpRef || null, inspectedBy: form.inspectedBy || null,
+      status: statusFlag, lines,
     }
-    if (editId) {
-      updateFinalInspection(editId, payload)
-    } else {
-      addFinalInspection(payload)
+    try {
+      if (editId) {
+        await updateFinalInspection(editId, payload)
+      } else {
+        await addFinalInspection(payload)
+      }
+      setShowForm(false)
+    } catch (e: any) {
+      setFormError(e?.message || 'Failed to save inspection. Please try again.')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {
@@ -157,8 +305,12 @@ function openView(item: typeof finalInspections[0]) {
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
+    if (k === 'qpRef') { setReadings([]); setSerialInput(''); setSerialError('') }
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+    setFormError('')
   }
+
+  const editing = mode !== 'view'
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -174,8 +326,7 @@ function openView(item: typeof finalInspections[0]) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Final Inspection</h1><p className="text-sm text-text-muted mt-0.5">Final check on finished goods before dispatch</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            <div><h1 className="text-lg font-bold text-text-primary">Final Inspection</h1><p className="text-sm text-text-muted mt-0.5">Plans with completed in-process inspection appear here for the final serial-wise check</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -183,51 +334,77 @@ function openView(item: typeof finalInspections[0]) {
             searchPlaceholder="Search inspections..."
             searchValue={search}
             onSearchChange={setSearch}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setResult('') }}
+            onReset={() => { setSearch(''); setStatus(''); setSelectedBatchNo(''); setSelectedProductNo(''); setSelectedProcessId('') }}
             count={filtered.length}
           >
             <div>
-              <label className="block text-[11px] font-medium text-text-muted mb-1">Result</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Results' }, ...resultOpts]} value={result} onChange={(e) => setResult(e.target.value)} />
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Product</label>
+              <div className="w-56">
+                <SearchableSelect
+                  options={productOpts}
+                  value={selectedProductNo}
+                  onChange={(v) => { setSelectedProductNo(v); setSelectedProcessId(''); setSelectedBatchNo('') }}
+                  placeholder="Search & select product..."
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Process</label>
+              <Select className="w-56" options={[{ value: '', label: 'All Processes' }, ...filterProcOpts]} value={selectedProcessId} onChange={(e) => { setSelectedProcessId(e.target.value); setSelectedBatchNo('') }} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Batch</label>
+              <Select className="w-48" options={[{ value: '', label: 'All Batches' }, ...batchOpts]} value={selectedBatchNo} onChange={(e) => setSelectedBatchNo(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
+              <Select className="w-44" options={[{ value: '', label: 'All Statuses' }, ...draftOpts]} value={status} onChange={(e) => setStatus(e.target.value)} />
             </div>
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No records yet. Click "Create New" to add a final inspection.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Complete an in-process inspection first — its plan will appear here.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Inspection No</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Inspection No / Plan</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order / Batch</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Inspected</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Accepted</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Serials</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Failed</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Rejection Remarks</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Result</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.inspectionNo}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.workOrderBatchNumber}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.partNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityInspected}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityAccepted ?? '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityRejected ?? '-'}</td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.result === 'Accepted' ? 'bg-success/10 text-success' : item.result === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{item.result}</span></td>
+                  {filtered.map((row) => (
+                    <tr key={row.key} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2">
+                        <span className="text-text-primary font-medium">{row.inspectionNo || row.planId}</span>
+                        {row.inspectionNo && <span className="block text-[10px] text-text-muted">plan {row.planId}</span>}
+                      </td>
+                      <td className="px-3 py-2 text-text-muted">{row.date || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary">{row.batchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.partNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.serials}</td>
+                      <td className="px-3 py-2">{row.failed ? <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-error/10 text-error">{row.failed}</span> : <span className="text-text-muted">0</span>}</td>
+                      <td className="px-3 py-2">{row.rejectionRemarks ? <span className="text-xs text-error block max-w-[320px] truncate" title={row.rejectionRemarks}>{row.rejectionRemarks}</span> : <span className="text-text-muted">-</span>}</td>
+                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.status === 'Completed' ? 'bg-success/10 text-success' : row.status === 'Draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{row.status}</span></td>
+                      <td className="px-3 py-2">{row.result ? <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.result === 'Accepted' ? 'bg-success/10 text-success' : row.result === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{row.result}</span> : <span className="text-text-muted">-</span>}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {row.status === 'Not Started' ? (
+                            <Button size="sm" onClick={() => openStart(row.planId, row.batchNumber || '')}><Play className="w-3 h-3 mr-1" />Start</Button>
+                          ) : (
+                            <>
+                              <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                              {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
+                              <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -240,42 +417,95 @@ function openView(item: typeof finalInspections[0]) {
         </CardContent>
       </Card>
 
-      <SlidePanel mode={mode}
-        open={showForm}
-        onClose={() => setShowForm(false)}
-        title={editId ? 'Edit Final Inspection' : 'Add Final Inspection'}
-        footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+      {showForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-black/70" onClick={() => setShowForm(false)} />
+          <div className="relative bg-surface shadow-xl w-full h-[92vh] mx-4 rounded-xl border border-border flex flex-col animate-slide-in">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+              <div className="flex items-center gap-3">
+                <h2 className="text-sm font-semibold text-text-primary">{editId ? (mode === 'view' ? 'View Final Inspection' : 'Edit Final Inspection') : 'Start Final Inspection'}</h2>
+                <span className="text-xs text-text-muted">{serials.length} serial{serials.length !== 1 ? 's' : ''} · {readings.filter((r) => r.actualValue.trim()).length} readings · {fails} out of tolerance</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setShowForm(false)}>{mode === 'view' ? 'Close' : 'Cancel'}</Button>
+                {editing && <><Button variant="secondary" size="sm" onClick={() => handleSave('Draft')}>Save Draft</Button><Button size="sm" onClick={() => handleSave('Completed')}>Complete</Button></>}
+                <button onClick={() => setShowForm(false)} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto min-h-0 p-5">
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Input id="fiInspectionNo" label="Inspection No *" placeholder="e.g. FI-001" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
+            <Input id="fiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
+            {batchOpts.length > 0 ? (
+              <Select id="fiWo" label="Batch *" options={batchOpts} placeholder="Select batch (with completed in-process inspection)..." value={form.workOrderBatchNumber} onChange={(e) => {
+                const b = batches.find((x) => x.batchNumber === e.target.value)
+                setForm((prev) => ({ ...prev, workOrderBatchNumber: e.target.value, partNumber: b?.productNo || b?.productName || prev.partNumber, qpRef: '' }))
+                setReadings([]); setSerialInput(''); setSerialError('')
+              }} error={errors.workOrderBatchNumber} disabled={!editing} />
+            ) : (
+              <Input id="fiWo" label="Batch *" placeholder="No batches yet" disabled value={form.workOrderBatchNumber} />
+            )}
+            <Input id="fiPart" label="Part Number" placeholder="Auto-filled from batch" disabled value={form.partNumber} />
+            {qpOpts.length > 0 ? (
+              <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with completed in-process inspection for this batch..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />
+            ) : (
+              <Input id="fiQpRef" label="Quality Plan" placeholder={form.workOrderBatchNumber ? 'No completed in-process inspection for this batch yet' : 'Select a batch to load quality plans'} disabled value={form.qpRef} />
+            )}
+            <Input id="fiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
           </div>
-        }
-      >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <Input id="fiInspectionNo" label="Inspection No *" placeholder="e.g. FI-001" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} />
-          <Input id="fiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} />
-          {woOpts.length > 0 ? (
-            <Select id="fiWo" label="Work Order / Batch Number *" options={woOpts} placeholder="Select work order..." value={form.workOrderBatchNumber} onChange={(e) => handleWoChange(e.target.value)} error={errors.workOrderBatchNumber} />
-          ) : (
-            <Input id="fiWo" label="Work Order / Batch Number *" placeholder="No work orders yet" disabled value={form.workOrderBatchNumber} />
+
+          {selectedPlan && (
+            <div className="bg-sidebar-hover/50 rounded-lg px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
+              <Info className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
+              <span>{selectedPlan.productPartNo} · Rev {selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'}</span>
+              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
+            </div>
           )}
-          <Input id="fiPart" label="Part Number" placeholder="Auto-filled from work order" disabled value={form.partNumber} />
-          {qpOpts.length > 0 ? (
-            <Select id="fiQpRef" label="Quality Plan Reference" options={qpOpts} placeholder="Select quality plan..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} />
-          ) : (
-            <Input id="fiQpRef" label="Quality Plan Reference" placeholder="No quality plans yet" disabled value={form.qpRef} />
+
+          {editing && selectedPlan && (
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1.5">Serial Numbers <span className="text-text-muted/70">(serials already tested in in-process cannot be re-tested)</span></label>
+              <div className="flex gap-2">
+                <Input className="max-w-xs" placeholder="e.g. SN-101" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setSerialError('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSerial() } }} />
+                <Button variant="secondary" size="sm" onClick={addSerial} disabled={ootPending || !editing} title={ootPending ? 'Enter remarks for out-of-tolerance readings first' : ''}><Plus className="w-3.5 h-3.5 mr-1" />Add Serial</Button>
+              </div>
+              {serialError && <p className="mt-1 text-xs text-error flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{serialError}</p>}
+              {qpOpts.length === 0 && <p className="mt-1 text-xs text-text-muted flex items-center gap-1"><ShieldCheck className="w-3 h-3" />Complete an in-process inspection first — its quality plan will appear here for final inspection.</p>}
+            </div>
           )}
-          <Input id="fiQtyInsp" label="Quantity Inspected *" type="number" placeholder="e.g. 50" value={form.quantityInspected} onChange={(e) => setVal('quantityInspected', e.target.value)} error={errors.quantityInspected} />
-          <Input id="fiQtyAcc" label="Quantity Accepted" type="number" placeholder="e.g. 48" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} />
-          <Input id="fiQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
-          <Input id="fiRejReason" label="Rejection Reason" placeholder="e.g. Surface finish issue" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} />
-          <Input id="fiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
-          <Select id="fiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
+
+          {formError && (
+            <div className="flex items-start gap-2 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-xs text-error">
+              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {selectedPlan && (
+            <div>
+              <label className="block text-[11px] font-medium text-text-muted mb-1.5">Readings <span className="text-text-muted/70">(actuals outside tolerance turn red — remarks become mandatory)</span></label>
+              <InspectionMatrix
+                lines={selectedPlan?.lines || []}
+                serials={serials}
+                readings={readings}
+                editable={editing}
+                lockOthers={ootPending}
+                serialWarnings={serialWarnings}
+                onReadingChange={setReading}
+                onRemoveSerial={removeSerial}
+              />
+            </div>
+          )}
         </div>
-      </SlidePanel>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Final Inspection" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this inspection record? This action cannot be undone.</p>
+        <p className="text-xs text-text-muted">Are you sure you want to delete this inspection record and all its serial-wise readings? This action cannot be undone.</p>
       </Modal>
     </div>
   )

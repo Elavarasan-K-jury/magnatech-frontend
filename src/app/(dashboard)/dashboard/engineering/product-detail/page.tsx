@@ -9,7 +9,8 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown } from 'lucide-react'
+import { uploadFile } from '@/lib/api'
+import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { ProductDetail } from '@/types'
@@ -18,6 +19,7 @@ interface FormData {
   productNo: string; name: string; revision: string; drawingNo: string
   drawingRevision: string; processSheet: string; processSheetRevision: string
   approvalStatus: string; sourceOrderNumber: string; sourceCustomer: string
+  drawingFileUrl: string; drawingFileName: string; processSheetFileUrl: string; processSheetFileName: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -25,6 +27,7 @@ const emptyForm: FormData = {
   productNo: '', name: '', revision: '', drawingNo: '',
   drawingRevision: '', processSheet: '', processSheetRevision: '',
   approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
+  drawingFileUrl: '', drawingFileName: '', processSheetFileUrl: '', processSheetFileName: '',
 }
 
 const approvalStatusOpts = [
@@ -48,6 +51,18 @@ export default function ProductDetailPage() {
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [fileError, setFileError] = useState('')
+
+async function handleFile(key: 'drawing' | 'processSheet', file: File) {
+    setFileError('')
+    try {
+      const up = await uploadFile(file)
+      setVal(key === 'drawing' ? 'drawingFileUrl' : 'processSheetFileUrl', up.url)
+      setVal(key === 'drawing' ? 'drawingFileName' : 'processSheetFileName', up.originalName)
+    } catch {
+      setFileError(`Failed to upload ${key === 'drawing' ? 'drawing' : 'process sheet'}. Please try again.`)
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -103,6 +118,8 @@ export default function ProductDetailPage() {
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
+      drawingFileUrl: item.drawingFileUrl || '', drawingFileName: item.drawingFileName || '',
+      processSheetFileUrl: item.processSheetFileUrl || '', processSheetFileName: item.processSheetFileName || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -118,6 +135,8 @@ function openView(item: ProductDetail) {
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
+      drawingFileUrl: item.drawingFileUrl || '', drawingFileName: item.drawingFileName || '',
+      processSheetFileUrl: item.processSheetFileUrl || '', processSheetFileName: item.processSheetFileName || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -230,6 +249,8 @@ function openView(item: ProductDetail) {
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing Rev</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process Sheet</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process Sheet Rev</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Process Sheet File</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Approval</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Created On</th>
@@ -244,7 +265,17 @@ function openView(item: ProductDetail) {
                                       <td className="px-3 py-2 text-text-muted">{item.processSheet || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.processSheetRevision || '-'}</td>
                                       <td className="px-3 py-2">
-                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${item.approvalStatus === 'Approved' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{item.approvalStatus || 'Pending'}</span>
+                                        {item.drawingFileUrl ? (
+                                          <a href={item.drawingFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.drawingFileName || 'Open drawing'}><FileText className="w-3.5 h-3.5" />{item.drawingFileName || 'Open'}</a>
+                                        ) : <span className="text-text-muted">-</span>}
+                                      </td>
+                                      <td className="px-3 py-2">
+                                        {item.processSheetFileUrl ? (
+                                          <a href={item.processSheetFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.processSheetFileName || 'Open process sheet'}><FileText className="w-3.5 h-3.5" />{item.processSheetFileName || 'Open'}</a>
+                                        ) : <span className="text-text-muted">-</span>}
+                                      </td>
+                                      <td className="px-3 py-2">
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${item.approvalStatus === 'Approved' ? 'bg-success/10 text-success' : item.approvalStatus === 'Closed' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{item.approvalStatus || 'Pending'}</span>
                                       </td>
                                       <td className="px-3 py-2">
                                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${item.status === 'Inactive' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>{item.status || 'Active'}</span>
@@ -281,7 +312,7 @@ function openView(item: ProductDetail) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode === 'view' && viewItem?.approvalStatus !== 'Approved' && <Button onClick={handleApprove}><CheckCircle2 className="w-4 h-4 mr-1" />Approve</Button>}
+            {mode === 'view' && viewItem?.approvalStatus !== 'Approved' && viewItem?.approvalStatus !== 'Closed' && <Button onClick={handleApprove}><CheckCircle2 className="w-4 h-4 mr-1" />Approve</Button>}
             {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
@@ -290,13 +321,58 @@ function openView(item: ProductDetail) {
           <Input id="productNo" label="Product No *" placeholder="e.g. PRD-001" value={form.productNo} onChange={(e) => setVal('productNo', e.target.value)} error={errors.productNo} />
           <Input id="name" label="Name *" placeholder="e.g. Brake Assembly" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} />
           <Input id="revision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
-          <Input id="drawingNo" label="Drawing No" placeholder="e.g. DWG-001" value={form.drawingNo} onChange={(e) => setVal('drawingNo', e.target.value)} />
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input id="drawingNo" label="Drawing No" placeholder="e.g. DWG-001" value={form.drawingNo} onChange={(e) => setVal('drawingNo', e.target.value)} />
+            </div>
+            <div className="pb-0.5">
+              {mode === 'view' ? (
+                form.drawingFileUrl ? (
+                  <a href={form.drawingFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open drawing"><FileText className="w-3.5 h-3.5" />Open</a>
+                ) : <span className="text-xs text-text-muted">No file</span>
+              ) : (
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-primary border border-primary/40 rounded-md px-2.5 py-2 hover:bg-primary/10" title="Upload drawing">
+                  <Upload className="w-3.5 h-3.5" />{form.drawingFileName ? 'Change' : 'Upload'}
+                  <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile('drawing', f); e.target.value = '' }} />
+                </label>
+              )}
+            </div>
+          </div>
+          {form.drawingFileName && mode !== 'view' && (
+            <div className="flex items-center gap-1.5 -mt-3">
+              <span className="text-[11px] text-text-muted truncate max-w-[180px]">{form.drawingFileName}</span>
+              <button type="button" onClick={() => { setVal('drawingFileUrl', ''); setVal('drawingFileName', '') }} className="text-text-muted hover:text-error"><X className="w-3 h-3" /></button>
+            </div>
+          )}
           <Input id="drawingRevision" label="Drawing Revision" placeholder="e.g. Rev A" value={form.drawingRevision} onChange={(e) => setVal('drawingRevision', e.target.value)} />
-          <Input id="processSheet" label="Process Sheet" placeholder="e.g. PS-001" value={form.processSheet} onChange={(e) => setVal('processSheet', e.target.value)} />
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input id="processSheet" label="Process Sheet" placeholder="e.g. PS-001" value={form.processSheet} onChange={(e) => setVal('processSheet', e.target.value)} />
+            </div>
+            <div className="pb-0.5">
+              {mode === 'view' ? (
+                form.processSheetFileUrl ? (
+                  <a href={form.processSheetFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open process sheet"><FileText className="w-3.5 h-3.5" />Open</a>
+                ) : <span className="text-xs text-text-muted">No file</span>
+              ) : (
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-primary border border-primary/40 rounded-md px-2.5 py-2 hover:bg-primary/10" title="Upload process sheet">
+                  <Upload className="w-3.5 h-3.5" />{form.processSheetFileName ? 'Change' : 'Upload'}
+                  <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile('processSheet', f); e.target.value = '' }} />
+                </label>
+              )}
+            </div>
+          </div>
+          {form.processSheetFileName && mode !== 'view' && (
+            <div className="flex items-center gap-1.5 -mt-3">
+              <span className="text-[11px] text-text-muted truncate max-w-[180px]">{form.processSheetFileName}</span>
+              <button type="button" onClick={() => { setVal('processSheetFileUrl', ''); setVal('processSheetFileName', '') }} className="text-text-muted hover:text-error"><X className="w-3 h-3" /></button>
+            </div>
+          )}
           <Input id="processSheetRevision" label="Process Sheet Revision" placeholder="e.g. Rev A" value={form.processSheetRevision} onChange={(e) => setVal('processSheetRevision', e.target.value)} />
           <Select id="approvalStatus" label="Approval Status" options={approvalStatusOpts} value={form.approvalStatus} onChange={(e) => setVal('approvalStatus', e.target.value)} />
           <Input id="sourceCustomer" label="Source Customer" disabled value={form.sourceCustomer} placeholder="Auto-filled from customer order" />
         </div>
+        {fileError && <p className="mt-2 text-xs text-error">{fileError}</p>}
       </SlidePanel>
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Product" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>

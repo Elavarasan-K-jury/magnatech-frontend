@@ -83,7 +83,7 @@ export function SearchableSelect({
           </p>
         )}
         {open && (
-          <ul className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-border bg-surface shadow-lg">
+          <ul className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-border bg-surface-muted shadow-lg">
             {query.trim() === '' ? (
               <li className="px-3 py-2 text-xs text-text-muted">Type to search {entity}s...</li>
             ) : results.length === 0 ? (

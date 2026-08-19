@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SalesCustomer, Quotation, CustomerOrder, WorkOrder, SaleInvoice } from '@/types'
+import type { SalesCustomer, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 import * as api from '@/lib/api'
 
 interface SalesStore {
@@ -20,12 +20,12 @@ interface SalesStore {
   updateCustomer: (id: string, data: Partial<SalesCustomer>) => Promise<void>
   deleteCustomer: (id: string) => Promise<void>
 
-  addQuotation: (data: Omit<Quotation, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Quotation>
-  updateQuotation: (id: string, data: Partial<Quotation>) => Promise<void>
+  addQuotation: (data: SaveQuotationPayload) => Promise<Quotation>
+  updateQuotation: (id: string, data: Partial<SaveQuotationPayload>) => Promise<void>
   deleteQuotation: (id: string) => Promise<void>
 
-  addCustomerOrder: (data: Omit<CustomerOrder, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CustomerOrder>
-  updateCustomerOrder: (id: string, data: Partial<CustomerOrder>) => Promise<void>
+  addCustomerOrder: (data: SaveCustomerOrderPayload) => Promise<CustomerOrder>
+  updateCustomerOrder: (id: string, data: Partial<SaveCustomerOrderPayload>) => Promise<void>
   deleteCustomerOrder: (id: string) => Promise<void>
 
   addWorkOrder: (data: Omit<WorkOrder, 'id' | 'createdAt' | 'updatedAt'>) => Promise<WorkOrder>
@@ -81,7 +81,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
   },
 
   addQuotation: async (data) => {
-    const record = await api.createQuotation(data as Partial<Quotation>)
+    const record = await api.createQuotation(data)
     set((s) => ({ quotations: [...s.quotations, record] }))
     return record
   },
@@ -95,7 +95,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
   },
 
   addCustomerOrder: async (data) => {
-    const record = await api.createCustomerOrder(data as Partial<CustomerOrder>)
+    const record = await api.createCustomerOrder(data)
     set((s) => ({ customerOrders: [...s.customerOrders, record] }))
     return record
   },

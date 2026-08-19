@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
@@ -13,7 +14,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
-import type { CustomerOrder, WorkOrder } from '@/types'
+import type { WorkOrder } from '@/types'
 
 interface FormData {
   customerOrderId: string; customerOrderNumber: string; productId: string; date: string; workOrderBatchNumber: string
@@ -49,14 +50,23 @@ export default function WorkOrderPage() {
 
   const selectedCo = useMemo(() => customerOrders.find((c) => c.id === form.customerOrderId), [customerOrders, form.customerOrderId])
 
+  const productOpts = useMemo(() => {
+    if (!selectedCo) return []
+    if (selectedCo.lines && selectedCo.lines.length) {
+      return selectedCo.lines.map((l) => ({ value: l.productNoName, label: l.productNoName }))
+    }
+    return selectedCo.partNumberName ? [{ value: selectedCo.partNumberName, label: selectedCo.partNumberName }] : []
+  }, [selectedCo])
+
   const splitInfo = useMemo(() => {
     if (!selectedCo) return null
-    const orderQty = selectedCo.orderQuantity ?? selectedCo.quantity ?? 0
+    const lineQty = selectedCo.lines?.find((l) => l.productNoName === form.partNumberName)?.quantity
+    const orderQty = lineQty ?? selectedCo.orderQuantity ?? selectedCo.quantity ?? 0
     const allocated = workOrders
-      .filter((w) => w.customerOrderId === selectedCo.id || w.customerOrderId === selectedCo.orderNumber || w.customerOrderNumber === selectedCo.orderNumber)
+      .filter((w) => (w.customerOrderId === selectedCo.id || w.customerOrderId === selectedCo.orderNumber || w.customerOrderNumber === selectedCo.orderNumber) && w.partNumberName === form.partNumberName)
       .reduce((sum, w) => sum + (w.quantity || 0), 0)
     return { orderQty, allocated, pending: orderQty - allocated }
-  }, [selectedCo, workOrders])
+  }, [selectedCo, workOrders, form.partNumberName])
 
   const maxQuantity = useMemo(() => {
     if (!splitInfo) return null
@@ -94,10 +104,19 @@ export default function WorkOrderPage() {
     const co = customerOrders.find((c) => c.id === id)
     if (co) {
       setVal('customerOrderNumber', co.orderNumber)
-      setVal('productId', co.productId || '')
-      setVal('partNumberName', co.partNumberName || '')
-      setVal('revision', co.revision || '')
+      const firstLine = co.lines?.[0]
+      setVal('productId', firstLine?.productId || co.productId || '')
+      setVal('partNumberName', firstLine?.productNoName || co.partNumberName || '')
+      setVal('revision', co.revision ?? '')
       setVal('deliveryDate', co.deliveryDate || '')
+    }
+  }
+
+  function handleProductChange(value: string) {
+    setVal('partNumberName', value)
+    const line = selectedCo?.lines?.find((l) => l.productNoName === value)
+    if (line) {
+      setVal('productId', line.productId || '')
     }
   }
 
@@ -269,7 +288,9 @@ function openView(item: WorkOrder) {
           <Input id="woDate" label="Date" type="date" value={form.date || todayStr()} onChange={(e) => setVal('date', e.target.value)} disabled />
           <Input id="woBatchNo" label="Work Order / Batch Number *" placeholder="e.g. WO-001" value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} error={errors.workOrderBatchNumber} />
           <Input id="woWoDate" label="WO Date" type="date" value={form.workOrderDate} onChange={(e) => setVal('workOrderDate', e.target.value)} />
-          <Input id="woPart" label="Product Number / Name (auto from Customer Order)" placeholder="e.g. PRD-001 / iPhone" value={form.partNumberName} disabled />
+          <div className="col-span-2">
+            <Select id="woPart" label="Product Number / Name (from Customer Order)" options={productOpts} placeholder={selectedCo ? 'Select product...' : 'Select a customer order first...'} value={form.partNumberName || ''} onChange={(e) => handleProductChange(e.target.value)} />
+          </div>
           <Input id="woRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
           <Input id="woQty" label="Quantity" type="number" placeholder={maxQuantity != null ? `Max ${maxQuantity}` : 'e.g. 100'} value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantity} />
           <Input id="woDeliveryDate" label="Delivery Date" type="date" value={form.deliveryDate} onChange={(e) => setVal('deliveryDate', e.target.value)} />

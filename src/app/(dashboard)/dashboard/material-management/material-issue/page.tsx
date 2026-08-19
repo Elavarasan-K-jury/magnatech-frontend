@@ -1,16 +1,16 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Printer, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { getMaterialRequirements } from '@/lib/api'
@@ -72,7 +72,16 @@ export default function MaterialIssuePage() {
   const [errors, setErrors] = useState<Errors>({})
   const [rows, setRows] = useState<IssueRow[]>([])
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
-  const [previewDraft, setPreviewDraft] = useState(false)
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+
+  function toggleGroup(key: string) {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   const mrGroups = useMemo(() => {
     const map = new Map<string, MaterialRequirement[]>()
@@ -84,7 +93,12 @@ export default function MaterialIssuePage() {
     })
     return map
   }, [requisitions])
-  const mrOpts = Array.from(mrGroups.entries()).map(([value, list]) => ({ value, label: `${value} - ${list.map((r) => r.componentPartNo).join(', ')}` }))
+  const mrOpts = Array.from(mrGroups.entries()).map(([value, list]) => {
+    const parts = list.map((r) => r.componentPartNo)
+    const shown = parts.slice(0, 3).join(', ')
+    const more = parts.length > 3 ? ` +${parts.length - 3} more` : ''
+    return { value, label: `${value} (${parts.length} part${parts.length !== 1 ? 's' : ''}) - ${shown}${more}` }
+  })
 
   const currentStock = useMemo(() => {
     const map = new Map<string, number>()
@@ -96,19 +110,13 @@ export default function MaterialIssuePage() {
   }, [stockRegister])
 
   const balanceStock = useMemo(() => {
-    const issued = new Map<string, number>()
-    materialIssues.forEach((i) => {
-      const current = issued.get(i.partNumber) || 0
-      issued.set(i.partNumber, current + i.quantityIssued)
-    })
     const map = new Map<string, number>()
     stockRegister.forEach((r) => {
-      const totalIn = stockRegister.filter((s) => s.partNumber === r.partNumber).reduce((sum, s) => sum + (Number(s.currentStock) || 0), 0)
-      const totalIssued = issued.get(r.partNumber) || 0
-      map.set(r.partNumber, totalIn - totalIssued)
+      const current = map.get(r.partNumber) || 0
+      map.set(r.partNumber, current + (Number(r.currentStock) || 0))
     })
     return map
-  }, [stockRegister, materialIssues])
+  }, [stockRegister])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -122,6 +130,16 @@ export default function MaterialIssuePage() {
           (i.description || '').toLowerCase().includes(q))
     )
   }, [materialIssues, search, dateFrom, dateTo, fyStart, fyEnd])
+
+  const groups = useMemo(() => {
+    const map = new Map<string, MaterialIssue[]>()
+    filtered.forEach((i) => {
+      const list = map.get(i.issueNo) || []
+      list.push(i)
+      map.set(i.issueNo, list)
+    })
+    return Array.from(map.entries()).map(([key, records]) => ({ key, records }))
+  }, [filtered])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -221,10 +239,9 @@ export default function MaterialIssuePage() {
     return true
   }
 
-  function openDraftPreview() {
-    const e = validate()
-    setErrors(e)
-    if (Object.keys(e).length > 0) return
+  function submitAndPrint() {
+    if (!doSave()) return
+    setShowForm(false)
     setPreview({
       issueNo: form.issueNo, date: form.date || '', mrNumber: form.mrNumber,
       remarks: form.remarks,
@@ -233,7 +250,6 @@ export default function MaterialIssuePage() {
         requiredQty: r.requiredQty, issuedQty: Number(r.issuedQty),
       })),
     })
-    setPreviewDraft(true)
   }
 
   function formPreviewRecord(): PreviewRecord {
@@ -244,13 +260,6 @@ export default function MaterialIssuePage() {
         partNumber: r.partNumber, description: r.description,
         requiredQty: r.requiredQty, issuedQty: Number(r.issuedQty),
       })),
-    }
-  }
-
-  function submitFromPreview() {
-    if (doSave()) {
-      setShowForm(false)
-      setPreview(null)
     }
   }
 
@@ -314,8 +323,8 @@ export default function MaterialIssuePage() {
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const paged = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
     <div className="space-y-4">
@@ -349,37 +358,77 @@ export default function MaterialIssuePage() {
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Issue No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">MR Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Issued</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Balance Stock</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Parts</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Total Issued</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.issueNo}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.partNumber}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantityIssued}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.mrNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary font-medium">{balanceStock.get(item.partNumber) ?? '-'}</td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {paged.map((g) => {
+                    const first = g.records[0]
+                    const open = expandedKeys.has(g.key)
+                    const totalIssued = g.records.reduce((s, r) => s + (Number(r.quantityIssued) || 0), 0)
+                    return (
+                      <Fragment key={g.key}>
+                      <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(g.key)}>
+                        <td className="px-3 py-2">
+                          <button onClick={(e) => { e.stopPropagation(); toggleGroup(g.key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
+                        </td>
+                        <td className="px-3 py-2 text-text-primary font-medium">{g.key}</td>
+                        <td className="px-3 py-2 text-text-muted">{first.date || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">{first.mrNumber || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">
+                          <span>{g.records.length} part{g.records.length !== 1 ? 's' : ''}</span>
+                        </td>
+                        <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(totalIssued)}</td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={(e) => { e.stopPropagation(); openView(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          </div>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={7} className="px-6 py-3 bg-surface-muted">
+                            <div className="overflow-x-auto border border-border rounded-lg">
+                              <table className="w-full text-xs">
+                                <thead><tr className="border-b border-border bg-surface">
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Required Qty</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
+                                  <th className="px-3 py-2 text-right font-medium text-text-muted">Balance Stock</th>
+                                </tr></thead>
+                                <tbody className="divide-y divide-border">
+                                  {g.records.map((r) => {
+                                    const req = requisitions.find((x) => x.id === r.mrRequirementId)
+                                    return (
+                                      <tr key={r.id}>
+                                        <td className="px-3 py-2 text-text-primary font-medium">{r.partNumber}</td>
+                                        <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
+                                        <td className="px-3 py-2 text-right text-text-muted">{req ? fmtQty(Number(req.quantityRequired)) : '-'}</td>
+                                        <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(r.quantityIssued)}</td>
+                                        <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(r.partNumber) ?? '-'}</td>
+                                      </tr>
+                                    )
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
-          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
+          <Pagination total={groups.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
           )}
         </CardContent>
       </Card>
@@ -393,8 +442,10 @@ export default function MaterialIssuePage() {
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
             {mode === 'view' ? (
               <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
+            ) : editId ? (
+              <Button onClick={() => { if (doSave()) setShowForm(false) }}>{'Update'}</Button>
             ) : (
-              <Button onClick={openDraftPreview}>{editId ? 'Update' : 'Submit'}</Button>
+              <Button onClick={submitAndPrint}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
             )}
           </div>
         }
@@ -404,7 +455,18 @@ export default function MaterialIssuePage() {
           <Input id="miDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} />
           {mode === 'create' && (
             mrOpts.length > 0 ? (
-              <Select id="miMrNumber" label="MR Number *" options={mrOpts} placeholder="Select material requisition..." value={form.mrNumber} onChange={(e) => handleMrChange(e.target.value)} />
+              <div className="col-span-2">
+                <SearchableSelect
+                  id="miMrNumber"
+                  label="MR Number *"
+                  entity="material requisition"
+                  placeholder={requisitions.length > 0 ? 'Type at least 1 letter to search MR numbers...' : 'No material requisitions yet; create one in Material Requisition'}
+                  options={mrOpts}
+                  value={form.mrNumber}
+                  onChange={handleMrChange}
+                  maxResults={20}
+                />
+              </div>
             ) : (
               <Input id="miMrNumber" label="MR Number" placeholder="No requisitions yet; create one in Material Requisition" disabled value={form.mrNumber} />
             )
@@ -456,7 +518,6 @@ export default function MaterialIssuePage() {
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Material Issue Preview - ${preview?.issueNo || ''}`} size="lg" footer={
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setPreview(null)}>Cancel</Button>
-          {previewDraft && <Button onClick={submitFromPreview}>Submit</Button>}
           <Button onClick={() => preview && handlePrint(preview)}><Printer className="w-4 h-4 mr-1" />Print</Button>
         </div>
       }>

@@ -53,7 +53,8 @@ export default function SparesManagementPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const machineOpts = machines.map((m) => ({ value: m.id, label: m.machineName }))
-  const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
+  const sparesSuppliers = suppliers.filter((s) => s.isSupplierActive && s.supplierScope === 'Spares Supplier')
+  const supplierOpts = sparesSuppliers.map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -245,12 +246,15 @@ function openView(item: typeof spares[0]) {
             <SearchableSelect
               id="spSupplier"
               label="Supplier Name"
-              placeholder={suppliers.length > 0 ? 'Type at least 1 letter to search suppliers...' : 'No suppliers yet'}
+              placeholder={sparesSuppliers.length > 0 ? 'Type at least 1 letter to search spares suppliers...' : 'No spares suppliers yet. Create a supplier with "Spares Supplier" scope in Supplier Detail.'}
               options={supplierOpts}
               value={form.supplierName}
               onChange={(v) => setVal('supplierName', v)}
               maxResults={20}
             />
+            {supplierOpts.length > 0 && (
+              <p className="text-[11px] text-text-muted mt-1">Only suppliers created with the <span className="text-primary">"Spares Supplier"</span> scope are listed.</p>
+            )}
           </div>
           <Input id="spLastPurchase" label="Last Purchase Date" type="date" value={form.lastPurchaseDate} onChange={(e) => setVal('lastPurchaseDate', e.target.value)} />
           <Input id="spLocation" label="Storage Location" placeholder="e.g. Rack B2" value={form.storageLocation} onChange={(e) => setVal('storageLocation', e.target.value)} />

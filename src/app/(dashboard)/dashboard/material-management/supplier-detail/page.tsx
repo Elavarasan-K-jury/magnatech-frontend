@@ -39,6 +39,7 @@ const scopes = [
   { value: 'Consumables', label: 'Consumables' },
   { value: 'Services', label: 'Services' },
   { value: 'Logistics', label: 'Logistics' },
+  { value: 'Spares Supplier', label: 'Spares Supplier' },
   { value: 'Other', label: 'Other' },
 ]
 
