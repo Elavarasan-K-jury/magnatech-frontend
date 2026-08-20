@@ -9,7 +9,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { AvatarCropModal } from '@/components/ui/AvatarCropModal'
 import { useAuthStore } from '@/store/authStore'
-import { getMe, updateMe, uploadAvatar } from '@/lib/api'
+import { getMe, updateMe, uploadAvatar, api } from '@/lib/api'
 import type { User } from '@/types'
 import { Camera, Save } from 'lucide-react'
 
@@ -105,7 +105,7 @@ export default function ProfilePage() {
     try {
       const ext = pendingFileRef.current?.name.split('.').pop() || 'jpg'
       const result = await uploadAvatar(blob, `avatar.${ext}`)
-      const avatarUrl = `http://localhost:4000/api/v1/files/${result.key}`
+      const avatarUrl = `${api.defaults.baseURL}/files/${result.key}`
       const updated = await updateMe({ avatarUrl })
       setProfile(updated)
       useAuthStore.getState().setAuth({
