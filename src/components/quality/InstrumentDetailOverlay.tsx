@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { X, CalendarCheck, ChevronDown, Pencil } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { X, CalendarCheck, ChevronDown, Pencil, Paperclip, XCircle, Eye } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { Button } from '@/components/ui/Button'
+import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { useQualityStore } from '@/store/qualityStore'
 import { calibrationStatusOf, statusBadgeClass } from '@/lib/calibration'
+import { uploadFile } from '@/lib/api'
 import type { Instrument, CalibrationPlan } from '@/types'
 
 interface Props {
@@ -21,9 +23,13 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
   const [calDate, setCalDate] = useState('')
   const [certNo, setCertNo] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [certFile, setCertFile] = useState<File | null>(null)
+  const [uploadingCert, setUploadingCert] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
+  const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     fetchCalibrationHistory(instrument.id)
@@ -42,13 +48,29 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
     setSaving(true)
     setError('')
     try {
-      await addCalibrationRecord(instrument.id, { calibrationDate: calDate, certNo: certNo || null, remarks: remarks || null })
+      let certificateUrl: string | null = null
+      let certificateFileName: string | null = null
+      if (certFile) {
+        setUploadingCert(true)
+        const uploaded = await uploadFile(certFile)
+        certificateUrl = uploaded.url
+        certificateFileName = uploaded.originalName
+      }
+      await addCalibrationRecord(instrument.id, {
+        calibrationDate: calDate,
+        certNo: certNo || null,
+        remarks: remarks || null,
+        certificateUrl,
+        certificateFileName,
+      })
       await fetchCalibrationHistory(instrument.id)
-      setCalDate(''); setCertNo(''); setRemarks(''); setShowAdd(false)
+      setCalDate(''); setCertNo(''); setRemarks(''); setCertFile(null); setShowAdd(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to record calibration')
     } finally {
       setSaving(false)
+      setUploadingCert(false)
     }
   }
 
@@ -136,6 +158,25 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-4">
                   <Input id="calDate" label="Calibration Date *" type="date" value={calDate} onChange={(e) => setCalDate(e.target.value)} />
                   <Input id="calCert" label="Certificate Number" placeholder="e.g. CERT-101" value={certNo} onChange={(e) => setCertNo(e.target.value)} />
+                  <div>
+                    <label className="block text-xs font-medium text-text-primary mb-1.5">Calibration Report / Certificate File</label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                      onChange={(e) => setCertFile(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-secondary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-secondary hover:file:bg-secondary/20 cursor-pointer"
+                    />
+                    {certFile && (
+                      <p className="flex items-center gap-1.5 text-[11px] text-secondary mt-1.5">
+                        <Paperclip className="w-3 h-3" />
+                        <span className="truncate">{certFile.name}</span>
+                        <button type="button" onClick={() => { setCertFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }} className="text-text-muted hover:text-error">
+                          <XCircle className="w-3 h-3" />
+                        </button>
+                      </p>
+                    )}
+                  </div>
                   <Textarea id="calRemarks" label="Calibration Remarks" placeholder="Calibration notes..." value={remarks} onChange={(e) => setRemarks(e.target.value)} />
                 </div>
                 {error && <p className="text-xs text-error mt-2">{error}</p>}
@@ -147,7 +188,7 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
                 <p className="text-[11px] text-text-muted mt-2">On save, the next calibration due will be recalculated from this date + {freq || 'frequency'}.</p>
                 <div className="flex justify-end gap-3 mt-3">
                   <Button variant="secondary" size="sm" onClick={() => { setShowAdd(false); setError('') }}>Cancel</Button>
-                  <Button size="sm" className="bg-secondary hover:bg-secondary/90 text-white border-secondary" onClick={handleAddCalibration} disabled={saving}>{saving ? 'Saving...' : 'Save Calibration'}</Button>
+                  <Button size="sm" className="bg-secondary hover:bg-secondary/90 text-white border-secondary" onClick={handleAddCalibration} disabled={saving || uploadingCert}>{saving || uploadingCert ? 'Saving...' : 'Save Calibration'}</Button>
                 </div>
               </div>
             )}
@@ -161,6 +202,7 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
                     <th className="px-3 py-2 text-left font-medium text-text-muted">#</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Calibration Date</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Certificate No</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Certificate File</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Next Due Date</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Entered By</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Remarks</th>
@@ -171,6 +213,14 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
                         <td className="px-3 py-2 text-text-muted">{i + 1}</td>
                         <td className="px-3 py-2 text-text-primary font-medium">{h.calibrationDate}</td>
                         <td className="px-3 py-2 text-text-muted">{h.certNo || '-'}</td>
+                        <td className="px-3 py-2">
+                          {h.certificateUrl ? (
+                            <button onClick={() => setPreview({ url: h.certificateUrl, title: `Calibration Certificate - ${instrument.instrumentId}` })} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title={h.certificateFileName || 'View certificate'}>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span className="max-w-[140px] truncate">{h.certificateFileName || 'Certificate'}</span>
+                            </button>
+                          ) : '-'}
+                        </td>
                         <td className="px-3 py-2 text-text-primary">{h.nextDueDate || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{h.enteredBy || '-'}</td>
                         <td className="px-3 py-2 text-text-muted max-w-[240px] truncate" title={h.remarks || ''}>{h.remarks || '-'}</td>
@@ -183,6 +233,12 @@ export function InstrumentDetailOverlay({ instrument, plan, onClose, onEdit }: P
           </div>
         </div>
       </div>
+      <DocumentViewer
+        open={!!preview}
+        url={preview?.url}
+        title={preview?.title}
+        onClose={() => setPreview(null)}
+      />
     </div>
   )
 }

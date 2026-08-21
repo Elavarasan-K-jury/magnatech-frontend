@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory } from '@/types'
+import type { QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint } from '@/types'
 import * as api from '@/lib/api'
 
 interface QualityStore {
@@ -14,6 +14,8 @@ interface QualityStore {
   instruments: Instrument[]
   calibrationPlans: CalibrationPlan[]
   calibrationHistory: CalibrationHistory[]
+  nonConformanceReports: NonConformanceReport[]
+  customerComplaints: CustomerComplaint[]
   loading: boolean
 
   fetchQualityPlans: (params?: Record<string, string>) => Promise<void>
@@ -25,7 +27,7 @@ interface QualityStore {
   fetchInstruments: (params?: Record<string, string>) => Promise<void>
   fetchCalibrationPlans: (params?: Record<string, string>) => Promise<void>
   fetchCalibrationHistory: (instrumentId: string) => Promise<void>
-  addCalibrationRecord: (instrumentId: string, data: { calibrationDate: string; certNo?: string | null; remarks?: string | null }) => Promise<CalibrationHistory>
+  addCalibrationRecord: (instrumentId: string, data: { calibrationDate: string; certNo?: string | null; remarks?: string | null; certificateUrl?: string | null; certificateFileName?: string | null }) => Promise<CalibrationHistory>
 
   addQualityPlan: (data: { header: Omit<QualityPlan, 'id' | 'createdAt' | 'updatedAt' | 'lines' | 'lineCount'>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) => Promise<QualityPlan>
   updateQualityPlan: (id: string, data: { header: Partial<QualityPlan>; lines: Omit<QualityPlanLine, 'id' | 'qualityPlanId' | 'createdAt' | 'updatedAt'>[] }) => Promise<void>
@@ -59,6 +61,18 @@ interface QualityStore {
   addCalibrationPlan: (data: Omit<CalibrationPlan, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CalibrationPlan>
   updateCalibrationPlan: (id: string, data: Partial<CalibrationPlan>) => Promise<void>
   deleteCalibrationPlan: (id: string) => Promise<void>
+
+  fetchNonConformanceReports: (params?: Record<string, string>) => Promise<void>
+  fetchCustomerComplaints: (params?: Record<string, string>) => Promise<void>
+
+  addNonConformanceReport: (data: Partial<NonConformanceReport>) => Promise<NonConformanceReport>
+  updateNonConformanceReport: (id: string, data: Partial<NonConformanceReport>) => Promise<void>
+  deleteNonConformanceReport: (id: string) => Promise<void>
+
+  addCustomerComplaint: (data: Partial<CustomerComplaint>) => Promise<CustomerComplaint>
+  updateCustomerComplaint: (id: string, data: Partial<CustomerComplaint>) => Promise<void>
+  deleteCustomerComplaint: (id: string) => Promise<void>
+  escalateComplaintToNCR: (id: string) => Promise<void>
 }
 
 export const useQualityStore = create<QualityStore>((set) => ({
@@ -73,6 +87,8 @@ export const useQualityStore = create<QualityStore>((set) => ({
   instruments: [],
   calibrationPlans: [],
   calibrationHistory: [],
+  nonConformanceReports: [],
+  customerComplaints: [],
   loading: false,
 
   fetchQualityPlans: async (params) => {
@@ -227,16 +243,59 @@ export const useQualityStore = create<QualityStore>((set) => ({
     const res = await api.getCalibrationHistory(instrumentId)
     set({ calibrationHistory: res as CalibrationHistory[] })
   },
+  fetchNonConformanceReports: async (params) => {
+    const res = await api.getNonConformanceReports(params)
+    set({ nonConformanceReports: res.data as NonConformanceReport[] })
+  },
+  fetchCustomerComplaints: async (params) => {
+    const res = await api.getCustomerComplaints(params)
+    set({ customerComplaints: res.data as CustomerComplaint[] })
+  },
   addCalibrationRecord: async (instrumentId, data) => {
     const record = await api.createCalibrationRecord(instrumentId, data)
     set((s) => ({
       calibrationHistory: [record, ...s.calibrationHistory],
       calibrationPlans: s.calibrationPlans.map((c) =>
         c.instrumentId === instrumentId
-          ? { ...c, lastCalibrationDate: record.calibrationDate, certNo: record.certNo, remarks: record.remarks, nextDueDate: record.nextDueDate }
+          ? { ...c, lastCalibrationDate: record.calibrationDate, certNo: record.certNo, remarks: record.remarks, certificateUrl: record.certificateUrl, certificateFileName: record.certificateFileName, nextDueDate: record.nextDueDate }
           : c
       ),
     }))
     return record
+  },
+
+  addNonConformanceReport: async (data) => {
+    const record = await api.createNonConformanceReport(data as Partial<NonConformanceReport>)
+    set((s) => ({ nonConformanceReports: [record, ...s.nonConformanceReports] }))
+    return record
+  },
+  updateNonConformanceReport: async (id, data) => {
+    const record = await api.updateNonConformanceReport(id, data)
+    set((s) => ({ nonConformanceReports: s.nonConformanceReports.map((r) => (r.id === id ? record : r)) }))
+  },
+  deleteNonConformanceReport: async (id) => {
+    await api.deleteNonConformanceReport(id)
+    set((s) => ({ nonConformanceReports: s.nonConformanceReports.filter((r) => r.id !== id) }))
+  },
+
+  addCustomerComplaint: async (data) => {
+    const record = await api.createCustomerComplaint(data as Partial<CustomerComplaint>)
+    set((s) => ({ customerComplaints: [...s.customerComplaints, record] }))
+    return record
+  },
+  updateCustomerComplaint: async (id, data) => {
+    const record = await api.updateCustomerComplaint(id, data)
+    set((s) => ({ customerComplaints: s.customerComplaints.map((c) => (c.id === id ? record : c)) }))
+  },
+  deleteCustomerComplaint: async (id) => {
+    await api.deleteCustomerComplaint(id)
+    set((s) => ({ customerComplaints: s.customerComplaints.filter((c) => c.id !== id) }))
+  },
+  escalateComplaintToNCR: async (id) => {
+    const result = await api.escalateComplaintToNCR(id)
+    set((s) => ({
+      customerComplaints: s.customerComplaints.map((c) => (c.id === id ? result.complaint : c)),
+      nonConformanceReports: [result.ncr, ...s.nonConformanceReports],
+    }))
   },
 }))

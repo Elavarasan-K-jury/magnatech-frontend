@@ -10,7 +10,7 @@ interface SlidePanelProps {
   title: string
   children: React.ReactNode
   footer?: React.ReactNode
-  width?: 'md' | 'lg' | 'xl'
+  width?: 'md' | 'lg' | 'xl' | '2xl' | 'full'
   mode?: 'create' | 'edit' | 'view' | 'qa'
 }
 
@@ -45,7 +45,7 @@ export function SlidePanel({ open, onClose, title, children, footer, width = 'md
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-black/70" onClick={onClose} />
       <div
-        className={`relative bg-surface shadow-xl border-l border-border h-full flex flex-col animate-slide-in ${width === 'xl' ? 'w-3/5' : width === 'lg' ? 'w-[720px]' : 'w-[560px]'}`}
+        className={`relative bg-surface shadow-xl border-l border-border h-full flex flex-col animate-slide-in ${width === 'full' ? 'w-full' : width === '2xl' ? 'w-4/5' : width === 'xl' ? 'w-3/5' : width === 'lg' ? 'w-[720px]' : 'w-[560px]'}`}
         style={{ maxWidth: 'calc(100vw - 3rem)' }}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">

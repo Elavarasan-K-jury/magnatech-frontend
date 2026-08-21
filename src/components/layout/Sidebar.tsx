@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2,
+  PackageSearch, Undo2, MessageSquare,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Modal } from '@/components/ui/Modal'
@@ -75,6 +75,8 @@ const qualityItems = [
   { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING' },
   { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS' },
   { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL' },
+  { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR' },
+  { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT' },
   { href: '/dashboard/quality/fai-report', label: 'FAI Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_FAI' },
   { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION' },
   { href: '/dashboard/quality/instrument', label: 'Instrument', icon: Settings, modulePrefix: 'QUALITY_INSTRUMENT' },

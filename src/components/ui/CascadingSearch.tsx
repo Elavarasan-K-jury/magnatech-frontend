@@ -27,12 +27,14 @@ interface CascadingSearchProps {
   productLabel?: string
   processLabel?: string
   batchLabel?: string
+  isPart?: (productValue: string) => boolean
 }
 
 export function CascadingSearch({
   productOptions, processOptions, batchOptions,
   applied, onApply, onClear,
   productLabel = 'Product', processLabel = 'Process', batchLabel = 'Batch',
+  isPart,
 }: CascadingSearchProps) {
   const [product, setProduct] = useState(applied.product)
   const [process, setProcess] = useState(applied.process)
@@ -44,8 +46,9 @@ export function CascadingSearch({
     setBatch(applied.batch)
   }, [applied])
 
-  const pOpts = product ? processOptions(product) : []
-  const bOpts = product && process ? batchOptions(product, process) : []
+  const isPartSelected = product && isPart ? isPart(product) : false
+  const pOpts = product && !isPartSelected ? processOptions(product) : []
+  const bOpts = product && process && !isPartSelected ? batchOptions(product, process) : []
 
   function handleProduct(v: string) {
     setProduct(v)
@@ -84,11 +87,11 @@ export function CascadingSearch({
       </div>
       <div>
         <label className={labelCls}>{processLabel}</label>
-        <Select className={selectCls} options={pOpts} value={process} onChange={(e) => handleProcess(e.target.value)} placeholder={product ? 'Select process...' : 'Select product first'} />
+        <Select className={selectCls} options={pOpts} value={process} onChange={(e) => handleProcess(e.target.value)} placeholder={isPartSelected ? 'N/A for parts' : product ? 'Select process...' : 'Select product first'} disabled={isPartSelected} />
       </div>
       <div>
         <label className={labelCls}>{batchLabel}</label>
-        <Select className={selectCls} options={bOpts} value={batch} onChange={(e) => setBatch(e.target.value)} placeholder={process ? 'Select batch...' : 'Select process first'} />
+        <Select className={selectCls} options={bOpts} value={batch} onChange={(e) => setBatch(e.target.value)} placeholder={isPartSelected ? 'N/A for parts' : process ? 'Select batch...' : 'Select process first'} disabled={isPartSelected} />
       </div>
       <Button size="sm" onClick={() => onApply({ product, process, batch })} disabled={!product}><Search className="w-3.5 h-3.5 mr-1" />Search</Button>
       {(product || process || batch) && (

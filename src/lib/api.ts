@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -1572,7 +1572,7 @@ export async function getCalibrationHistory(instrumentId: string) {
   return data.data as CalibrationHistory[]
 }
 
-export async function createCalibrationRecord(instrumentId: string, payload: { calibrationDate: string; certNo?: string | null; remarks?: string | null }) {
+export async function createCalibrationRecord(instrumentId: string, payload: { calibrationDate: string; certNo?: string | null; remarks?: string | null; certificateUrl?: string | null; certificateFileName?: string | null }) {
   const { data } = await api.post(`/quality/instruments/${instrumentId}/calibrations`, payload)
   return data.data as CalibrationHistory
 }
@@ -1647,6 +1647,64 @@ export async function getEngineeringStats(params?: Record<string, string>) {
 export async function getProductionStats(params?: Record<string, string>) {
   const { data } = await api.get('/production/stats', { params })
   return data.data as ProductionStats
+}
+
+export async function getNonConformanceReports(params?: Record<string, string>) {
+  const { data } = await api.get('/quality/non-conformance', { params })
+  return data
+}
+
+export async function getNonConformanceReport(id: string) {
+  const { data } = await api.get(`/quality/non-conformance/${id}`)
+  return data.data as NonConformanceReport
+}
+
+export async function createNonConformanceReport(payload: Partial<NonConformanceReport>) {
+  const { data } = await api.post('/quality/non-conformance', payload)
+  return data.data as NonConformanceReport
+}
+
+export async function updateNonConformanceReport(id: string, payload: Partial<NonConformanceReport>) {
+  const { data } = await api.put(`/quality/non-conformance/${id}`, payload)
+  return data.data as NonConformanceReport
+}
+
+export async function deleteNonConformanceReport(id: string) {
+  await api.delete(`/quality/non-conformance/${id}`)
+}
+
+export async function addCAPARecord(ncrId: string, payload: { correctiveAction?: string; preventiveAction?: string; owner?: string; dueDate?: string; status?: string; effectivenessVerifiedBy?: string; effectivenessVerifiedDate?: string; effectivenessRemarks?: string }) {
+  const { data } = await api.post(`/quality/non-conformance/${ncrId}/capa`, payload)
+  return data.data as NonConformanceReport
+}
+
+export async function getCustomerComplaints(params?: Record<string, string>) {
+  const { data } = await api.get('/quality/customer-complaint', { params })
+  return data
+}
+
+export async function getCustomerComplaint(id: string) {
+  const { data } = await api.get(`/quality/customer-complaint/${id}`)
+  return data.data as CustomerComplaint
+}
+
+export async function createCustomerComplaint(payload: Partial<CustomerComplaint>) {
+  const { data } = await api.post('/quality/customer-complaint', payload)
+  return data.data as CustomerComplaint
+}
+
+export async function updateCustomerComplaint(id: string, payload: Partial<CustomerComplaint>) {
+  const { data } = await api.put(`/quality/customer-complaint/${id}`, payload)
+  return data.data as CustomerComplaint
+}
+
+export async function deleteCustomerComplaint(id: string) {
+  await api.delete(`/quality/customer-complaint/${id}`)
+}
+
+export async function escalateComplaintToNCR(id: string) {
+  const { data } = await api.post(`/quality/customer-complaint/${id}/escalate-to-ncr`)
+  return data
 }
 
 export async function getQualityStats(params?: Record<string, string>) {

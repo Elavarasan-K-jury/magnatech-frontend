@@ -36,10 +36,11 @@ interface FormData {
   revision: string
   processId: string
   processName: string
+  samplesRequired: string
   lines: LineForm[]
 }
 
-type Errors = Partial<Record<'productPartNo' | 'processId' | 'lines', string>>
+type Errors = Partial<Record<'productPartNo' | 'processId' | 'lines' | 'samplesRequired', string>>
 
 const emptyLine = (): LineForm => ({
   balloonNo: '', zone: '', dimnDesc: '', characteristic: '',
@@ -48,7 +49,7 @@ const emptyLine = (): LineForm => ({
 
 const emptyForm: FormData = {
   planId: '', productPartNo: '', productName: '', revision: '',
-  processId: '', processName: '', lines: [emptyLine()],
+  processId: '', processName: '', samplesRequired: '', lines: [emptyLine()],
 }
 
 const CSV_HEADERS = ['BalloonNo', 'Zone', 'DimnDesc', 'Characteristic', 'BasicDimn', 'TolLower', 'TolUpper', 'Instrument']
@@ -241,6 +242,7 @@ export default function QualityPlanPage() {
     const e: Errors = {}
     if (!form.productPartNo.trim()) e.productPartNo = 'Select a product / part'
     if (!form.processId) e.processId = 'Select a process'
+    if (form.samplesRequired && (Number.isNaN(parseInt(form.samplesRequired, 10)) || parseInt(form.samplesRequired, 10) < 0)) e.samplesRequired = 'Enter a valid number of samples to test'
     const emptyLineIdx = form.lines.findIndex((l) => !l.characteristic.trim())
     if (form.lines.length === 0) e.lines = 'Add at least one inspection line'
     else if (emptyLineIdx >= 0) e.lines = `Row ${emptyLineIdx + 1}: Characteristic is required`
@@ -347,6 +349,7 @@ export default function QualityPlanPage() {
       revision: item.revision || '',
       processId: item.processId || '',
       processName: item.processName || '',
+      samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       lines: (item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '',
@@ -367,6 +370,7 @@ export default function QualityPlanPage() {
       revision: item.revision || '',
       processId: item.processId || '',
       processName: item.processName || '',
+      samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       lines: (item.lines || []).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '',
@@ -390,6 +394,7 @@ export default function QualityPlanPage() {
       revision: form.revision || null,
       processId: form.processId || null,
       processName: form.processName || null,
+      samplesRequired: form.samplesRequired ? parseInt(form.samplesRequired, 10) : null,
     }
     const lines = form.lines
       .filter((l) => l.characteristic.trim() !== '')
@@ -495,6 +500,8 @@ export default function QualityPlanPage() {
               applied={applied}
               onApply={setApplied}
               onClear={() => setApplied({ product: '', process: '', batch: '' })}
+              productLabel="Product/Part"
+              isPart={(v) => parts.some((p) => p.partNo === v)}
             />
           </FilterBar>
 
@@ -611,6 +618,13 @@ export default function QualityPlanPage() {
                 <p className="text-xs text-text-muted">Select a process — batch is chosen during in-process inspection.</p>
               </div>
             )}
+          </div>
+
+          <div>
+            <Input id="qpSamples" label="Samples to Test (per inspection)" type="number" min={0} placeholder="e.g. 5" value={form.samplesRequired} onChange={(e) => setForm((prev) => ({ ...prev, samplesRequired: e.target.value }))} disabled={isView} />
+            {errors.samplesRequired && <p className="mt-1 text-xs text-error">{errors.samplesRequired}</p>}
+            {!errors.samplesRequired && <p className="mt-1 text-[11px] text-text-muted">Inspection cannot be completed until this many serial numbers have been tested (leave blank for no limit).</p>}
+            {errors.samplesRequired && <p className="mt-1 text-xs text-error">{errors.samplesRequired}</p>}
           </div>
 
           <div className="pt-2">

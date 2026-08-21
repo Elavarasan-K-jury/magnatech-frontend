@@ -1092,6 +1092,7 @@ export interface QualityPlan {
   revision: string | null
   processId: string | null
   processName: string | null
+  samplesRequired: number | null
   lines?: QualityPlanLine[]
   lineCount?: number
   createdAt: string
@@ -1112,8 +1113,16 @@ export interface IncomingInspection {
   rejectionReason: string | null
   inspectedBy: string | null
   result: string
+  readings?: InspectionReading[]
+  lines?: InspectionReadingInput[]
   createdAt: string
   updatedAt: string
+}
+
+export interface IncomingInspectionHeader {
+  inspectionNo: string; date: string; supplierName: string; orderNumber: string
+  partNumber: string; qpRef: string; quantityInspected: string; quantityAccepted: string
+  quantityRejected: string; rejectionReason: string; inspectedBy: string; result: string
 }
 
 export interface InspectionReadingInput {
@@ -1258,6 +1267,8 @@ export interface CalibrationPlan {
   lastCalibrationDate: string | null
   nextDueDate: string | null
   certNo: string | null
+  certificateUrl: string | null
+  certificateFileName: string | null
   lastCalibratedBy: string | null
   status: string
   remarks: string | null
@@ -1271,6 +1282,8 @@ export interface CalibrationHistory {
   calibrationDate: string
   certNo: string | null
   remarks: string | null
+  certificateUrl: string | null
+  certificateFileName: string | null
   enteredBy: string | null
   nextDueDate: string | null
   createdAt: string
@@ -1387,6 +1400,81 @@ export interface ProductionStats {
   routeCards: { total: number; byStatus: StatusCount[]; byMonth: MonthCount[] }
   machineSchedules: { total: number; byStatus: StatusCount[] }
   logEntries: { total: number; byMonth: MonthCount[] }
+}
+
+export interface QualityStats {
+  qualityPlans: { total: number }
+  faiReports: { total: number; byStatus: StatusCount[]; byMonth: MonthCount[] }
+  inspections: { incoming: number; inprocess: number; final: number }
+  dimensionReports: { total: number }
+  instruments: { total: number }
+  calibrationPlans: { total: number; overdue: number }
+  nonConformanceReports: { total: number; bySource: StatusCount[]; byStatus: StatusCount[]; bySeverity: StatusCount[] }
+  customerComplaints: { total: number; byStatus: StatusCount[]; bySeverity: StatusCount[] }
+}
+
+export interface NonConformanceReport {
+  id: string
+  ncNumber: string
+  source: 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint'
+  sourceReferenceId: string | null
+  sourceReferenceNo: string | null
+  partNumber: string | null
+  partName: string | null
+  batchNumber: string | null
+  workOrderId: string | null
+  description: string
+  severity: 'minor' | 'major' | 'critical'
+  disposition: 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor'
+  dispositionApprovedBy: string | null
+  dispositionDate: string | null
+  dispositionRemarks: string | null
+  rootCause: string | null
+  status: 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled'
+  raisedBy: string | null
+  raisedDate: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  capaRecords?: CAPARecord[]
+}
+
+export interface CAPARecord {
+  id: string
+  ncrId: string
+  correctiveAction: string | null
+  preventiveAction: string | null
+  owner: string | null
+  dueDate: string | null
+  status: 'open' | 'in_progress' | 'verified' | 'closed'
+  effectivenessVerifiedBy: string | null
+  effectivenessVerifiedDate: string | null
+  effectivenessRemarks: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface CustomerComplaint {
+  id: string
+  complaintNumber: string
+  customerId: string
+  customerName: string | null
+  saleInvoiceId: string | null
+  workOrderId: string | null
+  partNumber: string
+  partName: string | null
+  complaintDate: string
+  complaintMode: 'email' | 'call' | 'portal' | 'other'
+  description: string
+  severity: 'minor' | 'major' | 'critical'
+  rmaRequired: boolean
+  rmaNumber: string | null
+  status: 'open' | 'under_investigation' | 'ncr_raised' | 'resolved' | 'closed'
+  ncrId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
 }
 
 export interface QualityStats {

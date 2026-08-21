@@ -13,7 +13,9 @@ import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Pencil, Trash2, ClipboardCheck } from 'lucide-react'
+import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
+import type { MatrixReading } from '@/components/ui/InspectionMatrix'
+import { Eye, Pencil, Trash2, ClipboardCheck, Plus, Info, AlertTriangle } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { PurchaseInward, PurchaseInwardLine } from '@/types'
@@ -59,6 +61,10 @@ export default function IncomingInspectionPage() {
   const [inspectTarget, setInspectTarget] = useState<{ inward: PurchaseInward; line: PurchaseInwardLine } | null>(null)
   const [inspectForm, setInspectForm] = useState({ inspectionNo: '', quantityAccepted: '', quantityRejected: '', rejectionReason: '', inspectedBy: '' })
   const [inspectErrors, setInspectErrors] = useState<Record<string, string>>({})
+  const [readings, setReadings] = useState<MatrixReading[]>([])
+  const [serialInput, setSerialInput] = useState('')
+  const [serialError, setSerialError] = useState('')
+  const [formError, setFormError] = useState('')
 
   const inwards = materialInwards as unknown as PurchaseInward[]
   const pendingLines = useMemo(
@@ -116,7 +122,12 @@ export default function IncomingInspectionPage() {
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
   const inwardOpts = materialInwards.map((m) => ({ value: m.orderNumber, label: `${m.orderNumber} - ${m.supplierName}` }))
   const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
-  const qpOpts = qualityPlans.map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
+  const qpOpts = useMemo(
+    () => qualityPlans.filter((q) => q.productPartNo === form.partNumber).map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` })),
+    [qualityPlans, form.partNumber]
+  )
+  const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
+  const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -153,7 +164,10 @@ export default function IncomingInspectionPage() {
       rejectionReason: item.rejectionReason || '', inspectedBy: item.inspectedBy || '',
       result: item.result,
     })
+    setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
+    setSerialError('')
+    setFormError('')
     setEditId(item.id)
     setMode('edit')
     setShowForm(true)
@@ -171,26 +185,65 @@ function openView(item: typeof incomingInspections[0]) {
       rejectionReason: item.rejectionReason || '', inspectedBy: item.inspectedBy || '',
       result: item.result,
     })
+    setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
+    setSerialError('')
+    setFormError('')
     setEditId(item.id)
     setMode('view')
     setShowForm(true)
 
   }
+
+  function addSerial() {
+    const s = serialInput.trim()
+    setSerialError('')
+    if (!s) return
+    if (serials.includes(s)) { setSerialError(`Serial number ${s} already added.`); return }
+    const lines = selectedPlan?.lines || []
+    const ootNoRemarks = readings.filter((r) => r.actualValue.trim() && lines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
+    if (ootNoRemarks.length) {
+      setSerialError(`Enter remarks for the ${ootNoRemarks.length} out-of-tolerance reading${ootNoRemarks.length > 1 ? 's' : ''} (red cells) before adding another serial.`)
+      return
+    }
+    setReadings((prev) => [...prev, ...lines.map((l) => ({ serialNumber: s, qualityPlanLineId: l.id, actualValue: '', remarks: '' }))])
+    setSerialInput('')
+  }
+
+  function removeSerial(s: string) {
+    setReadings((prev) => prev.filter((r) => r.serialNumber !== s))
+  }
+
+  function setReading(r: MatrixReading) {
+    setReadings((prev) => {
+      const i = prev.findIndex((x) => x.serialNumber === r.serialNumber && x.qualityPlanLineId === r.qualityPlanLineId)
+      if (i < 0) return [...prev, r]
+      const next = [...prev]
+      next[i] = r
+      return next
+    })
+  }
+
   function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    if (form.qpRef && serials.length === 0) { setFormError('Select a quality plan and add at least one serial number to record checkpoints'); return }
+    const required = selectedPlan?.samplesRequired ? Number(selectedPlan.samplesRequired) : 0
+    if (form.qpRef && required > 0 && serials.length < required) { setFormError(`Inspection cannot be completed: this quality plan requires ${required} serial number(s) to be tested (${serials.length} tested so far)`); return }
     const qtyInsp = parseInt(form.quantityInspected) || 0
     const qtyAcc = form.quantityAccepted ? parseInt(form.quantityAccepted) : null
     const qtyRej = form.quantityRejected ? parseInt(form.quantityRejected) : null
+    const lines = readings
+      .filter((r) => r.actualValue.trim() || r.remarks.trim())
+      .map((r) => ({ qualityPlanId: selectedPlan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
     const payload = {
       inspectionNo: form.inspectionNo, date: form.date || null,
       supplierName: form.supplierName, orderNumber: form.orderNumber || null,
       partNumber: form.partNumber, qpRef: form.qpRef || null,
       quantityInspected: qtyInsp, quantityAccepted: qtyAcc, quantityRejected: qtyRej,
       rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
-      result: form.result,
+      result: form.result, lines,
     }
     if (editId) {
       updateIncomingInspection(editId, payload)
@@ -215,15 +268,30 @@ function openView(item: typeof incomingInspections[0]) {
   }
 
   function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
-    setInspectTarget({ inward, line })
-    setInspectForm({
+    const partNo = line.partNumber || ''
+    const planForPart = qualityPlans.find((q) => q.productPartNo === partNo)
+    setForm({
       inspectionNo: nextInspectionNo(),
-      quantityAccepted: String(Number(line.quantityReceived) || 0),
-      quantityRejected: '0',
+      date: new Date().toISOString().slice(0, 10),
+      supplierName: inward.supplierName,
+      orderNumber: inward.orderNumber || '',
+      partNumber: partNo,
+      qpRef: planForPart?.planId || '',
+      quantityInspected: String(Number(line.quantityReceived) || 0),
+      quantityAccepted: '',
+      quantityRejected: '',
       rejectionReason: '',
       inspectedBy: authName,
+      result: 'Accepted',
     })
-    setInspectErrors({})
+    setReadings([])
+    setSerialInput('')
+    setSerialError('')
+    setFormError('')
+    setErrors({})
+    setEditId(null)
+    setMode('create')
+    setShowForm(true)
   }
 
   async function saveInspect() {
@@ -265,7 +333,10 @@ function openView(item: typeof incomingInspections[0]) {
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
+    if (k === 'partNumber') { setForm((prev) => ({ ...prev, qpRef: '' })); setReadings([]); setSerialInput(''); setSerialError('') }
+    if (k === 'qpRef') { setReadings([]); setSerialInput(''); setSerialError('') }
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+    setFormError('')
   }
 
   return (
@@ -411,6 +482,7 @@ function openView(item: typeof incomingInspections[0]) {
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Incoming Inspection' : 'Add Incoming Inspection'}
+        width="full"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -454,12 +526,63 @@ function openView(item: typeof incomingInspections[0]) {
           <Input id="iiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
           <Select id="iiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
         </div>
+
+        {form.qpRef && !selectedPlan && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-xs text-error">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>Quality plan not found for the selected part — checkpoints cannot be loaded.</span>
+          </div>
+        )}
+
+        {selectedPlan && (
+          <div className="mt-3 rounded-lg border border-border bg-surface-muted px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
+            <Info className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
+            <span>{selectedPlan.productPartNo} · Rev {selectedPlan.revision || '-'} · {selectedPlan.processName || '-'}</span>
+            <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? ` · ${serials.length}/${selectedPlan.samplesRequired} samples tested` : ''}</span>
+          </div>
+        )}
+
+        {mode !== 'view' && selectedPlan && (
+          <div className="mt-3">
+            <label className="block text-[11px] font-medium text-text-muted mb-1.5">Serial Numbers <span className="text-text-muted/70">(one per piece checked — e.g. 10 of 1000)</span></label>
+            <div className="flex gap-2">
+              <Input className="max-w-xs" placeholder="e.g. SN-101" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setSerialError('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSerial() } }} />
+              <Button variant="secondary" size="sm" onClick={addSerial}><Plus className="w-3.5 h-3.5 mr-1" />Add Serial</Button>
+            </div>
+            {serialError && <p className="mt-1 text-xs text-error">{serialError}</p>}
+          </div>
+        )}
+
+        {formError && (
+          <div className="mt-3 flex items-start gap-2 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-xs text-error">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        {selectedPlan && (
+          <div className="mt-3">
+            <label className="block text-[11px] font-medium text-text-muted mb-1.5">Checkpoints (from {selectedPlan.planId}) <span className="text-text-muted/70">(actuals outside tolerance turn red — remarks become mandatory; any fail rejects the lot)</span></label>
+            <InspectionMatrix
+              lines={selectedPlan?.lines || []}
+              serials={serials}
+              readings={readings}
+              editable={mode !== 'view'}
+              lockOthers={readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())}
+              serialWarnings={{}}
+              onReadingChange={setReading}
+              onRemoveSerial={removeSerial}
+            />
+          </div>
+        )}
       </SlidePanel>
 
       <SlidePanel mode="edit"
         open={!!inspectTarget}
         onClose={() => setInspectTarget(null)}
         title={inspectTarget ? `Inspect Receipt - ${inspectTarget.line.partNumber || ''}` : 'Inspect Receipt'}
+        width="full"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setInspectTarget(null)}>Cancel</Button>
