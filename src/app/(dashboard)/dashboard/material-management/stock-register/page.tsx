@@ -11,6 +11,7 @@ import { useMaterialStore } from '@/store/materialStore'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { StockRegister } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   partNumber: string; description: string; unit: string
@@ -23,6 +24,7 @@ const emptyForm: FormData = {
 }
 
 export default function StockRegisterPage() {
+  const { getName } = useFeatureNames()
   const { stockRegister, updateStockRegister, fetchStockRegister } = useMaterialStore()
   useEffect(() => { fetchStockRegister() }, [])
   const [search, setSearch] = useState('')
@@ -69,13 +71,13 @@ export default function StockRegisterPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Stock Register</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('stock_register')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Stock Register</h1><p className="text-sm text-text-muted mt-0.5">Stock movement register</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('stock_register')}</h1><p className="text-sm text-text-muted mt-0.5">Stock movement register</p></div>
           </div>
         </CardHeader>
         <CardContent>

@@ -16,6 +16,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X } from 'lucide-react'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
@@ -38,6 +39,7 @@ export default function FinalInspectionPage() {
   const { batches, fetchBatches } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { parts, fetchParts } = useEngineeringStore()
+  const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts() }, [])
@@ -320,13 +322,13 @@ export default function FinalInspectionPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Final Inspection</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('final_inspection')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Final Inspection</h1><p className="text-sm text-text-muted mt-0.5">Plans with completed in-process inspection appear here for the final serial-wise check</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Plans with completed in-process inspection appear here for the final serial-wise check</p></div>
           </div>
         </CardHeader>
         <CardContent>

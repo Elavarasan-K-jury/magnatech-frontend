@@ -16,6 +16,7 @@ import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { FAIReport } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface LineForm {
   key: string; characteristicNo: string; characteristicDesc: string
@@ -66,6 +67,8 @@ export default function FAIReportPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
+
+  const { getName } = useFeatureNames()
 
   const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
   const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: `${w.workOrderBatchNumber} - ${w.partNumberName || ''}` }))
@@ -218,13 +221,13 @@ export default function FAIReportPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">FAI Report</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('fai_report')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">FAI Report</h1><p className="text-sm text-text-muted mt-0.5">First Article Inspection — AS9102 style</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('fai_report')}</h1><p className="text-sm text-text-muted mt-0.5">First Article Inspection — AS9102 style</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

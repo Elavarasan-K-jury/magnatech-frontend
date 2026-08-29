@@ -1,41 +1,76 @@
 import { create } from 'zustand'
 import type { ThemeMode } from '@/types'
+import { updateTheme as apiUpdateTheme, getMe } from '@/lib/api'
 
-const STORAGE_KEY = 'theme-mode'
+const ALL_COLORS = ['gold', 'blue', 'green', 'purple', 'rose', 'ocean'] as const
+export type ThemeColor = typeof ALL_COLORS[number]
 
-function getStoredMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'light'
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY) as ThemeMode
-    if (stored === 'light' || stored === 'dark') return stored
-  } catch {
-  }
-  return 'light'
-}
-
-function applyTheme(mode: ThemeMode) {
+function applyTheme(mode: ThemeMode, color: ThemeColor) {
   const effective = mode === 'system' ? 'light' : mode
   document.documentElement.setAttribute('data-theme', effective)
+  document.documentElement.setAttribute('data-color', color)
 }
 
 interface ThemeState {
   mode: ThemeMode
-  setMode: (mode: ThemeMode) => void
+  color: ThemeColor
+  savedMode: ThemeMode
+  savedColor: ThemeColor
+  loaded: boolean
+  previewMode: (mode: ThemeMode) => void
+  previewColor: (color: ThemeColor) => void
+  save: () => Promise<void>
+  discard: () => void
+  loadFromProfile: () => Promise<void>
 }
 
-export const useThemeStore = create<ThemeState>((set) => {
-  const initial = getStoredMode()
+export const useThemeStore = create<ThemeState>((set, get) => ({
+  mode: 'dark',
+  color: 'gold',
+  savedMode: 'dark',
+  savedColor: 'gold',
+  loaded: false,
 
-  if (typeof window !== 'undefined') {
-    applyTheme(initial)
-  }
+  loadFromProfile: async () => {
+    try {
+      const profile = await getMe()
+      const mode = (profile.themeMode as ThemeMode) || 'dark'
+      const color = (profile.themeColor as ThemeColor) || 'gold'
+      applyTheme(mode, color)
+      localStorage.setItem('theme-mode', mode)
+      localStorage.setItem('theme-color', color)
+      set({ mode, color, savedMode: mode, savedColor: color, loaded: true })
+    } catch {
+      const mode = (localStorage.getItem('theme-mode') as ThemeMode) || 'dark'
+      const color = (localStorage.getItem('theme-color') as ThemeColor) || 'gold'
+      applyTheme(mode, color)
+      set({ mode, color, savedMode: mode, savedColor: color, loaded: true })
+    }
+  },
 
-  return {
-    mode: initial,
-    setMode: (mode: ThemeMode) => {
-      localStorage.setItem(STORAGE_KEY, mode)
-      applyTheme(mode)
-      set({ mode })
-    },
-  }
-})
+  previewMode: (mode: ThemeMode) => {
+    const { color } = get()
+    applyTheme(mode, color)
+    set({ mode })
+  },
+
+  previewColor: (color: ThemeColor) => {
+    const { mode } = get()
+    applyTheme(mode, color)
+    set({ color })
+  },
+
+  save: async () => {
+    const { mode, color } = get()
+    localStorage.setItem('theme-mode', mode)
+    localStorage.setItem('theme-color', color)
+    await apiUpdateTheme(mode, color)
+    set({ savedMode: mode, savedColor: color })
+  },
+
+  discard: () => {
+    const { savedMode, savedColor } = get()
+    applyTheme(savedMode, savedColor)
+    set({ mode: savedMode, color: savedColor })
+  },
+}))

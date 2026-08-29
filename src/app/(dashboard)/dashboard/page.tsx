@@ -12,7 +12,7 @@ import { Users, Building2, ShieldCheck, Cake, CalendarDays, UserX, Sparkles, Log
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)()
-  const [tab, setTab] = useState<'people' | 'erp'>('people')
+  const [tab, setTab] = useState<'people' | 'erp'>('erp')
   const [profile, setProfile] = useState<{ firstName: string; lastName: string; email: string } | null>(null)
   const [counts, setCounts] = useState({ users: 0, departments: 0, roles: 0 })
   const [upcoming, setUpcoming] = useState<(User & { daysUntilBirthday: number })[]>([])
@@ -85,22 +85,22 @@ export default function DashboardPage() {
         <>
           <div className="flex items-center gap-1 border-b border-border pb-3">
             <button
-              onClick={() => setTab('people')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                tab === 'people' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4" />
-              People & Attendance
-            </button>
-            <button
               onClick={() => setTab('erp')}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 tab === 'erp' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary'
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              ERP Overview
+              Kleep ERP Overview
+            </button>
+            <button
+              onClick={() => setTab('people')}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                tab === 'people' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              Attendance
             </button>
           </div>
 

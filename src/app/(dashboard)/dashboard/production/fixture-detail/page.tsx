@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { FixtureDetail } from '@/types'
 
 interface FormData {
@@ -33,6 +34,7 @@ const conditionOpts = [
 ]
 
 export default function FixtureDetailPage() {
+  const { getName } = useFeatureNames()
   const { fixtureDetails, addFixtureDetail, updateFixtureDetail, deleteFixtureDetail, fetchFixtureDetails } = useProductionStore()
   useEffect(() => { fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
@@ -129,13 +131,13 @@ function openView(item: FixtureDetail) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Fixture Detail</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('fixture_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Fixture Detail</h1><p className="text-sm text-text-muted mt-0.5">Jigs, fixtures, and tooling master</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('fixture_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Jigs, fixtures, and tooling master</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

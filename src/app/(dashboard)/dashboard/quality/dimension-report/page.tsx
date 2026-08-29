@@ -14,6 +14,7 @@ import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, FileSpreadsheet, Printer, X, FileText, ClipboardCheck } from 'lucide-react'
 import type { QualityPlan } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 type PlanRef = QualityPlan | null
 
@@ -74,6 +75,7 @@ export default function DimensionReportPage() {
   const [selectedProductNo, setSelectedProductNo] = useState('')
   const [selectedProcessId, setSelectedProcessId] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
+  const { getName } = useFeatureNames()
   const [viewTarget, setViewTarget] = useState<ViewTarget | null>(null)
 
   const productOpts = [
@@ -220,14 +222,14 @@ export default function DimensionReportPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Dimension Report</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('dimension_report')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-lg font-bold text-text-primary">Dimension Report</h1>
+              <h1 className="text-lg font-bold text-text-primary">{getName('dimension_report')}</h1>
               <p className="text-sm text-text-muted mt-0.5">Completed inspections are available here — view the report or export to Excel.</p>
             </div>
             <Button variant="secondary" size="sm" onClick={exportAll} disabled={!filtered.length}><FileSpreadsheet className="w-3.5 h-3.5 mr-1" />Export All ({filtered.length})</Button>

@@ -1,10 +1,11 @@
 import { create } from 'zustand'
-import type { SupplierScope, CustomerSegment } from '@/types'
+import type { SupplierScope, CustomerSegment, NameConfiguration } from '@/types'
 import * as api from '@/lib/api'
 
 interface SettingsStore {
   supplierScopes: SupplierScope[]
   customerSegments: CustomerSegment[]
+  nameConfigurations: NameConfiguration[]
   loading: boolean
 
   fetchSupplierScopes: (params?: Record<string, string>) => Promise<void>
@@ -16,11 +17,16 @@ interface SettingsStore {
   addCustomerSegment: (data: Partial<CustomerSegment>) => Promise<CustomerSegment>
   updateCustomerSegment: (id: string, data: Partial<CustomerSegment>) => Promise<void>
   deleteCustomerSegment: (id: string) => Promise<void>
+
+  fetchNameConfigurations: () => Promise<void>
+  updateNameConfigurations: (configurations: { key: string; displayName: string }[]) => Promise<void>
+  resetNameConfigurations: () => Promise<void>
 }
 
 export const useSettingsStore = create<SettingsStore>((set) => ({
   supplierScopes: [],
   customerSegments: [],
+  nameConfigurations: [],
   loading: false,
 
   fetchSupplierScopes: async (params) => {
@@ -57,5 +63,18 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   deleteCustomerSegment: async (id) => {
     await api.deleteCustomerSegment(id)
     set((s) => ({ customerSegments: s.customerSegments.filter((x) => x.id !== id) }))
+  },
+
+  fetchNameConfigurations: async () => {
+    const res = await api.getNameConfigurations()
+    set({ nameConfigurations: res.data as NameConfiguration[] })
+  },
+  updateNameConfigurations: async (configurations) => {
+    const records = await api.updateNameConfigurations(configurations)
+    set({ nameConfigurations: records })
+  },
+  resetNameConfigurations: async () => {
+    const records = await api.resetNameConfigurations()
+    set({ nameConfigurations: records })
   },
 }))

@@ -15,6 +15,7 @@ import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import * as api from '@/lib/api'
 import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine, POTerm } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface LineForm {
   key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string; note: string
@@ -48,6 +49,7 @@ const currencies = [
 ]
 
 export default function PurchaseOrderPage() {
+  const { getName } = useFeatureNames()
   const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
   useEffect(() => {
@@ -232,13 +234,13 @@ export default function PurchaseOrderPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Purchase Order</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('purchase_order')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Purchase Order</h1><p className="text-sm text-text-muted mt-0.5">Purchase order records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('purchase_order')}</h1><p className="text-sm text-text-muted mt-0.5">Purchase order records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

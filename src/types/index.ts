@@ -1309,6 +1309,16 @@ export interface CustomerSegment {
   updatedAt: string
 }
 
+export interface NameConfiguration {
+  id: string
+  section: string
+  key: string
+  defaultName: string
+  displayName: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string
@@ -1475,13 +1485,4 @@ export interface CustomerComplaint {
   createdAt: string
   updatedAt: string
   deletedAt: string | null
-}
-
-export interface QualityStats {
-  qualityPlans: { total: number }
-  faiReports: { total: number; byStatus: StatusCount[]; byMonth: MonthCount[] }
-  inspections: { incoming: number; inprocess: number; final: number }
-  dimensionReports: { total: number }
-  instruments: { total: number }
-  calibrationPlans: { total: number; overdue: number }
 }

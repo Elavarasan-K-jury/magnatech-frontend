@@ -13,6 +13,7 @@ import type { MachineDetail } from '@/types'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye, Plus, Pencil, Trash2, Wrench } from 'lucide-react'
 import Link from 'next/link'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   machineId: string; machineName: string; machineType: string
@@ -81,6 +82,7 @@ function statusBadge(status: string): string {
 
 export default function MachineDetailPage() {
   const { machines, plannedMaintenances, addMachine, updateMachine, deleteMachine, fetchMachines, fetchPlannedMaintenances } = useMaintenanceStore()
+  const { getName } = useFeatureNames()
   useEffect(() => { fetchMachines(); fetchPlannedMaintenances() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -229,13 +231,13 @@ export default function MachineDetailPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">Machine Detail</span>
+        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">{getName('machine_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Machine Detail</h1><p className="text-sm text-text-muted mt-0.5">Master list of all machines on the shop floor</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('machine_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Master list of all machines on the shop floor</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

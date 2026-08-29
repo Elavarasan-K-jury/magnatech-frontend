@@ -18,6 +18,7 @@ import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Pencil, Trash2, ClipboardCheck, Plus, Info, AlertTriangle } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
 interface FormData {
@@ -43,6 +44,7 @@ export default function IncomingInspectionPage() {
   const { incomingInspections, qualityPlans, addIncomingInspection, updateIncomingInspection, deleteIncomingInspection, fetchQualityPlans, fetchIncomingInspections } = useQualityStore()
   const { suppliers, materialInwards, fetchSuppliers, fetchMaterialInwards, inspectPurchaseInward } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
+  const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans(); fetchIncomingInspections() }, [])
@@ -342,7 +344,7 @@ function openView(item: typeof incomingInspections[0]) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Incoming Inspection</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('incoming_inspection')}</span>
       </div>
 
       <Card>
@@ -350,7 +352,7 @@ function openView(item: typeof incomingInspections[0]) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ClipboardCheck className="w-4 h-4 text-warning" />
-              <h1 className="text-lg font-bold text-text-primary">Receipt Inspection Queue</h1>
+              <h1 className="text-lg font-bold text-text-primary">{getName('incoming_inspection')}</h1>
             </div>
             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">{pendingCount} pending</span>
           </div>
@@ -397,7 +399,7 @@ function openView(item: typeof incomingInspections[0]) {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Incoming Inspection</h1><p className="text-sm text-text-muted mt-0.5">Inspect incoming material before accepting into stock</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('incoming_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Inspect incoming material before accepting into stock</p></div>
           </div>
         </CardHeader>
         <CardContent>

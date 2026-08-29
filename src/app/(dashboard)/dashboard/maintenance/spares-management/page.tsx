@@ -14,6 +14,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   sparePartId: string; sparePartName: string; linkedMachineId: string; linkedMachineName: string
@@ -40,6 +41,7 @@ const unitOpts = [
 export default function SparesManagementPage() {
   const { machines, spares, addSpare, updateSpare, deleteSpare, fetchMachines, fetchSpares } = useMaintenanceStore()
   const { suppliers, fetchSuppliers } = useMaterialStore()
+  const { getName } = useFeatureNames()
   useEffect(() => { fetchSuppliers(); fetchMachines(); fetchSpares() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
@@ -156,13 +158,13 @@ function openView(item: typeof spares[0]) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">Spares Management</span>
+        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">{getName('spares_management')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Spares Management</h1><p className="text-sm text-text-muted mt-0.5">Maintenance spare parts inventory</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('spares_management')}</h1><p className="text-sm text-text-muted mt-0.5">Maintenance spare parts inventory</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

@@ -17,6 +17,7 @@ import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText, ChevronDown } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProcessDetail, ProductDetail } from '@/types'
 
 interface NewImage {
@@ -63,6 +64,7 @@ interface Group {
 }
 
 export default function ProcessDetailPage() {
+  const { getName } = useFeatureNames()
   const { products, processDetails, addProcessDetail, updateProcessDetail, deleteProcessDetail, fetchProducts, fetchProcessDetails } = useEngineeringStore()
   const { machines, fetchMachines } = useMaintenanceStore()
   const { tools, fetchTools } = useProductionStore()
@@ -330,13 +332,13 @@ export default function ProcessDetailPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Process Detail</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('process_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Process Detail</h1><p className="text-sm text-text-muted mt-0.5">Process/operation details grouped by product</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('process_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Process/operation details grouped by product</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

@@ -14,6 +14,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { SaleInvoice } from '@/types'
 
 interface FormData {
@@ -32,6 +33,7 @@ export default function SaleInvoicePage() {
   useEffect(() => { fetchCustomers(); fetchWorkOrders(); fetchSaleInvoices() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
+  const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -127,13 +129,13 @@ function openView(item: SaleInvoice) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">Sale Invoice</span>
+        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">{getName('sale_invoice')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Sale Invoice</h1><p className="text-sm text-text-muted mt-0.5">Sale invoice records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('sale_invoice')}</h1><p className="text-sm text-text-muted mt-0.5">Sale invoice records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

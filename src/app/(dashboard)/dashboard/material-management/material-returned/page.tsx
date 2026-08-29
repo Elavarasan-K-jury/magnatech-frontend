@@ -15,6 +15,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { createMaterialReturn, updateMaterialReturn, deleteMaterialReturn } from '@/lib/api'
 import type { MaterialReturn, MaterialReturnedNote } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface ReturnRow {
   key: string
@@ -55,6 +56,7 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialReturnedPage() {
+  const { getName } = useFeatureNames()
   const { stockRegister, materialReturns, materialReturnedNotes, fetchStockRegister, fetchMaterialReturns, fetchMaterialReturnedNotes } = useMaterialStore()
   useEffect(() => { fetchStockRegister(); fetchMaterialReturns(); fetchMaterialReturnedNotes() }, [])
   const [search, setSearch] = useState('')
@@ -351,7 +353,7 @@ export default function MaterialReturnedPage() {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <div><h1 className="text-lg font-bold text-text-primary">Material Returned</h1><p className="text-sm text-text-muted mt-0.5">Returned material records</p></div>
+        <div><h1 className="text-lg font-bold text-text-primary">{getName('material_returned')}</h1><p className="text-sm text-text-muted mt-0.5">Returned material records</p></div>
         <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
       </div>
 

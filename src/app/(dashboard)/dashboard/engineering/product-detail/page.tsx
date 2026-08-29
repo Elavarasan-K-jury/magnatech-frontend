@@ -13,6 +13,7 @@ import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProductDetail } from '@/types'
 
 interface FormData {
@@ -36,6 +37,7 @@ const approvalStatusOpts = [
 ]
 
 export default function ProductDetailPage() {
+  const { getName } = useFeatureNames()
   const { products, addProduct, updateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
   useEffect(() => { fetchProducts() }, [])
   const [search, setSearch] = useState('')
@@ -179,13 +181,13 @@ function openView(item: ProductDetail) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Product Detail</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('product_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Product Detail</h1><p className="text-sm text-text-muted mt-0.5">Product master data</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('product_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Product master data</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

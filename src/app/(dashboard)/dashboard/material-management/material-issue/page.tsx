@@ -15,6 +15,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { getMaterialRequirements } from '@/lib/api'
 import type { MaterialIssue, MaterialRequirement } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface IssueRow {
   key: string
@@ -53,6 +54,7 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialIssuePage() {
+  const { getName } = useFeatureNames()
   const { stockRegister, materialIssues, addMaterialIssue, updateMaterialIssue, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
   useEffect(() => { fetchStockRegister(); fetchMaterialIssues() }, [])
   const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
@@ -329,13 +331,13 @@ export default function MaterialIssuePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Material Issue</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('material_issue')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Material Issue</h1><p className="text-sm text-text-muted mt-0.5">Material issue records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('material_issue')}</h1><p className="text-sm text-text-muted mt-0.5">Material issue records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

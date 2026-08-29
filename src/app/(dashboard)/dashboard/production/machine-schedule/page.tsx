@@ -14,6 +14,7 @@ import { getBatches, getRouteCards } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { MachineSchedule, Batch, RouteCard } from '@/types'
 
 interface ScheduleRow {
@@ -56,6 +57,7 @@ const statusOpts = [
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MachineSchedulePage() {
+  const { getName } = useFeatureNames()
   const { machineSchedules, addMachineSchedule, updateMachineSchedule, deleteMachineSchedule, fetchMachineSchedules } = useProductionStore()
   const { machines, fetchMachines } = useMaintenanceStore()
   const { tools, fetchTools } = useProductionStore()
@@ -270,13 +272,13 @@ export default function MachineSchedulePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Machine Schedule</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('machine_schedule')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Machine Schedule</h1><p className="text-sm text-text-muted mt-0.5">Machine scheduling and allocation</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('machine_schedule')}</h1><p className="text-sm text-text-muted mt-0.5">Machine scheduling and allocation</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

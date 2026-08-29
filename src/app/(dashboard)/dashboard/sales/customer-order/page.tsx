@@ -15,6 +15,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { CustomerOrder, CustomerOrderLineInput, Quotation } from '@/types'
 
 interface LineRow extends CustomerOrderLineInput {
@@ -50,6 +51,7 @@ export default function CustomerOrderPage() {
   useEffect(() => { fetchCustomers(); fetchQuotations(); fetchCustomerOrders(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
+  const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -211,13 +213,13 @@ export default function CustomerOrderPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">Customer Order</span>
+        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">{getName('customer_order')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Customer Order</h1><p className="text-sm text-text-muted mt-0.5">Customer order records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('customer_order')}</h1><p className="text-sm text-text-muted mt-0.5">Customer order records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

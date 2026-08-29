@@ -15,6 +15,7 @@ import { FrequencySelect } from '@/components/ui/FrequencySelect'
 import { normalizeFrequency } from '@/lib/frequencyOptions'
 import { calibrationStatusOf, statusBadgeClass } from '@/lib/calibration'
 import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   instrumentId: string; instrumentName: string; makeModel: string; range: string
@@ -30,6 +31,7 @@ const emptyForm: FormData = {
 export default function InstrumentPage() {
   const { instruments, calibrationPlans, addInstrument, updateInstrument, deleteInstrument, fetchInstruments, fetchCalibrationPlans } = useQualityStore()
   useEffect(() => { fetchInstruments(); fetchCalibrationPlans() }, [])
+  const { getName } = useFeatureNames()
   const searchParams = useSearchParams()
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -142,13 +144,13 @@ export default function InstrumentPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Instrument</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('instrument')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Instrument</h1><p className="text-sm text-text-muted mt-0.5">Measuring instruments and gauges master</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('instrument')}</h1><p className="text-sm text-text-muted mt-0.5">Measuring instruments and gauges master</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

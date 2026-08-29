@@ -14,6 +14,7 @@ import { useMaterialStore } from '@/store/materialStore'
 import { Eye, Plus, Pencil, Printer, ChevronDown, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import type { MaterialInwardRecord } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface LineRow {
   key: string
@@ -87,6 +88,7 @@ interface PreviewRecord {
 }
 
 export default function MaterialInwardPage() {
+  const { getName } = useFeatureNames()
   const { suppliers, purchaseOrders, purchaseOrderLines, materialInwards, addMaterialInward, updateMaterialInward, fetchSuppliers, fetchPurchaseOrders, fetchMaterialInwards } = useMaterialStore()
   useEffect(() => { fetchSuppliers(); fetchPurchaseOrders(); fetchMaterialInwards() }, [])
   const [search, setSearch] = useState('')
@@ -465,13 +467,13 @@ export default function MaterialInwardPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Material Inward</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('material_inward')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Material Inward</h1><p className="text-sm text-text-muted mt-0.5">Goods received against purchase orders</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('material_inward')}</h1><p className="text-sm text-text-muted mt-0.5">Goods received against purchase orders</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

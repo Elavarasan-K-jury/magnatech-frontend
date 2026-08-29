@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -71,6 +71,12 @@ export async function otpLogin(email: string, otp: string) {
 export async function getMe() {
   const { data } = await api.get('/auth/me')
   return data.data as import('@/types').User & { permissions: string[] }
+}
+
+export async function updateTheme(themeMode: string, themeColor: string) {
+  const me = await getMe()
+  const { data } = await api.patch(`/auth/users/${me.id}/theme`, { themeMode, themeColor })
+  return data.data
 }
 
 export async function updateMe(payload: {
@@ -1627,6 +1633,23 @@ export async function updateCustomerSegment(id: string, payload: Partial<Custome
 
 export async function deleteCustomerSegment(id: string) {
   await api.delete(`/settings/customer-segments/${id}`)
+}
+
+/* ─────────── SETTINGS - NAME CONFIGURATIONS ─────────── */
+
+export async function getNameConfigurations() {
+  const { data } = await api.get('/settings/name-configurations')
+  return data as ApiResponse<NameConfiguration[]>
+}
+
+export async function updateNameConfigurations(configurations: { key: string; displayName: string }[]) {
+  const { data } = await api.put('/settings/name-configurations', { configurations })
+  return data.data as NameConfiguration[]
+}
+
+export async function resetNameConfigurations() {
+  const { data } = await api.post('/settings/name-configurations/reset')
+  return data.data as NameConfiguration[]
 }
 
 export async function getMaterialStats(params?: Record<string, string>) {

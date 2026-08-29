@@ -13,6 +13,7 @@ import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { Tool } from '@/types'
 
 interface NewImage {
@@ -37,6 +38,7 @@ const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateS
 const fmtTime = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '')
 
 export default function ToolPage() {
+  const { getName } = useFeatureNames()
   const { tools, addTool, updateTool, deleteTool, fetchTools } = useProductionStore()
   useEffect(() => { fetchTools() }, [])
   const [search, setSearch] = useState('')
@@ -190,13 +192,13 @@ export default function ToolPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Tools</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('tools')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Tools</h1><p className="text-sm text-text-muted mt-0.5">Cutting tool master - part number, holder, life, and images</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('tools')}</h1><p className="text-sm text-text-muted mt-0.5">Cutting tool master - part number, holder, life, and images</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

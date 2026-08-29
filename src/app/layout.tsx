@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Providers } from '@/components/Providers'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -8,15 +9,17 @@ export const metadata: Metadata = {
 
 const themeScript = `
 (function() {
-  var key = 'theme-mode';
+  var modeKey = 'theme-mode';
+  var colorKey = 'theme-color';
   var mode = 'light';
+  var color = 'gold';
   try {
-    mode = localStorage.getItem(key) || 'light';
+    mode = localStorage.getItem(modeKey) || 'light';
+    color = localStorage.getItem(colorKey) || 'gold';
   } catch(e) {}
-  if (mode === 'system') {
-    mode = 'light';
-  }
+  if (mode === 'system') mode = 'light';
   document.documentElement.setAttribute('data-theme', mode);
+  document.documentElement.setAttribute('data-color', color);
 })()
 `
 
@@ -25,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="h-full bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   )

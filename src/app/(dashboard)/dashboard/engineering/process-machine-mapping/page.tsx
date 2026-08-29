@@ -13,6 +13,7 @@ import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Cpu } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProcessMachineMapping } from '@/types'
 
 interface MapBox {
@@ -55,6 +56,7 @@ const fallbackMachineOptions = [
 ]
 
 export default function ProcessMachineMappingPage() {
+  const { getName } = useFeatureNames()
   const { products, processDetails, processMachineMappings, addProcessMachineMapping, updateProcessMachineMapping, deleteProcessMachineMapping, fetchProducts, fetchProcessDetails, fetchProcessMachineMappings } = useEngineeringStore()
   const { machines, fetchMachines } = useMaintenanceStore()
   useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchMachines() }, [])
@@ -246,13 +248,13 @@ export default function ProcessMachineMappingPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Process & Machine Mapping</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('process_machine_mapping')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Process & Machine Mapping</h1><p className="text-sm text-text-muted mt-0.5">Map operations to machines</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('process_machine_mapping')}</h1><p className="text-sm text-text-muted mt-0.5">Map operations to machines</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

@@ -17,6 +17,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { RouteCard } from '@/types'
 
 interface LineForm {
@@ -49,6 +50,7 @@ const statusOpts = [
 ]
 
 export default function RouteCardPage() {
+  const { getName } = useFeatureNames()
   const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
   const { products, processDetails, fetchProducts, fetchProcessDetails } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
@@ -299,13 +301,13 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Route Card</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('route_card')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Route Card</h1><p className="text-sm text-text-muted mt-0.5">Route card / operation routing records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('route_card')}</h1><p className="text-sm text-text-muted mt-0.5">Route card / operation routing records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

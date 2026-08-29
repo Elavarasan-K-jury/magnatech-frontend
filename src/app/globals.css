@@ -175,3 +175,27 @@ body {
 [data-theme="light"] .logo-theme-light { display: block !important; }
 [data-theme="dark"] .logo-theme-light { display: none !important; }
 [data-theme="system"] .logo-theme-light { display: none !important; }
+
+/* Gold (default) */
+[data-color="gold"] { --color-primary: #D4AF37; --color-primary-hover: #C9A32E; --color-sidebar-active: #D4AF37; --primary: #D4AF37; --primary-hover: #C9A32E; --sidebar-active: #D4AF37; }
+[data-color="gold"][data-theme="light"] { --color-primary: #B8960F; --color-primary-hover: #A3830E; --color-sidebar-active: #B8960F; --primary: #B8960F; --primary-hover: #A3830E; --sidebar-active: #B8960F; }
+
+/* Blue */
+[data-color="blue"] { --color-primary: #3B82F6; --color-primary-hover: #2563EB; --color-sidebar-active: #3B82F6; --primary: #3B82F6; --primary-hover: #2563EB; --sidebar-active: #3B82F6; }
+[data-color="blue"][data-theme="light"] { --color-primary: #2563EB; --color-primary-hover: #1D4ED8; --color-sidebar-active: #2563EB; --primary: #2563EB; --primary-hover: #1D4ED8; --sidebar-active: #2563EB; }
+
+/* Green */
+[data-color="green"] { --color-primary: #10B981; --color-primary-hover: #059669; --color-sidebar-active: #10B981; --primary: #10B981; --primary-hover: #059669; --sidebar-active: #10B981; }
+[data-color="green"][data-theme="light"] { --color-primary: #059669; --color-primary-hover: #047857; --color-sidebar-active: #059669; --primary: #059669; --primary-hover: #047857; --sidebar-active: #059669; }
+
+/* Purple */
+[data-color="purple"] { --color-primary: #8B5CF6; --color-primary-hover: #7C3AED; --color-sidebar-active: #8B5CF6; --primary: #8B5CF6; --primary-hover: #7C3AED; --sidebar-active: #8B5CF6; }
+[data-color="purple"][data-theme="light"] { --color-primary: #7C3AED; --color-primary-hover: #6D28D9; --color-sidebar-active: #7C3AED; --primary: #7C3AED; --primary-hover: #6D28D9; --sidebar-active: #7C3AED; }
+
+/* Rose */
+[data-color="rose"] { --color-primary: #F43F5E; --color-primary-hover: #E11D48; --color-sidebar-active: #F43F5E; --primary: #F43F5E; --primary-hover: #E11D48; --sidebar-active: #F43F5E; }
+[data-color="rose"][data-theme="light"] { --color-primary: #E11D48; --color-primary-hover: #BE123C; --color-sidebar-active: #E11D48; --primary: #E11D48; --primary-hover: #BE123C; --sidebar-active: #E11D48; }
+
+/* Ocean */
+[data-color="ocean"] { --color-primary: #06B6D4; --color-primary-hover: #0891B2; --color-sidebar-active: #06B6D4; --primary: #06B6D4; --primary-hover: #0891B2; --sidebar-active: #06B6D4; }
+[data-color="ocean"][data-theme="light"] { --color-primary: #0891B2; --color-primary-hover: #0E7490; --color-sidebar-active: #0891B2; --primary: #0891B2; --primary-hover: #0E7490; --sidebar-active: #0891B2; }

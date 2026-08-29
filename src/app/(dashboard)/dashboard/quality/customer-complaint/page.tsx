@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -14,9 +14,8 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search, AlertTriangle, FileText, ArrowRight } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
+import { Eye, Plus, Pencil, Trash2, AlertTriangle, FileText } from 'lucide-react'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 const STATUS_OPTS = [
   { value: '', label: 'All Status' },
@@ -53,7 +52,7 @@ export default function CustomerComplaintPage() {
   } = useQualityStore()
   const { customers } = useSalesStore()
   const { parts } = useEngineeringStore()
-  const { start: fyStart, end: fyEnd } = useFY()
+  const router = useRouter()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -73,6 +72,7 @@ export default function CustomerComplaintPage() {
     rmaRequired: false, rmaNumber: '', status: 'open' as 'open' | 'under_investigation' | 'ncr_raised' | 'resolved' | 'closed', ncrId: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const { getName } = useFeatureNames()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [showEscalateConfirm, setShowEscalateConfirm] = useState<string | null>(null)
 
@@ -81,9 +81,8 @@ export default function CustomerComplaintPage() {
   }, [search, status, severity, page, pageSize, dateFrom, dateTo])
 
   const filtered = useMemo(() => customerComplaints, [customerComplaints])
-
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const totalCount = filtered.length
+  const paged = filtered
 
   const customerOpts = useMemo(() => customers
     .filter((c) => c.isCustomerActive)
@@ -104,12 +103,16 @@ export default function CustomerComplaintPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId && mode === 'edit') {
-      await updateCustomerComplaint(editId, form)
-    } else {
-      await addCustomerComplaint(form)
+    try {
+      if (editId && mode === 'edit') {
+        await updateCustomerComplaint(editId, form)
+      } else {
+        await addCustomerComplaint(form)
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      setErrors({ submit: err?.message || 'Failed to save' })
     }
-    setShowForm(false)
   }
 
   function openCreate() {
@@ -171,8 +174,12 @@ export default function CustomerComplaintPage() {
 
   async function handleEscalate() {
     if (!showEscalateConfirm) return
-    await escalateComplaintToNCR(showEscalateConfirm)
-    setShowEscalateConfirm(null)
+    try {
+      await escalateComplaintToNCR(showEscalateConfirm)
+      setShowEscalateConfirm(null)
+    } catch (err: any) {
+      alert(err?.message || 'Failed to escalate')
+    }
   }
 
   const getSeverityColor = (s: string) => s === 'critical' ? 'bg-red-100 text-red-700' : s === 'major' ? 'bg-orange-100 text-orange-700' : 'bg-amber-100 text-amber-700'
@@ -192,7 +199,7 @@ export default function CustomerComplaintPage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold text-text-primary">Customer Complaint</h1>
+            <h1 className="text-lg font-bold text-text-primary">{getName('customer_complaint')}</h1>
             <p className="text-sm text-text-muted mt-0.5">Manage customer complaints and escalate to NCR</p>
           </div>
           <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
@@ -244,12 +251,12 @@ export default function CustomerComplaintPage() {
                         <td className="py-2 pr-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View"><Eye className="w-3.5 h-3.5" /></Button>
-                            {mode !== 'view' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
+                            {item.status !== 'closed' && item.status !== 'ncr_raised' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
                             {item.status !== 'ncr_raised' && item.status !== 'closed' && (
                               <Button variant="ghost" size="sm" onClick={() => confirmEscalate(item.id)} title="Escalate to NCR"><AlertTriangle className="w-3.5 h-3.5 text-warning" /></Button>
                             )}
                             {item.ncrId && (
-                              <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View Linked NCR"><FileText className="w-3.5 h-3.5 text-primary" /></Button>
+                              <Button variant="ghost" size="sm" onClick={() => router.push('/dashboard/quality/non-conformance')} title="View Linked NCR"><FileText className="w-3.5 h-3.5 text-primary" /></Button>
                             )}
                             <Button variant="ghost" size="sm" onClick={() => confirmDelete(item.id)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
                           </div>
@@ -259,7 +266,7 @@ export default function CustomerComplaintPage() {
                   </tbody>
                 </table>
               </div>
-              <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
+              <Pagination total={totalCount} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
             </>
           )}
         </CardContent>

@@ -13,6 +13,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProductionBatch } from '@/types'
 
 interface BatchLine {
@@ -64,6 +65,7 @@ const emptyForm: FormData = {
 }
 
 export default function BatchesPage() {
+  const { getName } = useFeatureNames()
   const { batches, fetchBatches, addBatch, updateBatch, deleteBatch } = useProductionStore()
   const { products, fetchProducts, processDetails, fetchProcessDetails } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
@@ -281,13 +283,13 @@ export default function BatchesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Batches</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('batches')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Batches</h1><p className="text-sm text-text-muted mt-0.5">Production batch and challan records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('batches')}</h1><p className="text-sm text-text-muted mt-0.5">Production batch and challan records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

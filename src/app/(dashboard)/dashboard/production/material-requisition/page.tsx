@@ -12,6 +12,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders } from '@/lib/api'
 import type { MaterialRequirement, RouteCard, BOM, WorkOrder } from '@/types'
 
@@ -58,6 +59,7 @@ interface MRGroup {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialRequisitionPage() {
+  const { getName } = useFeatureNames()
   const [items, setItems] = useState<MaterialRequirement[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
   const [search, setSearch] = useState('')
@@ -421,13 +423,13 @@ export default function MaterialRequisitionPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">Material Requisition</span>
+        <span>Dashboard</span><span>/</span><span>Production</span><span>/</span><span className="text-text-primary font-medium">{getName('material_requisition')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Material Requisition</h1><p className="text-sm text-text-muted mt-0.5">Material required for production work orders</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('material_requisition')}</h1><p className="text-sm text-text-muted mt-0.5">Material required for production work orders</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

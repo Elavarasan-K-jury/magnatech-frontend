@@ -10,6 +10,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, ChevronDown, ChevronRight, CheckCircle2, Check } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { EngineeringChangeNote, EngineeringChangeAction } from '@/types'
 
 const actionStatusStyles: Record<string, string> = {
@@ -64,6 +65,7 @@ function getActionSequence(actions: EngineeringChangeAction[], actionId: string)
 }
 
 export default function EngineeringChangeNoteReviewPage() {
+  const { getName } = useFeatureNames()
   const { ecns, fetchEcns, approveECN, updateECNActionStatus } = useEngineeringStore()
   const { user } = useAuthStore()
   const canApprove = user?.permissions?.includes('ECN_APPROVE') ?? false
@@ -102,13 +104,13 @@ export default function EngineeringChangeNoteReviewPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Engineering Change Note Review</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('ecn_review')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Engineering Change Note Review</h1><p className="text-sm text-text-muted mt-0.5">Review ECNs and their action status against target dates</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('ecn_review')}</h1><p className="text-sm text-text-muted mt-0.5">Review ECNs and their action status against target dates</p></div>
             <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-medium">{filtered.length} ECN{filtered.length !== 1 && 's'}</span>
           </div>
         </CardHeader>

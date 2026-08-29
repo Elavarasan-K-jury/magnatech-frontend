@@ -10,83 +10,86 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare,
+  PackageSearch, Undo2, MessageSquare, Activity,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Logo } from '@/components/ui/Logo'
 
 const adminItems = [
-  { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS' },
-  { href: '/dashboard/departments', label: 'Departments', icon: Building2, modulePrefix: 'DEPARTMENTS' },
-  { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES' },
-  { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS' },
+  { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS', featureKey: '' },
+  { href: '/dashboard/departments', label: 'Departments', icon: Building2, modulePrefix: 'DEPARTMENTS', featureKey: '' },
+  { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES', featureKey: '' },
+  { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
 ]
 
 const salesItems = [
-  { href: '/dashboard/sales/customer-detail', label: 'Customer Detail', icon: Users, modulePrefix: 'SALES_CUSTOMER' },
-  { href: '/dashboard/sales/quotation', label: 'Quotation', icon: FileText, modulePrefix: 'SALES_QUOTATION' },
-  { href: '/dashboard/sales/customer-order', label: 'Customer Order', icon: ShoppingCart, modulePrefix: 'SALES_CUSTOMER_ORDER' },
-  { href: '/dashboard/sales/work-order', label: 'Work Order / Sale Order', icon: ClipboardList, modulePrefix: 'SALES_WORK_ORDER' },
-  { href: '/dashboard/sales/sale-invoice', label: 'Sale Invoice', icon: FileSpreadsheet, modulePrefix: 'SALES_SALE_INVOICE' },
+  { href: '/dashboard/sales/customer-detail', label: 'Customer Detail', icon: Users, modulePrefix: 'SALES_CUSTOMER', featureKey: 'customer_detail' },
+  { href: '/dashboard/sales/quotation', label: 'Quotation', icon: FileText, modulePrefix: 'SALES_QUOTATION', featureKey: 'quotation' },
+  { href: '/dashboard/sales/customer-order', label: 'Customer Order', icon: ShoppingCart, modulePrefix: 'SALES_CUSTOMER_ORDER', featureKey: 'customer_order' },
+  { href: '/dashboard/sales/work-order', label: 'Work Order / Sale Order', icon: ClipboardList, modulePrefix: 'SALES_WORK_ORDER', featureKey: 'work_order' },
+  { href: '/dashboard/sales/sale-invoice', label: 'Sale Invoice', icon: FileSpreadsheet, modulePrefix: 'SALES_SALE_INVOICE', featureKey: 'sale_invoice' },
 ]
 
 const engineeringItems = [
-  { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENG_PRODUCT' },
-  { href: '/dashboard/engineering/part-detail', label: 'Raw Material Details', icon: Cog, modulePrefix: 'ENG_PART' },
-  { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENG_BOM' },
-  { href: '/dashboard/engineering/engineering-change-note', label: 'Engineering Change Note', icon: FileText, modulePrefix: 'ENG_ECN' },
-  { href: '/dashboard/engineering/engineering-change-note-review', label: 'Engineering Change Note Review', icon: CheckCircle2, modulePrefix: 'ENG_ECN' },
-  { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS' },
-  { href: '/dashboard/engineering/process-machine-mapping', label: 'Process & Machine Mapping', icon: Settings, modulePrefix: 'ENG_MACHINE_MAP' },
+  { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENG_PRODUCT', featureKey: 'product_detail' },
+  { href: '/dashboard/engineering/part-detail', label: 'Raw Material Details', icon: Cog, modulePrefix: 'ENG_PART', featureKey: 'raw_material' },
+  { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENG_BOM', featureKey: 'bom' },
+  { href: '/dashboard/engineering/engineering-change-note', label: 'Engineering Change Note', icon: FileText, modulePrefix: 'ENG_ECN', featureKey: 'ecn' },
+  { href: '/dashboard/engineering/engineering-change-note-review', label: 'Engineering Change Note Review', icon: CheckCircle2, modulePrefix: 'ENG_ECN', featureKey: 'ecn_review' },
+  { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS', featureKey: 'process_detail' },
+  { href: '/dashboard/engineering/process-machine-mapping', label: 'Process & Machine Mapping', icon: Settings, modulePrefix: 'ENG_MACHINE_MAP', featureKey: 'process_machine_mapping' },
 ]
 
 const materialItems = [
-  { href: '/dashboard/material-management/supplier-detail', label: 'Supplier Detail', icon: Building2, modulePrefix: 'MATERIAL_SUPPLIER' },
-  { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'MATERIAL_PO' },
-  { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD' },
-  { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK' },
-  { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUE' },
-  { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS' },
-  { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'MATERIAL_REJECTION' },
+  { href: '/dashboard/material-management/supplier-detail', label: 'Supplier Detail', icon: Building2, modulePrefix: 'MATERIAL_SUPPLIER', featureKey: 'supplier_detail' },
+  { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'MATERIAL_PO', featureKey: 'purchase_order' },
+  { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD', featureKey: 'material_inward' },
+  { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK', featureKey: 'stock_register' },
+  { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUE', featureKey: 'material_issue' },
+  { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS', featureKey: 'material_returned' },
+  { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'MATERIAL_REJECTION', featureKey: 'rejection_return' },
 ]
 
 const productionItems = [
-  { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT' },
-  { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD' },
-  { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS' },
-  { href: '/dashboard/production/material-returned-note', label: 'Material Returned Note', icon: Undo2, modulePrefix: 'MATERIAL_RETURNED_NOTES' },
-  { href: '/dashboard/production/machine-schedule', label: 'Machine Schedule', icon: Settings, modulePrefix: 'PROD_MACHINE_SCHEDULE' },
-  { href: '/dashboard/production/log-entry', label: 'Log Entry', icon: FileText, modulePrefix: 'PROD_LOG_ENTRY' },
-  { href: '/dashboard/production/fixture-detail', label: 'Fixture Detail', icon: Wrench, modulePrefix: 'PROD_FIXTURE' },
-  { href: '/dashboard/production/tool', label: 'Tools', icon: Box, modulePrefix: 'PROD_TOOL' },
+  { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT', featureKey: 'batches' },
+  { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD', featureKey: 'route_card' },
+  { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS', featureKey: 'material_requisition' },
+  { href: '/dashboard/production/material-returned-note', label: 'Material Returned Note', icon: Undo2, modulePrefix: 'MATERIAL_RETURNED_NOTES', featureKey: 'material_returned_note' },
+  { href: '/dashboard/production/machine-schedule', label: 'Machine Schedule', icon: Settings, modulePrefix: 'PROD_MACHINE_SCHEDULE', featureKey: 'machine_schedule' },
+  { href: '/dashboard/production/log-entry', label: 'Log Entry', icon: FileText, modulePrefix: 'PROD_LOG_ENTRY', featureKey: 'log_entry' },
+  { href: '/dashboard/production/fixture-detail', label: 'Fixture Detail', icon: Wrench, modulePrefix: 'PROD_FIXTURE', featureKey: 'fixture_detail' },
+  { href: '/dashboard/production/tool', label: 'Tools', icon: Box, modulePrefix: 'PROD_TOOL', featureKey: 'tools' },
 ]
 
 const maintenanceItems = [
-  { href: '/dashboard/maintenance/machine-detail', label: 'Machine Detail', icon: Settings, modulePrefix: 'MAINT_MACHINE' },
-  { href: '/dashboard/maintenance/planned-maintenance', label: 'Planned Maintenance', icon: ClipboardList, modulePrefix: 'MAINT_PLANNED' },
-  { href: '/dashboard/maintenance/maintenance-detail', label: 'Maintenance Detail', icon: FileText, modulePrefix: 'MAINT_DETAIL' },
-  { href: '/dashboard/maintenance/spares-management', label: 'Spares Management', icon: Box, modulePrefix: 'MAINT_SPARES' },
+  { href: '/dashboard/maintenance/machine-detail', label: 'Machine Detail', icon: Settings, modulePrefix: 'MAINT_MACHINE', featureKey: 'machine_detail' },
+  { href: '/dashboard/maintenance/planned-maintenance', label: 'Planned Maintenance', icon: ClipboardList, modulePrefix: 'MAINT_PLANNED', featureKey: 'planned_maintenance' },
+  { href: '/dashboard/maintenance/maintenance-detail', label: 'Maintenance Detail', icon: FileText, modulePrefix: 'MAINT_DETAIL', featureKey: 'maintenance_detail' },
+  { href: '/dashboard/maintenance/spares-management', label: 'Spares Management', icon: Box, modulePrefix: 'MAINT_SPARES', featureKey: 'spares_management' },
 ]
 
 const qualityItems = [
-  { href: '/dashboard/quality/quality-plan', label: 'Quality Plan', icon: ClipboardList, modulePrefix: 'QUALITY_PLAN' },
-  { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING' },
-  { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS' },
-  { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL' },
-  { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR' },
-  { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT' },
-  { href: '/dashboard/quality/fai-report', label: 'FAI Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_FAI' },
-  { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION' },
-  { href: '/dashboard/quality/instrument', label: 'Instrument', icon: Settings, modulePrefix: 'QUALITY_INSTRUMENT' },
-  { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION' },
+  { href: '/dashboard/quality/quality-plan', label: 'Quality Plan', icon: ClipboardList, modulePrefix: 'QUALITY_PLAN', featureKey: 'quality_plan' },
+  { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING', featureKey: 'incoming_inspection' },
+  { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS', featureKey: 'inprocess_inspection' },
+  { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL', featureKey: 'final_inspection' },
+  { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR', featureKey: 'non_conformance' },
+  { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT', featureKey: 'customer_complaint' },
+  { href: '/dashboard/quality/fai-report', label: 'FAI Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_FAI', featureKey: 'fai_report' },
+  { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION', featureKey: 'dimension_report' },
+  { href: '/dashboard/quality/instrument', label: 'Instrument', icon: Settings, modulePrefix: 'QUALITY_INSTRUMENT', featureKey: 'instrument' },
+  { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION', featureKey: 'calibration_plan' },
 ]
 
 const settingsItems = [
-  { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE' },
-  { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT' },
-  { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO' },
+  { href: '/dashboard/settings/name-configuration', label: 'Name Configuration', icon: Settings, modulePrefix: 'SETTINGS_NAME_CONFIG', featureKey: '' },
+  { href: '/dashboard/settings/theme-configuration', label: 'Theme Configuration', icon: Settings, modulePrefix: 'SETTINGS_THEME', featureKey: '' },
+  { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },
+  { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT', featureKey: '' },
+  { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO', featureKey: '' },
 ]
 
 export function Sidebar() {
@@ -97,6 +100,7 @@ export function Sidebar() {
   const hasModuleAccess = useAuthStore((s) => s.hasModuleAccess)
   const user = useAuthStore((s) => s.user)
   const hasRBAC = isSuperAdmin() || canManageRBAC()
+  const { getName } = useFeatureNames()
   const [salesOpen, setSalesOpen] = useState(true)
   const [engineeringOpen, setEngineeringOpen] = useState(true)
   const [adminOpen, setAdminOpen] = useState(true)
@@ -156,6 +160,8 @@ export function Sidebar() {
   )
   const sysConfigItems = [
     { href: '/dashboard/system-configuration/storage', label: 'File Storage', icon: HardDrive },
+    { href: '/dashboard/system-configuration/performance', label: 'Performance', icon: Activity },
+    { href: '/dashboard/system-configuration/security', label: 'Security', icon: Shield },
   ]
 
   return (
@@ -196,7 +202,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <FileText className="w-4 h-4" />
-                Sales / Marketing
+                {getName('section_sales')}
               </div>
               {salesOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -216,7 +222,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -236,7 +242,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Box className="w-4 h-4" />
-                Material Management
+                {getName('section_material')}
               </div>
               {materialOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -256,7 +262,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -276,7 +282,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Wrench className="w-4 h-4" />
-                Production
+                {getName('section_production')}
               </div>
               {productionOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -296,7 +302,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -316,7 +322,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
-                Maintenance
+                {getName('section_maintenance')}
               </div>
               {maintenanceOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -336,7 +342,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -356,7 +362,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <ClipboardList className="w-4 h-4" />
-                Quality
+                {getName('section_quality')}
               </div>
               {qualityOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -376,7 +382,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -396,7 +402,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Cpu className="w-4 h-4" />
-                Engineering / Planning
+                {getName('section_engineering')}
               </div>
               {engineeringOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -416,7 +422,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -433,7 +439,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
-                Administration
+                {getName('section_admin')}
               </div>
               {adminOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -453,7 +459,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -490,7 +496,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}
@@ -510,7 +516,7 @@ export function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
-                Setting
+                {getName('section_settings')}
               </div>
               {settingsOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
             </button>
@@ -530,7 +536,7 @@ export function Sidebar() {
                       )}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.label}
+                      {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}

@@ -15,6 +15,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, FileText } from 'lucide-react'
 import type { SupplierDetail } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   supplierName: string; supplierId: string; contactPerson1: string; contactPerson2: string
@@ -44,6 +45,7 @@ const scopes = [
 ]
 
 export default function SupplierDetailPage() {
+  const { getName } = useFeatureNames()
   const { suppliers, addSupplier, updateSupplier, deleteSupplier, fetchSuppliers } = useMaterialStore()
   const { supplierScopes, fetchSupplierScopes } = useSettingsStore()
   useEffect(() => { fetchSuppliers(); fetchSupplierScopes() }, [])
@@ -202,13 +204,13 @@ function openView(item: SupplierDetail) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Supplier Detail</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('supplier_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Supplier Detail</h1><p className="text-sm text-text-muted mt-0.5">Supplier master list</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('supplier_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Supplier master list</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

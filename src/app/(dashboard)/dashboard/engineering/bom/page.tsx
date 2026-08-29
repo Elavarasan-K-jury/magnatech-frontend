@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements } from '@/lib/api'
 import type { BOM, MaterialRequirement } from '@/types'
 
@@ -60,6 +61,7 @@ const units = [
 ]
 
 export default function BOMPage() {
+  const { getName } = useFeatureNames()
   const { products, parts, boms, addBOM, updateBOM, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchParts(); fetchBoms() }, [])
   const [requirements, setRequirements] = useState<MaterialRequirement[]>([])
@@ -297,13 +299,13 @@ export default function BOMPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">BOM</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('bom')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Bill of Materials</h1><p className="text-sm text-text-muted mt-0.5">Raw materials required per product</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('bom')}</h1><p className="text-sm text-text-muted mt-0.5">Raw materials required per product</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

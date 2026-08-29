@@ -16,6 +16,7 @@ import { Check, ClipboardCheck, Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { ChecklistItem, MaintenanceDetail } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
   maintenanceNo: string; date: string; machineId: string; machineName: string
@@ -51,6 +52,7 @@ function calcDuration(start: string, end: string): string {
 
 export default function MaintenanceDetailPage() {
   const { machines, plannedMaintenances, spares, maintenanceDetails, addMaintenanceDetail, updateMaintenanceDetail, deleteMaintenanceDetail, fetchMachines, fetchPlannedMaintenances, fetchSpares, fetchMaintenanceDetails } = useMaintenanceStore()
+  const { getName } = useFeatureNames()
   useEffect(() => { fetchMachines(); fetchPlannedMaintenances(); fetchSpares(); fetchMaintenanceDetails() }, [])
   const user = useAuthStore((s) => s.user)
   const userName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : ''
@@ -265,13 +267,13 @@ export default function MaintenanceDetailPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">Maintenance Detail</span>
+        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">{getName('maintenance_detail')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Maintenance Detail</h1><p className="text-sm text-text-muted mt-0.5">Maintenance work log — planned & breakdown</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('maintenance_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Maintenance work log — planned & breakdown</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

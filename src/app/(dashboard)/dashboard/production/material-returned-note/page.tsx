@@ -13,6 +13,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialReturnedNote, updateMaterialReturnedNote, deleteMaterialReturnedNote } from '@/lib/api'
 import type { MaterialReturnedNote, MaterialRequirement } from '@/types'
 
@@ -54,6 +55,7 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialReturnedNotePage() {
+  const { getName } = useFeatureNames()
   const { materialReturnedNotes, fetchMaterialReturnedNotes, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
   useEffect(() => { fetchMaterialReturnedNotes(); fetchStockRegister(); fetchMaterialIssues() }, [])
   const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
@@ -341,7 +343,7 @@ export default function MaterialReturnedNotePage() {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <div><h1 className="text-lg font-bold text-text-primary">Material Returned Note</h1><p className="text-sm text-text-muted mt-0.5">Return notes against material requisitions</p></div>
+        <div><h1 className="text-lg font-bold text-text-primary">{getName('material_returned_note')}</h1><p className="text-sm text-text-muted mt-0.5">Return notes against material requisitions</p></div>
         <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
       </div>
 

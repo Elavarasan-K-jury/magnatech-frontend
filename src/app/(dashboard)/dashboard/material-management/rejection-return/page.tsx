@@ -14,6 +14,7 @@ import { useMaterialStore } from '@/store/materialStore'
 import { useAuthStore } from '@/store/authStore'
 import { returnPurchaseInwardLines } from '@/lib/api'
 import type { PurchaseInward, PurchaseInwardLine, RejectionReturn } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface RejectedRow {
   inwardId: string
@@ -69,6 +70,7 @@ function getReturnDate(g: GroupRow) {
 }
 
 export default function RejectionReturnPage() {
+  const { getName } = useFeatureNames()
   const { suppliers, materialInwards, rejectionReturns, fetchSuppliers, fetchMaterialInwards, fetchRejectionReturns } = useMaterialStore()
   const user = useAuthStore((s) => s.user)
   useEffect(() => { fetchSuppliers(); fetchMaterialInwards(); fetchRejectionReturns() }, [])
@@ -332,13 +334,13 @@ export default function RejectionReturnPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">Rejection Return</span>
+        <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('rejection_return')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Rejection Return</h1><p className="text-sm text-text-muted mt-0.5">Return quality-rejected material to supplier against purchase orders</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('rejection_return')}</h1><p className="text-sm text-text-muted mt-0.5">Return quality-rejected material to supplier against purchase orders</p></div>
           </div>
         </CardHeader>
         <CardContent>

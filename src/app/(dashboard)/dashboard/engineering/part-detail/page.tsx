@@ -11,6 +11,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { PartDetail } from '@/types'
 
 interface FormData {
@@ -25,6 +26,7 @@ const emptyForm: FormData = {
 }
 
 export default function PartDetailPage() {
+  const { getName } = useFeatureNames()
   const { parts, addPart, updatePart, deletePart, fetchParts } = useEngineeringStore()
   useEffect(() => { fetchParts() }, [])
   const [search, setSearch] = useState('')
@@ -117,13 +119,13 @@ function openView(item: PartDetail) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Raw Material Details</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('raw_material')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Raw Material Details</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('raw_material')}</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

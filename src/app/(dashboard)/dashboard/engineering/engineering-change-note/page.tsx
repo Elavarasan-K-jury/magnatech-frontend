@@ -14,6 +14,7 @@ import { getUsers } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { EngineeringChangeNote, EngineeringChangeAction, EngineeringChangeNoteInput, User } from '@/types'
 
 interface ActionBox {
@@ -47,6 +48,7 @@ const emptyForm: FormData = {
 let boxKey = 0
 
 export default function EngineeringChangeNotePage() {
+  const { getName } = useFeatureNames()
   const { products, ecns, addECN, updateECN, deleteECN, fetchProducts, fetchEcns } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchEcns() }, [])
   const [users, setUsers] = useState<User[]>([])
@@ -269,13 +271,13 @@ export default function EngineeringChangeNotePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">Engineering Change Note</span>
+        <span>Dashboard</span><span>/</span><span>Engineering / Planning</span><span>/</span><span className="text-text-primary font-medium">{getName('ecn')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Engineering Change Note</h1><p className="text-sm text-text-muted mt-0.5">ECN records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('ecn')}</h1><p className="text-sm text-text-muted mt-0.5">ECN records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

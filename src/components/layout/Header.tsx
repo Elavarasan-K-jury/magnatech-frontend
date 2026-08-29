@@ -20,7 +20,7 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
 export function Header() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
-  const { mode: themeMode, setMode: setThemeMode } = useThemeStore()
+  const { mode: themeMode, previewMode, save } = useThemeStore()
   const fyStartYear = useFYStore((s) => s.startYear)
   const setFY = useFYStore((s) => s.setFY)
   const fy = useFY()
@@ -91,7 +91,7 @@ export function Header() {
               {THEME_OPTIONS.map(({ mode, label, icon: Icon }) => (
                 <button
                   key={mode}
-                  onClick={() => { setThemeMode(mode); setShowThemeMenu(false) }}
+                  onClick={() => { previewMode(mode); save(); setShowThemeMenu(false) }}
                   className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs transition-colors ${themeMode === mode ? 'text-primary bg-primary/10' : 'text-text-muted hover:text-text-primary hover:bg-sidebar-hover'}`}
                 >
                   <Icon className="w-3.5 h-3.5" />

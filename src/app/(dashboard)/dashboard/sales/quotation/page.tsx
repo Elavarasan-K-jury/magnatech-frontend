@@ -15,6 +15,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { Quotation, QuotationLineInput } from '@/types'
 
 interface LineRow extends QuotationLineInput {
@@ -44,6 +45,7 @@ export default function QuotationPage() {
   useEffect(() => { fetchCustomers(); fetchQuotations() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
+  const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [orderReceivedFilter, setOrderReceivedFilter] = useState('')
@@ -180,13 +182,13 @@ export default function QuotationPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">Quotation</span>
+        <span>Dashboard</span><span>/</span><span>Sales / Marketing</span><span>/</span><span className="text-text-primary font-medium">{getName('quotation')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Quotation</h1><p className="text-sm text-text-muted mt-0.5">Quotation records</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('quotation')}</h1><p className="text-sm text-text-muted mt-0.5">Quotation records</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

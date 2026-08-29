@@ -17,6 +17,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface LineForm {
   balloonNo: string
@@ -200,6 +201,8 @@ export default function QualityPlanPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [uploadError, setUploadError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const { getName } = useFeatureNames()
 
   const instOpts = instruments.map((i) => ({ value: i.instrumentId, label: `${i.instrumentName}${i.instrumentId ? ` (${i.instrumentId})` : ''}` }))
 
@@ -471,13 +474,13 @@ export default function QualityPlanPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Quality Plan</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('quality_plan')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Quality Plan</h1><p className="text-sm text-text-muted mt-0.5">Plan ID auto-generates; pick product, revision auto-fetches, then select process and add inspection lines</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('quality_plan')}</h1><p className="text-sm text-text-muted mt-0.5">Plan ID auto-generates; pick product, revision auto-fetches, then select process and add inspection lines</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

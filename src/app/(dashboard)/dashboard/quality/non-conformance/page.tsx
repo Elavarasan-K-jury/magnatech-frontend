@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect, Fragment } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -13,9 +12,8 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 const STATUS_OPTS = [
   { value: '', label: 'All Status' },
@@ -53,7 +51,6 @@ const DISPOSITION_OPTS = [
 export default function NonConformancePage() {
   const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport } = useQualityStore()
   const { parts } = useEngineeringStore()
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -75,6 +72,7 @@ export default function NonConformancePage() {
     rootCause: '', status: 'open' as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled', raisedBy: '', raisedDate: new Date().toISOString().slice(0, 10),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const { getName } = useFeatureNames()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
 
@@ -83,9 +81,8 @@ export default function NonConformancePage() {
   }, [search, status, source, severity, page, pageSize, dateFrom, dateTo])
 
   const filtered = useMemo(() => nonConformanceReports, [nonConformanceReports])
-
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const totalCount = filtered.length
+  const paged = filtered
 
   function validate() {
     const e: Record<string, string> = {}
@@ -99,12 +96,16 @@ export default function NonConformancePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId && mode === 'edit') {
-      await updateNonConformanceReport(editId, form)
-    } else {
-      await addNonConformanceReport(form)
+    try {
+      if (editId && mode === 'edit') {
+        await updateNonConformanceReport(editId, form)
+      } else {
+        await addNonConformanceReport(form)
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      setErrors({ submit: err?.message || 'Failed to save' })
     }
-    setShowForm(false)
   }
 
   function openCreate() {
@@ -175,7 +176,7 @@ export default function NonConformancePage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold text-text-primary">Non-Conformance</h1>
+            <h1 className="text-lg font-bold text-text-primary">{getName('non_conformance')}</h1>
             <p className="text-sm text-text-muted mt-0.5">Track and manage non-conformance reports</p>
           </div>
           <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
@@ -230,7 +231,7 @@ export default function NonConformancePage() {
                         <td className="py-2 pr-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View"><Eye className="w-3.5 h-3.5" /></Button>
-                            {mode !== 'view' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
+                            {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
                             <Button variant="ghost" size="sm" onClick={() => confirmDelete(item.id)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
                           </div>
                         </td>
@@ -239,7 +240,7 @@ export default function NonConformancePage() {
                   </tbody>
                 </table>
               </div>
-              <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
+              <Pagination total={totalCount} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
             </>
           )}
         </CardContent>

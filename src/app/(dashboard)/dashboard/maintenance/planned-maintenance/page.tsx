@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { getUsers } from '@/lib/api'
 import { ChevronDown, ChevronUp, Plus, X, Eye, Pencil, Trash2, ClipboardList, Wrench } from 'lucide-react'
 import type { User, PlannedMaintenance } from '@/types'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface CheckpointDraft {
   key: string
@@ -66,6 +67,7 @@ function calcNextDue(lastDone: string, frequency: string, freqValue: number): st
 
 export default function PlannedMaintenancePage() {
   const { machines, plannedMaintenances, addPlannedMaintenance, updatePlannedMaintenance, deletePlannedMaintenance, fetchMachines, fetchPlannedMaintenances } = useMaintenanceStore()
+  const { getName } = useFeatureNames()
   useEffect(() => { fetchMachines(); fetchPlannedMaintenances() }, [])
   const [users, setUsers] = useState<User[]>([])
   useEffect(() => {
@@ -244,13 +246,13 @@ export default function PlannedMaintenancePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">Planned Maintenance</span>
+        <span>Dashboard</span><span>/</span><span>Maintenance</span><span>/</span><span className="text-text-primary font-medium">{getName('planned_maintenance')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Planned Maintenance</h1><p className="text-sm text-text-muted mt-0.5">Preventive maintenance schedule with checkpoints</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('planned_maintenance')}</h1><p className="text-sm text-text-muted mt-0.5">Preventive maintenance schedule with checkpoints</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>

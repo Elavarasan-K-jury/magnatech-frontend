@@ -6,8 +6,10 @@ import { useQualityStore } from '@/store/qualityStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
 import { statusBadgeClass } from '@/lib/calibration'
+import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 const statusOpts = [
+  { value: 'Current Calibration', label: 'Current Calibration' },
   { value: 'Calibrated', label: 'Calibrated' },
   { value: 'Due in 30 Days', label: 'Due in 30 Days' },
   { value: 'Due in 7 Days', label: 'Due in 7 Days' },
@@ -43,6 +45,7 @@ export default function CalibrationPlanPage() {
   const { instruments, calibrationPlans, fetchInstruments, fetchCalibrationPlans } = useQualityStore()
   useEffect(() => { fetchInstruments(); fetchCalibrationPlans() }, [])
   const [search, setSearch] = useState('')
+  const { getName } = useFeatureNames()
   const [statuses, setStatuses] = useState<string[]>([])
   const [detailId, setDetailId] = useState<string | null>(null)
 
@@ -61,7 +64,7 @@ export default function CalibrationPlanPage() {
 
   function statusOf(item: typeof calibrationPlans[0]): string {
     const d = nextDueOf(item).date
-    if (!d) return 'Calibrated'
+    if (!d) return item.lastCalibrationDate ? 'Current Calibration' : 'Calibrated'
     const due = new Date(`${d}T00:00:00`)
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -69,7 +72,7 @@ export default function CalibrationPlanPage() {
     if (diff < 0) return 'Calibration Overdue'
     if (diff <= 7) return 'Due in 7 Days'
     if (diff <= 30) return 'Due in 30 Days'
-    return 'Calibrated'
+    return 'Current Calibration'
   }
 
   function toggleStatus(s: string) {
@@ -85,6 +88,7 @@ export default function CalibrationPlanPage() {
     return s === 'Calibration Overdue' ? 'bg-error/10'
       : s === 'Due in 7 Days' ? 'bg-warning/10'
       : s === 'Due in 30 Days' ? 'bg-primary/10'
+      : s === 'Current Calibration' ? 'bg-green-50'
       : 'bg-success/10'
   }
 
@@ -102,13 +106,13 @@ export default function CalibrationPlanPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">Calibration Plan</span>
+        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('calibration_plan')}</span>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">Calibration Plan</h1><p className="text-sm text-text-muted mt-0.5">Instrument calibration schedule — auto-generated from instruments, status by next due date</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('calibration_plan')}</h1><p className="text-sm text-text-muted mt-0.5">Instrument calibration schedule — auto-generated from instruments, status by next due date</p></div>
           </div>
         </CardHeader>
         <CardContent>
