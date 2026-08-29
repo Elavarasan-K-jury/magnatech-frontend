@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { api } from '@/lib/api'
 import {
   Shield, ShieldCheck, ShieldOff, Users, Plus, Trash2,
   Globe, RefreshCw, User, Search, AlertTriangle, CheckCircle2, XCircle
@@ -51,15 +52,11 @@ export default function SecurityPage() {
 
   async function fetchUsers() {
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch('/api/v1/auth/users?limit=50', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const data = await res.json()
-      if (data.success) {
-        setUsers(data.data)
-        if (data.data.length > 0 && !selectedUser) {
-          selectUser(data.data[0].id)
+      const res = await api.get('/auth/users', { params: { limit: 50 } })
+      if (res.data.success) {
+        setUsers(res.data.data)
+        if (res.data.data.length > 0 && !selectedUser) {
+          selectUser(res.data.data[0].id)
         }
       }
     } catch (error) {
@@ -71,13 +68,9 @@ export default function SecurityPage() {
 
   async function selectUser(userId: string) {
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch(`/api/v1/auth/security/users/${userId}/ips`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const data = await res.json()
-      if (data.success) {
-        setSelectedUser(data.data)
+      const res = await api.get(`/auth/security/users/${userId}/ips`)
+      if (res.data.success) {
+        setSelectedUser(res.data.data)
       }
     } catch (error) {
       console.error('Failed to fetch user IPs:', error)
@@ -88,17 +81,10 @@ export default function SecurityPage() {
     if (!selectedUser || !newIp) return
     setAdding(true)
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch(`/api/v1/auth/security/users/${selectedUser.id}/ips`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ ip: newIp, label: newLabel })
+      const res = await api.post(`/auth/security/users/${selectedUser.id}/ips`, {
+        ip: newIp, label: newLabel
       })
-      const data = await res.json()
-      if (data.success) {
+      if (res.data.success) {
         setNewIp('')
         setNewLabel('')
         selectUser(selectedUser.id)
@@ -113,13 +99,8 @@ export default function SecurityPage() {
   async function removeIp(ip: string) {
     if (!selectedUser) return
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch(`/api/v1/auth/security/users/${selectedUser.id}/ips/${encodeURIComponent(ip)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const data = await res.json()
-      if (data.success) {
+      const res = await api.delete(`/auth/security/users/${selectedUser.id}/ips/${encodeURIComponent(ip)}`)
+      if (res.data.success) {
         selectUser(selectedUser.id)
       }
     } catch (error) {
@@ -130,17 +111,8 @@ export default function SecurityPage() {
   async function toggleRestriction(enabled: boolean) {
     if (!selectedUser) return
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch(`/api/v1/auth/security/users/${selectedUser.id}/ip-restriction`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ enabled })
-      })
-      const data = await res.json()
-      if (data.success) {
+      const res = await api.patch(`/auth/security/users/${selectedUser.id}/ip-restriction`, { enabled })
+      if (res.data.success) {
         selectUser(selectedUser.id)
       }
     } catch (error) {
@@ -150,13 +122,9 @@ export default function SecurityPage() {
 
   async function fetchAuditLogs() {
     try {
-      const token = localStorage.getItem('accessToken')
-      const res = await fetch('/api/v1/auth/performance/security-audit?limit=100', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const data = await res.json()
-      if (data.success) {
-        setAuditLogs(data.data)
+      const res = await api.get('/auth/performance/security-audit', { params: { limit: 100 } })
+      if (res.data.success) {
+        setAuditLogs(res.data.data?.data || res.data.data || [])
       }
     } catch (error) {
       console.error('Failed to fetch audit logs:', error)

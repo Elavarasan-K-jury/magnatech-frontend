@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { api } from '@/lib/api'
 import {
   Activity, Clock, AlertTriangle, Zap, RefreshCw, Server,
   Database, ArrowUpDown, TrendingUp, Shield
@@ -54,22 +55,15 @@ export default function PerformancePage() {
 
   async function fetchData() {
     try {
-      const token = localStorage.getItem('accessToken')
-      const headers = { Authorization: `Bearer ${token}` }
-
       const [metricsRes, queriesRes, securityRes] = await Promise.all([
-        fetch('/api/v1/auth/performance/metrics', { headers }),
-        fetch('/api/v1/auth/performance/slow-queries?limit=20', { headers }),
-        fetch('/api/v1/auth/performance/security-audit?limit=50', { headers }),
+        api.get('/auth/performance/metrics'),
+        api.get('/auth/performance/slow-queries', { params: { limit: 20 } }),
+        api.get('/auth/performance/security-audit', { params: { limit: 50 } }),
       ])
 
-      const metricsData = await metricsRes.json()
-      const queriesData = await queriesRes.json()
-      const securityData = await securityRes.json()
-
-      if (metricsData.success) setMetrics(metricsData.data)
-      if (queriesData.success) setSlowQueries(queriesData.data)
-      if (securityData.success) setSecurityEvents(securityData.data)
+      if (metricsRes.data.success) setMetrics(metricsRes.data.data)
+      if (queriesRes.data.success) setSlowQueries(queriesRes.data.data?.data || queriesRes.data.data || [])
+      if (securityRes.data.success) setSecurityEvents(securityRes.data.data?.data || securityRes.data.data || [])
     } catch (error) {
       console.error('Failed to fetch performance data:', error)
     } finally {
