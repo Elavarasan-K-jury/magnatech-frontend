@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare, Activity,
+  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -84,6 +84,12 @@ const qualityItems = [
   { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION', featureKey: 'calibration_plan' },
 ]
 
+const trainingItems = [
+  { href: '/dashboard/training/items', label: 'Training Items', icon: FileText, modulePrefix: 'TRAINING_ITEM', featureKey: 'training_items' },
+  { href: '/dashboard/training/plans', label: 'Training Plans', icon: ClipboardList, modulePrefix: 'TRAINING_PLAN', featureKey: 'training_plans' },
+  { href: '/dashboard/training/assignments', label: 'Assign Training', icon: Users, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'training_assignments' },
+]
+
 const settingsItems = [
   { href: '/dashboard/settings/name-configuration', label: 'Name Configuration', icon: Settings, modulePrefix: 'SETTINGS_NAME_CONFIG', featureKey: '' },
   { href: '/dashboard/settings/theme-configuration', label: 'Theme Configuration', icon: Settings, modulePrefix: 'SETTINGS_THEME', featureKey: '' },
@@ -109,6 +115,7 @@ export function Sidebar() {
   const [productionOpen, setProductionOpen] = useState(true)
   const [maintenanceOpen, setMaintenanceOpen] = useState(true)
   const [qualityOpen, setQualityOpen] = useState(true)
+  const [trainingOpen, setTrainingOpen] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
@@ -134,6 +141,9 @@ export function Sidebar() {
   const visibleQuality = qualityItems.filter((item) =>
     sa || hasModuleAccess(item.modulePrefix)
   )
+  const visibleTraining = trainingItems.filter((item) =>
+    sa || hasModuleAccess(item.modulePrefix)
+  )
   const visibleSettings = settingsItems.filter((item) =>
     sa || hasModuleAccess(item.modulePrefix)
   )
@@ -153,6 +163,9 @@ export function Sidebar() {
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const inQuality = visibleQuality.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inTraining = visibleTraining.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const inSettings = visibleSettings.some((item) =>
@@ -370,6 +383,46 @@ export function Sidebar() {
             {qualityOpen && (
               <div className="ml-1 space-y-0.5">
                 {visibleQuality.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.featureKey ? getName(item.featureKey) : item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleTraining.length > 0 && (
+          <>
+            <button
+              onClick={() => setTrainingOpen(!trainingOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inTraining ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <GraduationCap className="w-4 h-4" />
+                {getName('section_training')}
+              </div>
+              {trainingOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {trainingOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleTraining.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
                   return (

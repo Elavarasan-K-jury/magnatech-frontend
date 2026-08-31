@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -1733,6 +1733,122 @@ export async function escalateComplaintToNCR(id: string) {
 export async function getQualityStats(params?: Record<string, string>) {
   const { data } = await api.get('/quality/stats', { params })
   return data.data as QualityStats
+}
+
+/* ─────────── TRAINING - CATEGORIES ─────────── */
+
+export async function getTrainingCategories(params?: Record<string, string>) {
+  const { data } = await api.get('/training/categories', { params })
+  return data as ApiResponse<TrainingCategory[]>
+}
+
+export async function createTrainingCategory(payload: Partial<TrainingCategory>) {
+  const { data } = await api.post('/training/categories', payload)
+  return data.data as TrainingCategory
+}
+
+export async function updateTrainingCategory(id: string, payload: Partial<TrainingCategory>) {
+  const { data } = await api.put(`/training/categories/${id}`, payload)
+  return data.data as TrainingCategory
+}
+
+export async function deleteTrainingCategory(id: string) {
+  await api.delete(`/training/categories/${id}`)
+}
+
+/* ─────────── TRAINING - ITEMS ─────────── */
+
+export async function getTrainingItems(params?: Record<string, string>) {
+  const { data } = await api.get('/training/items', { params })
+  return data as ApiResponse<TrainingItem[]>
+}
+
+export async function getTrainingItem(id: string) {
+  const { data } = await api.get(`/training/items/${id}`)
+  return data.data as TrainingItem
+}
+
+export async function createTrainingItem(payload: Partial<TrainingItem>) {
+  const { data } = await api.post('/training/items', payload)
+  return data.data as TrainingItem
+}
+
+export async function updateTrainingItem(id: string, payload: Partial<TrainingItem>) {
+  const { data } = await api.put(`/training/items/${id}`, payload)
+  return data.data as TrainingItem
+}
+
+export async function deleteTrainingItem(id: string) {
+  await api.delete(`/training/items/${id}`)
+}
+
+/* ─────────── TRAINING - PLANS ─────────── */
+
+export async function getTrainingPlans(params?: Record<string, string>) {
+  const { data } = await api.get('/training/plans', { params })
+  return data as ApiResponse<TrainingPlan[]>
+}
+
+export async function getTrainingPlan(id: string) {
+  const { data } = await api.get(`/training/plans/${id}`)
+  return data.data as TrainingPlan
+}
+
+export async function createTrainingPlan(payload: Partial<TrainingPlan> & { items?: { trainingItemId: string; sortOrder?: number; isRequired?: boolean }[] }) {
+  const { data } = await api.post('/training/plans', payload)
+  return data.data as TrainingPlan
+}
+
+export async function updateTrainingPlan(id: string, payload: Partial<TrainingPlan> & { items?: { trainingItemId: string; sortOrder?: number; isRequired?: boolean }[] }) {
+  const { data } = await api.put(`/training/plans/${id}`, payload)
+  return data.data as TrainingPlan
+}
+
+export async function deleteTrainingPlan(id: string) {
+  await api.delete(`/training/plans/${id}`)
+}
+
+/* ─────────── TRAINING - ASSIGNMENTS ─────────── */
+
+export async function getTrainingAssignments(params?: Record<string, string>) {
+  const { data } = await api.get('/training/assignments', { params })
+  return data as ApiResponse<TrainingAssignment[]>
+}
+
+export async function getTrainingAssignment(id: string) {
+  const { data } = await api.get(`/training/assignments/${id}`)
+  return data.data as TrainingAssignment
+}
+
+export async function createTrainingAssignment(payload: { trainingPlanId?: string; trainingItemId?: string; userId: string; userName?: string; dueDate?: string }) {
+  const { data } = await api.post('/training/assignments', payload)
+  return data.data as TrainingAssignment
+}
+
+export async function updateTrainingAssignment(id: string, payload: Partial<TrainingAssignment>) {
+  const { data } = await api.put(`/training/assignments/${id}`, payload)
+  return data.data as TrainingAssignment
+}
+
+export async function deleteTrainingAssignment(id: string) {
+  await api.delete(`/training/assignments/${id}`)
+}
+
+export async function getTrainingRecords(assignmentId: string) {
+  const { data } = await api.get(`/training/assignments/${assignmentId}/records`)
+  return data.data as TrainingRecord[]
+}
+
+export async function updateTrainingRecord(id: string, payload: Partial<TrainingRecord>) {
+  const { data } = await api.put(`/training/assignments/records/${id}`, payload)
+  return data.data as TrainingRecord
+}
+
+/* ─────────── TRAINING - STATS ─────────── */
+
+export async function getTrainingStats(params?: Record<string, string>) {
+  const { data } = await api.get('/training/stats', { params })
+  return data.data as TrainingStats
 }
 
 export default api

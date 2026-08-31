@@ -1486,3 +1486,118 @@ export interface CustomerComplaint {
   updatedAt: string
   deletedAt: string | null
 }
+
+/* ─────────── TRAINING ─────────── */
+
+export interface TrainingCategory {
+  id: string
+  name: string
+  description: string | null
+  color: string | null
+  sortOrder: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TrainingItem {
+  id: string
+  itemId: string
+  name: string
+  description: string | null
+  categoryId: string | null
+  category: TrainingCategory | null
+  durationMinutes: number | null
+  documentUrl: string | null
+  documentName: string | null
+  videoUrl: string | null
+  videoTitle: string | null
+  thumbnailUrl: string | null
+  tags: string[]
+  status: string
+  createdBy: string | null
+  updatedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TrainingPlanItem {
+  id: string
+  planId: string
+  trainingItemId: string
+  sortOrder: number
+  isRequired: boolean
+  trainingItem: TrainingItem
+}
+
+export interface TrainingPlan {
+  id: string
+  planId: string
+  name: string
+  description: string | null
+  categoryId: string | null
+  category: TrainingCategory | null
+  targetAudience: string | null
+  validityDays: number | null
+  status: string
+  planItems: TrainingPlanItem[]
+  createdBy: string | null
+  updatedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TrainingRecord {
+  id: string
+  assignmentId: string
+  trainingItemId: string
+  trainingItem: TrainingItem
+  userId: string
+  status: string
+  startedAt: string | null
+  completedAt: string | null
+  score: number | null
+  timeSpentMinutes: number | null
+  notes: string | null
+  documentViewed: boolean
+  videoWatched: boolean
+  videoWatchPercent: number
+}
+
+export interface TrainingAssignment {
+  id: string
+  assignmentId: string
+  trainingPlanId: string | null
+  trainingPlan: TrainingPlan | null
+  trainingItemId: string | null
+  trainingItem: TrainingItem | null
+  userId: string
+  userName: string | null
+  assignedBy: string | null
+  assignedByName: string | null
+  dueDate: string | null
+  startedAt: string | null
+  completedAt: string | null
+  status: string
+  progressPercent: number
+  score: number | null
+  notes: string | null
+  certificateUrl: string | null
+  completedByTrainer: boolean
+  trainerName: string | null
+  records: TrainingRecord[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TrainingStats {
+  categories: number
+  items: number
+  plans: number
+  assignments: number
+  completed: number
+  inProgress: number
+  pending: number
+  overdue: number
+  completionRate: number
+}
