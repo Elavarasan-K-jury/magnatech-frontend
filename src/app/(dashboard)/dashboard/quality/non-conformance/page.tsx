@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -12,8 +12,9 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Upload, FileText, X } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { getIncomingInspection, uploadFile } from '@/lib/api'
 
 const STATUS_OPTS = [
   { value: '', label: 'All Status' },
@@ -49,12 +50,13 @@ const DISPOSITION_OPTS = [
 ]
 
 export default function NonConformancePage() {
-  const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport } = useQualityStore()
+  const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport, incomingInspections, fetchIncomingInspections } = useQualityStore()
   const { parts } = useEngineeringStore()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
   const partOpts = useMemo(() => parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` })), [parts])
+  const incomingInspOpts = useMemo(() => incomingInspections.map((i) => ({ value: i.id, label: `${i.inspectionNo} — ${i.partNumber} (${i.supplierName})` })), [incomingInspections])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
@@ -69,12 +71,16 @@ export default function NonConformancePage() {
     partNumber: '', partName: '', batchNumber: '', workOrderId: '',
     description: '', severity: 'major' as 'minor' | 'major' | 'critical', disposition: 'pending' as 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor',
     dispositionApprovedBy: '', dispositionDate: '', dispositionRemarks: '',
-    rootCause: '', status: 'open' as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled', raisedBy: '', raisedDate: new Date().toISOString().slice(0, 10),
+    rootCause: '', rootCausePdf: '', rootCausePdfName: '',
+    status: 'open' as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled', raisedBy: '', raisedDate: new Date().toISOString().slice(0, 10),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { getName } = useFeatureNames()
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+
+  const isIncomingSource = form.source === 'incoming_inspection'
 
   useEffect(() => {
     fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
@@ -83,6 +89,30 @@ export default function NonConformancePage() {
   const filtered = useMemo(() => nonConformanceReports, [nonConformanceReports])
   const totalCount = filtered.length
   const paged = filtered
+
+  const handleIncomingInspectionSelect = useCallback(async (inspectionId: string) => {
+    if (!inspectionId) {
+      setForm((p) => ({ ...p, sourceReferenceId: '', sourceReferenceNo: '', partNumber: '', partName: '', description: '', raisedBy: '' }))
+      return
+    }
+    try {
+      const insp = await getIncomingInspection(inspectionId)
+      if (insp) {
+        const inspData = insp as unknown as { supplierName?: string; orderNumber?: string; quantityRejected?: number; rejectionReason?: string; inspectedBy?: string; partNumber?: string; inspectionNo?: string }
+        setForm((p) => ({
+          ...p,
+          sourceReferenceId: insp.id,
+          sourceReferenceNo: insp.inspectionNo || '',
+          partNumber: insp.partNumber || '',
+          partName: inspData.supplierName || '',
+          description: `Incoming inspection ${insp.inspectionNo} — Supplier: ${inspData.supplierName || 'N/A'}, Order: ${inspData.orderNumber || 'N/A'}, Qty Rejected: ${inspData.quantityRejected ?? 0}, Reason: ${inspData.rejectionReason || 'N/A'}`,
+          raisedBy: inspData.inspectedBy || '',
+        }))
+      }
+    } catch {
+      // silently fail — user can fill manually
+    }
+  }, [])
 
   function validate() {
     const e: Record<string, string> = {}
@@ -114,12 +144,14 @@ export default function NonConformancePage() {
       partNumber: '', partName: '', batchNumber: '', workOrderId: '',
       description: '', severity: 'major' as 'minor' | 'major' | 'critical', disposition: 'pending' as 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor',
       dispositionApprovedBy: '', dispositionDate: '', dispositionRemarks: '',
-      rootCause: '', status: 'open' as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled', raisedBy: '', raisedDate: new Date().toISOString().slice(0, 10),
+      rootCause: '', rootCausePdf: '', rootCausePdfName: '',
+      status: 'open' as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled', raisedBy: '', raisedDate: new Date().toISOString().slice(0, 10),
     })
     setErrors({})
     setEditId(null)
     setMode('create')
     setShowForm(true)
+    fetchIncomingInspections({ limit: '200' })
   }
 
   function openEdit(item: typeof nonConformanceReports[0]) {
@@ -131,6 +163,8 @@ export default function NonConformancePage() {
       severity: item.severity, disposition: item.disposition || 'pending',
       dispositionApprovedBy: item.dispositionApprovedBy || '', dispositionDate: item.dispositionDate?.slice(0, 10) || '',
       dispositionRemarks: item.dispositionRemarks || '', rootCause: item.rootCause || '',
+      rootCausePdf: item.rootCausePdf || '',
+      rootCausePdfName: item.rootCausePdfName || '',
       status: item.status, raisedBy: item.raisedBy || '', raisedDate: item.raisedDate || new Date().toISOString().slice(0, 10),
     })
     setErrors({})
@@ -148,6 +182,8 @@ export default function NonConformancePage() {
       severity: item.severity, disposition: item.disposition || 'pending',
       dispositionApprovedBy: item.dispositionApprovedBy || '', dispositionDate: item.dispositionDate?.slice(0, 10) || '',
       dispositionRemarks: item.dispositionRemarks || '', rootCause: item.rootCause || '',
+      rootCausePdf: item.rootCausePdf || '',
+      rootCausePdfName: item.rootCausePdfName || '',
       status: item.status, raisedBy: item.raisedBy || '', raisedDate: item.raisedDate || new Date().toISOString().slice(0, 10),
     })
     setErrors({})
@@ -164,6 +200,21 @@ export default function NonConformancePage() {
     if (!deleteId) return
     await deleteNonConformanceReport(deleteId)
     setDeleteId(null)
+  }
+
+  async function handleRootCausePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const result = await uploadFile(file)
+      const url = (result as unknown as { url?: string; data?: { url?: string } }).url || (result as unknown as { data?: { url?: string } }).data?.url || ''
+      setForm((p) => ({ ...p, rootCausePdf: url, rootCausePdfName: file.name }))
+    } catch {
+      setErrors((p) => ({ ...p, rootCausePdf: 'Upload failed' }))
+    } finally {
+      setUploading(false)
+    }
   }
 
   const getSeverityColor = (s: string) => s === 'critical' ? 'bg-red-100 text-red-700' : s === 'major' ? 'bg-orange-100 text-orange-700' : 'bg-amber-100 text-amber-700'
@@ -265,8 +316,26 @@ export default function NonConformancePage() {
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="ncrNcNo" label="NC Number" placeholder="Auto-generated" value={form.ncNumber} onChange={(e) => setForm((p) => ({ ...p, ncNumber: e.target.value }))} disabled />
           <Select id="ncrSource" label="Source" options={SOURCE_OPTS.filter(o => o.value)} value={form.source} onChange={(e) => setForm((p) => ({ ...p, source: e.target.value as 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint' }))} error={errors.source} />
-          <Input id="ncrSrcRefId" label="Source Reference ID" placeholder="Optional UUID" value={form.sourceReferenceId} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceId: e.target.value }))} />
-          <Input id="ncrSrcRefNo" label="Source Reference No" placeholder="e.g. II-001" value={form.sourceReferenceNo} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceNo: e.target.value }))} />
+
+          {isIncomingSource && (
+            <SearchableSelect
+              id="ncrIncomingInsp"
+              label="Link Incoming Inspection"
+              entity="inspection"
+              options={incomingInspOpts}
+              placeholder="Search inspection number..."
+              value={form.sourceReferenceId}
+              onChange={handleIncomingInspectionSelect}
+              disabled={mode === 'view'}
+            />
+          )}
+          {!isIncomingSource && (
+            <>
+              <Input id="ncrSrcRefId" label="Source Reference ID" placeholder="Optional UUID" value={form.sourceReferenceId} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceId: e.target.value }))} />
+              <Input id="ncrSrcRefNo" label="Source Reference No" placeholder="e.g. II-001" value={form.sourceReferenceNo} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceNo: e.target.value }))} />
+            </>
+          )}
+
           <SearchableSelect
             id="ncrPartNo"
             label="Part Number"
@@ -277,12 +346,18 @@ export default function NonConformancePage() {
             onChange={(v) => setForm((p) => ({ ...p, partNumber: v }))}
             disabled={mode === 'view'}
           />
-          <Input id="ncrPartName" label="Part Name" placeholder="Optional" value={form.partName} onChange={(e) => setForm((p) => ({ ...p, partName: e.target.value }))} />
-          <Input id="ncrBatch" label="Batch Number" placeholder="Optional" value={form.batchNumber} onChange={(e) => setForm((p) => ({ ...p, batchNumber: e.target.value }))} />
-          <Input id="ncrWO" label="Work Order ID" placeholder="Optional UUID" value={form.workOrderId} onChange={(e) => setForm((p) => ({ ...p, workOrderId: e.target.value }))} />
+          <Input id="ncrPartName" label="Part Name / Supplier" placeholder={isIncomingSource ? 'Auto-filled from inspection' : 'Optional'} value={form.partName} onChange={(e) => setForm((p) => ({ ...p, partName: e.target.value }))} disabled={isIncomingSource && mode !== 'view'} />
+
+          {!isIncomingSource && (
+            <>
+              <Input id="ncrBatch" label="Batch Number" placeholder="Optional" value={form.batchNumber} onChange={(e) => setForm((p) => ({ ...p, batchNumber: e.target.value }))} />
+              <Input id="ncrWO" label="Work Order ID" placeholder="Optional UUID" value={form.workOrderId} onChange={(e) => setForm((p) => ({ ...p, workOrderId: e.target.value }))} />
+            </>
+          )}
+
           <div className="col-span-2">
             <label className="block text-[11px] font-medium text-text-muted mb-1.5">Description *</label>
-            <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder="Describe the non-conformance..." value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
+            <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder={isIncomingSource ? 'Auto-filled from inspection...' : 'Describe the non-conformance...'} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
             {errors.description && <p className="mt-1 text-xs text-error">{errors.description}</p>}
           </div>
           <Select id="ncrSeverity" label="Severity" options={SEVERITY_OPTS.filter(o => o.value)} value={form.severity} onChange={(e) => setForm((p) => ({ ...p, severity: e.target.value as 'minor' | 'major' | 'critical' }))} error={errors.severity} />
@@ -296,9 +371,26 @@ export default function NonConformancePage() {
           <div className="col-span-2">
             <label className="block text-[11px] font-medium text-text-muted mb-1.5">Root Cause Analysis</label>
             <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder="Optional" value={form.rootCause} onChange={(e) => setForm((p) => ({ ...p, rootCause: e.target.value }))} />
+            <div className="mt-2">
+              {form.rootCausePdf ? (
+                <div className="flex items-center gap-2 p-2 bg-surface-secondary rounded-lg">
+                  <FileText className="w-4 h-4 text-primary" />
+                  <a href={form.rootCausePdf} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline truncate max-w-[200px]">{form.rootCausePdfName || 'View PDF'}</a>
+                  {mode !== 'view' && (
+                    <button onClick={() => setForm((p) => ({ ...p, rootCausePdf: '', rootCausePdfName: '' }))} className="ml-auto p-0.5 hover:bg-surface-tertiary rounded"><X className="w-3.5 h-3.5 text-error" /></button>
+                  )}
+                </div>
+              ) : mode !== 'view' && (
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-muted bg-surface-secondary hover:bg-surface-tertiary rounded-lg cursor-pointer transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploading ? 'Uploading...' : 'Upload Root Cause PDF'}
+                  <input type="file" accept=".pdf" className="hidden" onChange={handleRootCausePdfUpload} disabled={uploading} />
+                </label>
+              )}
+            </div>
           </div>
           <Select id="ncrStatus" label="Status" options={STATUS_OPTS.filter(o => o.value)} value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled' }))} />
-          <Input id="ncrRaisedBy" label="Raised By" placeholder="Optional" value={form.raisedBy} onChange={(e) => setForm((p) => ({ ...p, raisedBy: e.target.value }))} />
+          <Input id="ncrRaisedBy" label="Raised By" placeholder={isIncomingSource ? 'Auto-filled from inspection' : 'Optional'} value={form.raisedBy} onChange={(e) => setForm((p) => ({ ...p, raisedBy: e.target.value }))} disabled={isIncomingSource && mode !== 'view'} />
           <Input id="ncrRaisedDate" label="Raised Date" type="date" value={form.raisedDate} onChange={(e) => setForm((p) => ({ ...p, raisedDate: e.target.value }))} />
         </div>
       </SlidePanel>

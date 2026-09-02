@@ -1440,6 +1440,8 @@ export interface NonConformanceReport {
   dispositionDate: string | null
   dispositionRemarks: string | null
   rootCause: string | null
+  rootCausePdf: string | null
+  rootCausePdfName: string | null
   status: 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled'
   raisedBy: string | null
   raisedDate: string | null
