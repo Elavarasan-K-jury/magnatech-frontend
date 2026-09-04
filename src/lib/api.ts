@@ -1,5 +1,5 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
+import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -17,7 +17,7 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 })
 
 api.interceptors.response.use(
-  (res) => res,
+  (res: AxiosResponse) => res,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     if (error.response?.status === 401 && !originalRequest._retry && typeof window !== 'undefined') {
@@ -1469,11 +1469,21 @@ export async function deleteFinalInspection(id: string) {
   await api.delete(`/quality/final-inspections/${id}`)
 }
 
-/* ─────────── QUALITY - FAI REPORTS ─────────── */
+/* ─────────── QUALITY - FAI REPORTS (AS9102 Rev C) ─────────── */
 
 export async function getFaiReports(params?: Record<string, string>) {
   const { data } = await api.get('/quality/fai-reports', { params })
   return data as ApiResponse<FAIReport[]>
+}
+
+export async function getNextFaiNo() {
+  const { data } = await api.get('/quality/fai-reports/next-fai-no')
+  return data.data as { faiNo: string }
+}
+
+export async function getBomIndexParts(productId: string) {
+  const { data } = await api.get('/quality/fai-reports/bom-index-parts', { params: { productId } })
+  return data.data as { indexNo: number; partNumber: string; partName: string; serialNumber: string; fairIdentifier: string; comments: string }[]
 }
 
 export async function getFaiReport(id: string) {
@@ -1481,18 +1491,28 @@ export async function getFaiReport(id: string) {
   return data.data as FAIReport
 }
 
-export async function createFaiReport(payload: { header: Partial<FAIReport>; lines: Partial<FAILine>[] }) {
+export async function createFaiReport(payload: Partial<FAIReport> & { indexParts?: FAIIndexPart[]; materialProcesses?: FAIMaterialProcess[]; characteristics?: FAILine[] }) {
   const { data } = await api.post('/quality/fai-reports', payload)
   return data.data as FAIReport
 }
 
-export async function updateFaiReport(id: string, payload: { header: Partial<FAIReport>; lines: Partial<FAILine>[] }) {
+export async function updateFaiReport(id: string, payload: Partial<FAIReport> & { indexParts?: FAIIndexPart[]; materialProcesses?: FAIMaterialProcess[]; characteristics?: FAILine[] }) {
   const { data } = await api.put(`/quality/fai-reports/${id}`, payload)
   return data.data as FAIReport
 }
 
 export async function deleteFaiReport(id: string) {
   await api.delete(`/quality/fai-reports/${id}`)
+}
+
+export async function exportFaiReportExcel(id: string) {
+  const { data } = await api.get(`/quality/fai-reports/${id}/export/excel`, { responseType: 'blob' })
+  return data
+}
+
+export async function exportFaiReportPdf(id: string) {
+  const { data } = await api.get(`/quality/fai-reports/${id}/export/pdf`, { responseType: 'blob' })
+  return data
 }
 
 /* ─────────── QUALITY - DIMENSION REPORTS ─────────── */
@@ -1730,9 +1750,79 @@ export async function escalateComplaintToNCR(id: string) {
   return data
 }
 
+/* ─────────── QUALITY - PREVENTIVE ACTIONS (NCR) ─────────── */
+
+export async function addNcrPreventiveAction(ncrId: string, payload: Partial<PreventiveAction>) {
+  const { data } = await api.post(`/quality/non-conformance/${ncrId}/preventive-actions`, payload)
+  return data.data as NonConformanceReport
+}
+
+export async function updateNcrPreventiveAction(ncrId: string, actionId: string, payload: Partial<PreventiveAction>) {
+  const { data } = await api.put(`/quality/non-conformance/${ncrId}/preventive-actions/${actionId}`, payload)
+  return data.data as NonConformanceReport
+}
+
+export async function deleteNcrPreventiveAction(ncrId: string, actionId: string) {
+  const { data } = await api.delete(`/quality/non-conformance/${ncrId}/preventive-actions/${actionId}`)
+  return data
+}
+
+/* ─────────── QUALITY - PREVENTIVE ACTIONS (COMPLAINT) ─────────── */
+
+export async function addComplaintPreventiveAction(complaintId: string, payload: Partial<PreventiveAction>) {
+  const { data } = await api.post(`/quality/customer-complaint/${complaintId}/preventive-actions`, payload)
+  return data.data as CustomerComplaint
+}
+
+export async function updateComplaintPreventiveAction(complaintId: string, actionId: string, payload: Partial<PreventiveAction>) {
+  const { data } = await api.put(`/quality/customer-complaint/${complaintId}/preventive-actions/${actionId}`, payload)
+  return data.data as CustomerComplaint
+}
+
+export async function deleteComplaintPreventiveAction(complaintId: string, actionId: string) {
+  const { data } = await api.delete(`/quality/customer-complaint/${complaintId}/preventive-actions/${actionId}`)
+  return data
+}
+
 export async function getQualityStats(params?: Record<string, string>) {
   const { data } = await api.get('/quality/stats', { params })
   return data.data as QualityStats
+}
+
+/* ─────────── QUALITY - 8D REPORTS ─────────── */
+
+export async function getEightDReports(params?: Record<string, string>) {
+  const { data } = await api.get('/quality/8d-reports', { params })
+  return data
+}
+
+export async function getEightDReport(id: string) {
+  const { data } = await api.get(`/quality/8d-reports/${id}`)
+  return data.data as EightDReport
+}
+
+export async function createEightDReport(payload: Partial<EightDReport>) {
+  const { data } = await api.post('/quality/8d-reports', payload)
+  return data.data as EightDReport
+}
+
+export async function updateEightDReport(id: string, payload: Partial<EightDReport>) {
+  const { data } = await api.put(`/quality/8d-reports/${id}`, payload)
+  return data.data as EightDReport
+}
+
+export async function deleteEightDReport(id: string) {
+  await api.delete(`/quality/8d-reports/${id}`)
+}
+
+export async function exportEightDReportExcel(id: string) {
+  const { data } = await api.get(`/quality/8d-reports/${id}/export/excel`, { responseType: 'blob' })
+  return data
+}
+
+export async function exportEightDReportPdf(id: string) {
+  const { data } = await api.get(`/quality/8d-reports/${id}/export/pdf`, { responseType: 'blob' })
+  return data
 }
 
 /* ─────────── TRAINING - CATEGORIES ─────────── */
@@ -1849,6 +1939,32 @@ export async function updateTrainingRecord(id: string, payload: Partial<Training
 export async function getTrainingStats(params?: Record<string, string>) {
   const { data } = await api.get('/training/stats', { params })
   return data.data as TrainingStats
+}
+
+/* ─────────── TRAINING - EXTERNAL ─────────── */
+
+export async function getExternalTrainings(params?: Record<string, string>) {
+  const { data } = await api.get('/training/external-trainings', { params })
+  return data
+}
+
+export async function getExternalTraining(id: string) {
+  const { data } = await api.get(`/training/external-trainings/${id}`)
+  return data.data as ExternalTraining
+}
+
+export async function createExternalTraining(payload: Partial<ExternalTraining>) {
+  const { data } = await api.post('/training/external-trainings', payload)
+  return data.data as ExternalTraining
+}
+
+export async function updateExternalTraining(id: string, payload: Partial<ExternalTraining>) {
+  const { data } = await api.put(`/training/external-trainings/${id}`, payload)
+  return data.data as ExternalTraining
+}
+
+export async function deleteExternalTraining(id: string) {
+  await api.delete(`/training/external-trainings/${id}`)
 }
 
 export default api

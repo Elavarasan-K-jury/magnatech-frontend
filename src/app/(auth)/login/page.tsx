@@ -7,8 +7,6 @@ import { useAuthStore } from '@/store/authStore'
 import { login, otpLogin, otpSend } from '@/lib/api'
 import { LogIn, KeyRound, Mail, Lock, Shield, Send } from 'lucide-react'
 
-const SUPER_ADMIN_EMAIL = 'sanjay.m@jurysoft.com'
-
 export default function LoginPage() {
   const router = useRouter()
   const setAuth = useAuthStore((s) => s.setAuth)
@@ -17,7 +15,7 @@ export default function LoginPage() {
   const [sendingOtp, setSendingOtp] = useState(false)
   const [otpSent, setOtpSent] = useState(false)
   const [error, setError] = useState('')
-  const [form, setForm] = useState({ email: SUPER_ADMIN_EMAIL, password: '', otp: '' })
+  const [form, setForm] = useState({ email: '', password: '', otp: '' })
 
   async function handleSendOtp() {
     if (!form.email) return

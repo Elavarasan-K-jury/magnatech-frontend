@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint } from '@/types'
+import type { QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport } from '@/types'
 import * as api from '@/lib/api'
 
 interface QualityStore {
@@ -8,7 +8,6 @@ interface QualityStore {
   inprocessInspections: InprocessInspection[]
   finalInspections: FinalInspection[]
   faiReports: FAIReport[]
-  faiLines: FAILine[]
   dimensionReports: DimensionReport[]
   dimensionLines: DimensionLine[]
   instruments: Instrument[]
@@ -16,6 +15,7 @@ interface QualityStore {
   calibrationHistory: CalibrationHistory[]
   nonConformanceReports: NonConformanceReport[]
   customerComplaints: CustomerComplaint[]
+  eightDReports: EightDReport[]
   loading: boolean
 
   fetchQualityPlans: (params?: Record<string, string>) => Promise<void>
@@ -46,8 +46,8 @@ interface QualityStore {
   updateFinalInspection: (id: string, data: Partial<FinalInspection>) => Promise<void>
   deleteFinalInspection: (id: string) => Promise<void>
 
-  addFAIReport: (data: { header: Omit<FAIReport, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<FAILine, 'id' | 'faiReportId'>[] }) => Promise<FAIReport>
-  updateFAIReport: (id: string, data: { header: Partial<FAIReport>; lines: Omit<FAILine, 'id' | 'faiReportId'>[] }) => Promise<void>
+  addFAIReport: (data: Partial<FAIReport> & { indexParts?: FAIIndexPart[]; materialProcesses?: FAIMaterialProcess[]; characteristics?: FAILine[] }) => Promise<FAIReport>
+  updateFAIReport: (id: string, data: Partial<FAIReport> & { indexParts?: FAIIndexPart[]; materialProcesses?: FAIMaterialProcess[]; characteristics?: FAILine[] }) => Promise<void>
   deleteFAIReport: (id: string) => Promise<void>
 
   addDimensionReport: (data: { header: Omit<DimensionReport, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<DimensionLine, 'id' | 'dimensionReportId'>[] }) => Promise<DimensionReport>
@@ -65,14 +65,27 @@ interface QualityStore {
   fetchNonConformanceReports: (params?: Record<string, string>) => Promise<void>
   fetchCustomerComplaints: (params?: Record<string, string>) => Promise<void>
 
-  addNonConformanceReport: (data: Partial<NonConformanceReport>) => Promise<NonConformanceReport>
+  addNonConformanceReport: (data: Partial<NonConformanceReport> & Record<string, unknown>) => Promise<NonConformanceReport>
   updateNonConformanceReport: (id: string, data: Partial<NonConformanceReport>) => Promise<void>
   deleteNonConformanceReport: (id: string) => Promise<void>
 
-  addCustomerComplaint: (data: Partial<CustomerComplaint>) => Promise<CustomerComplaint>
+  addCustomerComplaint: (data: Partial<CustomerComplaint> & Record<string, unknown>) => Promise<CustomerComplaint>
   updateCustomerComplaint: (id: string, data: Partial<CustomerComplaint>) => Promise<void>
   deleteCustomerComplaint: (id: string) => Promise<void>
   escalateComplaintToNCR: (id: string) => Promise<void>
+
+  addNcrPreventiveAction: (ncrId: string, data: any) => Promise<void>
+  updateNcrPreventiveAction: (ncrId: string, actionId: string, data: any) => Promise<void>
+  deleteNcrPreventiveAction: (ncrId: string, actionId: string) => Promise<void>
+
+  addComplaintPreventiveAction: (complaintId: string, data: any) => Promise<void>
+  updateComplaintPreventiveAction: (complaintId: string, actionId: string, data: any) => Promise<void>
+  deleteComplaintPreventiveAction: (complaintId: string, actionId: string) => Promise<void>
+
+  fetchEightDReports: (params?: Record<string, string>) => Promise<void>
+  addEightDReport: (data: Partial<EightDReport>) => Promise<EightDReport>
+  updateEightDReport: (id: string, data: Partial<EightDReport>) => Promise<void>
+  deleteEightDReport: (id: string) => Promise<void>
 }
 
 export const useQualityStore = create<QualityStore>((set) => ({
@@ -81,7 +94,6 @@ export const useQualityStore = create<QualityStore>((set) => ({
   inprocessInspections: [],
   finalInspections: [],
   faiReports: [],
-  faiLines: [],
   dimensionReports: [],
   dimensionLines: [],
   instruments: [],
@@ -89,6 +101,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
   calibrationHistory: [],
   nonConformanceReports: [],
   customerComplaints: [],
+  eightDReports: [],
   loading: false,
 
   fetchQualityPlans: async (params) => {
@@ -109,7 +122,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
   },
   fetchFaiReports: async (params) => {
     const res = await api.getFaiReports(params)
-    set({ faiReports: res.data as FAIReport[], faiLines: [] })
+    set({ faiReports: res.data as FAIReport[] })
   },
   fetchDimensionReports: async (params) => {
     const res = await api.getDimensionReports(params)
@@ -185,17 +198,17 @@ export const useQualityStore = create<QualityStore>((set) => ({
   },
 
   addFAIReport: async (data) => {
-    const record = await api.createFaiReport(data as any)
-    set((s) => ({ faiReports: [...s.faiReports, record], faiLines: [...s.faiLines, ...((record as any).lines || [])] }))
+    const record = await api.createFaiReport(data)
+    set((s) => ({ faiReports: [record, ...s.faiReports] }))
     return record
   },
   updateFAIReport: async (id, data) => {
-    const record = await api.updateFaiReport(id, data as any)
+    const record = await api.updateFaiReport(id, data)
     set((s) => ({ faiReports: s.faiReports.map((r) => (r.id === id ? record : r)) }))
   },
   deleteFAIReport: async (id) => {
     await api.deleteFaiReport(id)
-    set((s) => ({ faiReports: s.faiReports.filter((r) => r.id !== id), faiLines: s.faiLines.filter((l) => l.faiReportId !== id) }))
+    set((s) => ({ faiReports: s.faiReports.filter((r) => r.id !== id) }))
   },
 
   addDimensionReport: async (data) => {
@@ -297,5 +310,49 @@ export const useQualityStore = create<QualityStore>((set) => ({
       customerComplaints: s.customerComplaints.map((c) => (c.id === id ? result.complaint : c)),
       nonConformanceReports: [result.ncr, ...s.nonConformanceReports],
     }))
+  },
+
+  addNcrPreventiveAction: async (ncrId, data) => {
+    const updated = await api.addNcrPreventiveAction(ncrId, data)
+    set((s) => ({ nonConformanceReports: s.nonConformanceReports.map((n) => (n.id === ncrId ? updated : n)) }))
+  },
+  updateNcrPreventiveAction: async (ncrId, actionId, data) => {
+    const updated = await api.updateNcrPreventiveAction(ncrId, actionId, data)
+    set((s) => ({ nonConformanceReports: s.nonConformanceReports.map((n) => (n.id === ncrId ? updated : n)) }))
+  },
+  deleteNcrPreventiveAction: async (ncrId, actionId) => {
+    const updated = await api.deleteNcrPreventiveAction(ncrId, actionId)
+    set((s) => ({ nonConformanceReports: s.nonConformanceReports.map((n) => (n.id === ncrId ? updated : n)) }))
+  },
+
+  addComplaintPreventiveAction: async (complaintId, data) => {
+    const updated = await api.addComplaintPreventiveAction(complaintId, data)
+    set((s) => ({ customerComplaints: s.customerComplaints.map((c) => (c.id === complaintId ? updated : c)) }))
+  },
+  updateComplaintPreventiveAction: async (complaintId, actionId, data) => {
+    const updated = await api.updateComplaintPreventiveAction(complaintId, actionId, data)
+    set((s) => ({ customerComplaints: s.customerComplaints.map((c) => (c.id === complaintId ? updated : c)) }))
+  },
+  deleteComplaintPreventiveAction: async (complaintId, actionId) => {
+    const updated = await api.deleteComplaintPreventiveAction(complaintId, actionId)
+    set((s) => ({ customerComplaints: s.customerComplaints.map((c) => (c.id === complaintId ? updated : c)) }))
+  },
+
+  fetchEightDReports: async (params) => {
+    const res = await api.getEightDReports(params)
+    set({ eightDReports: res.data as EightDReport[] })
+  },
+  addEightDReport: async (data) => {
+    const record = await api.createEightDReport(data as Partial<EightDReport>)
+    set((s) => ({ eightDReports: [record, ...s.eightDReports] }))
+    return record
+  },
+  updateEightDReport: async (id, data) => {
+    const record = await api.updateEightDReport(id, data)
+    set((s) => ({ eightDReports: s.eightDReports.map((r) => (r.id === id ? record : r)) }))
+  },
+  deleteEightDReport: async (id) => {
+    await api.deleteEightDReport(id)
+    set((s) => ({ eightDReports: s.eightDReports.filter((r) => r.id !== id) }))
   },
 }))

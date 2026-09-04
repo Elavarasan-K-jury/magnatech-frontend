@@ -33,7 +33,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
   loadFromProfile: async () => {
     try {
-      const profile = await getMe()
+      const profile: any = await getMe()
       const mode = (profile.themeMode as ThemeMode) || 'dark'
       const color = (profile.themeColor as ThemeColor) || 'gold'
       applyTheme(mode, color)

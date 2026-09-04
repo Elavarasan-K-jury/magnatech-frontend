@@ -21,7 +21,9 @@ interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>
 export function Select({ label, error, options, placeholder, className, id, value, disabled, onChange }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(-1)
+  const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
 
   const isDisabled = disabled
   const selected = options.find((o) => o.value === value)
@@ -31,12 +33,41 @@ export function Select({ label, error, options, placeholder, className, id, valu
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        const target = e.target as Node
+        if (buttonRef.current && buttonRef.current.contains(target)) return
         setOpen(false)
       }
     }
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    function reposition() {
+      if (!buttonRef.current) return
+      const rect = buttonRef.current.getBoundingClientRect()
+      const viewportH = window.innerHeight
+      const spaceBelow = viewportH - rect.bottom - 8
+      const spaceAbove = rect.top - 8
+      const desiredHeight = Math.min(240, options.length * 40 + (placeholder ? 40 : 0) + 8)
+      const useAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow
+      const maxHeight = Math.max(120, useAbove ? spaceAbove : spaceBelow)
+      setMenuStyle({
+        top: useAbove ? rect.top - Math.min(desiredHeight, maxHeight) - 4 : rect.bottom + 4,
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+      })
+    }
+    reposition()
+    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, true)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, true)
+    }
+  }, [open, options.length, placeholder])
 
   function pick(v: string) {
     onChange?.({ target: { value: v } } as unknown as React.ChangeEvent<HTMLSelectElement>)
@@ -87,8 +118,10 @@ export function Select({ label, error, options, placeholder, className, id, valu
       <div className="relative">
         <button
           type="button"
+          ref={buttonRef}
           id={id}
           aria-expanded={open}
+          aria-haspopup="listbox"
           disabled={isDisabled}
           onClick={() => { if (!isDisabled) { setOpen((o) => !o); setHighlight(-1) } }}
           onKeyDown={onKeyDown}
@@ -103,8 +136,12 @@ export function Select({ label, error, options, placeholder, className, id, valu
           <span className={cn('block truncate pr-6', displayValue ? '' : 'text-text-muted/60')}>{displayValue || placeholder || 'Select...'}</span>
           <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
         </button>
-        {open && !isDisabled && (
-          <ul className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-border bg-surface-muted shadow-lg py-1" role="listbox">
+        {open && !isDisabled && menuStyle && (
+          <ul
+            className="fixed z-[100] overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg py-1"
+            style={{ top: menuStyle.top, left: menuStyle.left, width: menuStyle.width, maxHeight: menuStyle.maxHeight }}
+            role="listbox"
+          >
             {placeholder && (
               <li>
                 <button

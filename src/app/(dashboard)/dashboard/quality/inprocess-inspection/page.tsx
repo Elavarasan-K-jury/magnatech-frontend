@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
@@ -20,14 +21,14 @@ import { useFeatureNames } from '@/hooks/useFeatureNames'
 interface FormData {
   inspectionNo: string; date: string; operationDetail: string
   partNumber: string; qpRef: string; inspectedBy: string; batchId: string; batchNumber: string
-  productNo: string
+  productNo: string; customerName: string; orderNumber: string; workOrderId: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   inspectionNo: '', date: '', operationDetail: '',
   partNumber: '', qpRef: '', inspectedBy: '', batchId: '', batchNumber: '',
-  productNo: '',
+  productNo: '', customerName: '', orderNumber: '', workOrderId: '',
 }
 
 const draftOpts = [
@@ -40,10 +41,11 @@ export default function InprocessInspectionPage() {
   const { inprocessInspections, qualityPlans, addInprocessInspection, updateInprocessInspection, deleteInprocessInspection, fetchQualityPlans, fetchInprocessInspections } = useQualityStore()
   const { batches, fetchBatches } = useProductionStore()
   const { products, parts, fetchProducts, fetchParts } = useEngineeringStore()
+  const { workOrders, fetchWorkOrders } = useSalesStore()
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts() }, [])
+  useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchId, setSelectedBatchId] = useState('')
@@ -212,6 +214,8 @@ export default function InprocessInspectionPage() {
       partNumber: item.partNumber || plan?.productPartNo || '', qpRef: item.qpRef || '',
       inspectedBy: item.inspectedBy || '', batchId: item.batchId || '', batchNumber: item.batchNumber || '',
       productNo: item.partNumber || plan?.productPartNo || '',
+      customerName: (item as any).customerName || '', orderNumber: (item as any).orderNumber || '',
+      workOrderId: (item as any).workOrderId || '',
     })
     setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
@@ -281,6 +285,8 @@ export default function InprocessInspectionPage() {
       partNumber: form.partNumber || null, qpRef: form.qpRef || null,
       batchId: form.batchId || null, batchNumber: form.batchNumber || null,
       inspectedBy: form.inspectedBy || null,
+      customerName: form.customerName || null, orderNumber: form.orderNumber || null,
+      workOrderId: form.workOrderId || null,
       status: statusFlag, lines,
     }
     try {
@@ -426,7 +432,19 @@ export default function InprocessInspectionPage() {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <div className="col-span-2">
               <SearchableSelect id="ipiProduct" entity="product" options={productOpts} placeholder="Search and select product..." value={form.productNo} onChange={(no) => {
-                setForm((prev) => ({ ...prev, productNo: no, qpRef: '', batchId: '', batchNumber: '', partNumber: no || '', operationDetail: '' }))
+                const prod = products.find((p) => p.productNo === no)
+                const prodBatches = batches.filter((b) => b.productNo === no)
+                const firstBatch = prodBatches[0]
+                const prodPlans = qualityPlans.filter((q) => q.productPartNo === no)
+                const firstPlan = prodPlans[0]
+                setForm((prev) => ({
+                  ...prev,
+                  productNo: no, partNumber: no || '',
+                  customerName: (prod as any)?.sourceCustomer || '', orderNumber: (prod as any)?.sourceOrderNumber || '',
+                  batchId: firstBatch?.id || '', batchNumber: firstBatch?.batchNumber || '',
+                  workOrderId: firstBatch?.workOrderId || '',
+                  qpRef: firstPlan?.planId || '', operationDetail: firstPlan?.processName || '',
+                }))
                 setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
               }} disabled={!editing} />
               {form.productNo && procOpts.length === 0 && <p className="mt-1 text-xs text-warning">No processes left to inspect for this product — all batches of its processes are already inspected.</p>}
@@ -439,18 +457,18 @@ export default function InprocessInspectionPage() {
                   qpRef: q?.planId || '',
                   partNumber: q?.productPartNo || prev.partNumber,
                   operationDetail: q?.processName || '',
-                  batchId: '', batchNumber: '',
+                  batchId: '', batchNumber: '', workOrderId: '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
               }} disabled={!editing} />
             ) : (
-              <Input id="ipiProc" label="Process" placeholder="Select a product to load processes" disabled value={form.operationDetail} />
+              <Input id="ipiProc" label="Process" placeholder="Auto-filled from batch" disabled value={form.operationDetail} />
             )}
             {selectedPlan ? (
               panelBatchOpts.length > 0 ? (
                 <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="Batches under this process (already-inspected hidden)..." value={form.batchId} onChange={(e) => {
                   const b = batches.find((x) => x.id === e.target.value)
-                  setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '' }))
+                  setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '', workOrderId: b?.workOrderId || '', operationDetail: b?.processName || prev.operationDetail }))
                   setSerialInput(''); setSerialError(''); setFormError('')
                 }} disabled={!editing} />
               ) : (
@@ -461,8 +479,9 @@ export default function InprocessInspectionPage() {
             )}
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
-            <Input id="ipiPart" label="Product / Part" placeholder="Auto-filled from quality plan" disabled value={form.partNumber} />
-            <Input id="ipiOp" label="Process" placeholder="Auto-filled from quality plan" disabled value={form.operationDetail} />
+            <Input id="ipiCustomer" label="Customer" placeholder="Auto-filled from product" disabled value={form.customerName} />
+            <Input id="ipiOrderNo" label="Order Number" placeholder="Auto-filled from product" disabled value={form.orderNumber} />
+            <Input id="ipiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
           </div>
 

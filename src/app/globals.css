@@ -199,3 +199,11 @@ body {
 /* Ocean */
 [data-color="ocean"] { --color-primary: #06B6D4; --color-primary-hover: #0891B2; --color-sidebar-active: #06B6D4; --primary: #06B6D4; --primary-hover: #0891B2; --sidebar-active: #06B6D4; }
 [data-color="ocean"][data-theme="light"] { --color-primary: #0891B2; --color-primary-hover: #0E7490; --color-sidebar-active: #0891B2; --primary: #0891B2; --primary-hover: #0E7490; --sidebar-active: #0891B2; }
+
+@keyframes slideInRight {
+  from { transform: translateX(120%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.animate-slide-in-right {
+  animation: slideInRight 0.2s ease-out;
+}

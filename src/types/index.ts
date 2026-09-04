@@ -1190,28 +1190,68 @@ export interface FinalInspection {
   updatedAt: string
 }
 
+export interface FAIIndexPart {
+  id?: string
+  indexNo: number | null
+  partNumber: string | null
+  partName: string | null
+  serialNumber: string | null
+  fairIdentifier: string | null
+  comments: string | null
+}
+
+export interface FAIMaterialProcess {
+  id?: string
+  lineNo: number | null
+  materialProcessName: string | null
+  specRevNumber: string | null
+  supplierName: string | null
+  supplierCode: string | null
+  certOfConformanceNo: string | null
+  functionalTestReq: boolean | null
+}
+
 export interface FAILine {
-  id: string
-  faiReportId: string
-  characteristicNo: string
-  characteristicDesc: string
-  specification: string | null
-  tolerance: string | null
-  actualValue: string | null
-  instrumentUsed: string | null
-  result: string
+  id?: string
+  charNo: number | null
+  referenceLocation: string | null
+  characteristicDesignator: string | null
+  engineeringRequirement: string | null
+  upperTol: string | null
+  lowerTol: string | null
+  actualData: string | null
+  result: string | null
+  inspectionMethod: string | null
 }
 
 export interface FAIReport {
   id: string
   faiNo: string
-  date: string | null
-  partNumber: string
-  revision: string | null
-  workOrderBatchNumber: string | null
-  preparedBy: string | null
-  overallStatus: string
-  remarks: string | null
+  status: string
+  productNumber: string | null
+  productName: string | null
+  serialNumber: string | null
+  fairIdentifier: string | null
+  productRevision: string | null
+  drawingNumber: string | null
+  drawingRev: string | null
+  crossRefEco: string | null
+  manufacturingOrg: string | null
+  poNumber: string | null
+  detailAssyFai: string | null
+  materialType: string | null
+  customerName: string | null
+  reasonForFai: string | null
+  programProject: string | null
+  preparedByName: string | null
+  preparedByDate: string | null
+  reviewedByName: string | null
+  reviewedByDate: string | null
+  customerApprovedName: string | null
+  customerApprovedDate: string | null
+  indexParts: FAIIndexPart[]
+  materialProcesses: FAIMaterialProcess[]
+  characteristics: FAILine[]
   createdAt: string
   updatedAt: string
 }
@@ -1449,6 +1489,7 @@ export interface NonConformanceReport {
   updatedAt: string
   deletedAt: string | null
   capaRecords?: CAPARecord[]
+  preventiveActions?: PreventiveAction[]
 }
 
 export interface CAPARecord {
@@ -1467,6 +1508,21 @@ export interface CAPARecord {
   deletedAt: string | null
 }
 
+export interface PreventiveAction {
+  id: string
+  ncrId: string | null
+  complaintId: string | null
+  teamMember: string | null
+  whatToChange: string | null
+  targetDate: string | null
+  remarks: string | null
+  status: 'pending' | 'done'
+  doneDate: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface CustomerComplaint {
   id: string
   complaintNumber: string
@@ -1474,6 +1530,7 @@ export interface CustomerComplaint {
   customerName: string | null
   saleInvoiceId: string | null
   workOrderId: string | null
+  batchNumber: string | null
   partNumber: string
   partName: string | null
   complaintDate: string
@@ -1483,7 +1540,101 @@ export interface CustomerComplaint {
   rmaRequired: boolean
   rmaNumber: string | null
   status: 'open' | 'under_investigation' | 'ncr_raised' | 'resolved' | 'closed'
+  approvedRemarks: string | null
+  approvedBy: string | null
+  approvedDate: string | null
   ncrId: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+  preventiveActions?: PreventiveAction[]
+}
+
+/* ─────────── 8D REPORT ─────────── */
+
+export interface EightDTeamMember {
+  id?: string
+  reportId?: string
+  employeeId: string | null
+  employeeName: string | null
+  role: string | null
+  department: string | null
+}
+
+export interface EightDIcaAction {
+  id?: string
+  reportId?: string
+  actionText: string | null
+}
+
+export interface EightDWhyRow {
+  id?: string
+  reportId?: string
+  whyText: string | null
+  rootCause: string | null
+}
+
+export interface EightDCorrectiveAction {
+  id?: string
+  reportId?: string
+  responsible: string | null
+  action: string | null
+  targetDate: string | null
+  remarks: string | null
+}
+
+export interface EightDSimilarProcess {
+  id?: string
+  reportId?: string
+  productId: string | null
+  productNumber: string | null
+  productName: string | null
+  processName: string | null
+}
+
+export interface EightDReport {
+  id: string
+  reportNo: string
+  productId: string | null
+  productNumber: string | null
+  productName: string | null
+  customerName: string | null
+  customerPoNumber: string | null
+  productRevision: string | null
+  drawingNumber: string | null
+  drawingRev: string | null
+  dateOfComplaint: string | null
+  targetClosureDate: string | null
+  quantityAffected: number | null
+  defectDescription: string | null
+  problemWhere: string | null
+  problemWhen: string | null
+  defectCategory: 'dimensional' | 'visual' | 'functional' | null
+  icaVerifiedBy: string | null
+  icaVerifiedDate: string | null
+  icaEffective: boolean | null
+  occurrenceRootCause: string | null
+  escapeRootCause: string | null
+  actionImplemented: boolean | null
+  actionImplementedDate: string | null
+  effectivenessVerified: boolean | null
+  effectivenessVerifiedDate: string | null
+  controlPlanUpdated: boolean | null
+  controlPlanRevNo: string | null
+  pfmeaUpdated: boolean | null
+  pfmeaRevNo: string | null
+  verifiedBySqe: string | null
+  sqeVerifiedDate: string | null
+  documentsUpdated: string[] | null
+  allSectionsCompleted: boolean | null
+  approvedBy: string | null
+  dateOfClosure: string | null
+  status: 'draft' | 'in_progress' | 'pending_verification' | 'closed'
+  teamMembers?: EightDTeamMember[]
+  icaActions?: EightDIcaAction[]
+  whyRows?: EightDWhyRow[]
+  correctiveActions?: EightDCorrectiveAction[]
+  similarProcesses?: EightDSimilarProcess[]
   createdAt: string
   updatedAt: string
   deletedAt: string | null
@@ -1602,4 +1753,51 @@ export interface TrainingStats {
   pending: number
   overdue: number
   completionRate: number
+}
+
+export interface ExternalTrainingFaculty {
+  userId?: string | null
+  employeeCode?: string | null
+  name: string
+  organization?: string | null
+  designation?: string | null
+  email?: string | null
+  contact?: string | null
+}
+
+export type ExternalTrainingResult = 'pass' | 'fail' | 'absent'
+
+export interface ExternalTrainingAttendee {
+  userId?: string | null
+  employeeCode?: string | null
+  name: string
+  department?: string | null
+  designation?: string | null
+  email?: string | null
+  score?: number | null
+  result?: ExternalTrainingResult | null
+}
+
+export interface ExternalTraining {
+  id: string
+  topic: string
+  trainingDate: string
+  durationHours: number | null
+  faculties: ExternalTrainingFaculty[] | null
+  attendees: ExternalTrainingAttendee[] | null
+  evaluationMethod: string | null
+  scoringEthos: string | null
+  score: number | null
+  passingScore: number | null
+  effectiveness: 'excellent' | 'good' | 'average' | 'poor' | null
+  evaluatedBy: string | null
+  remarks: string | null
+  certificateIssuedBy: string | null
+  certificateUrl: string | null
+  certificateFileName: string | null
+  status: 'scheduled' | 'completed' | 'cancelled'
+  createdBy: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
 }

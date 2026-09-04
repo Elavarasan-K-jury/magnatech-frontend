@@ -1,364 +1,565 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { Card, CardContent, CardHeader } from '@/components/ui/Card'
+import { Card, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
-import type { FAIReport } from '@/types'
-import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType } from 'lucide-react'
+import { exportFaiReportExcel, exportFaiReportPdf } from '@/lib/api'
+import { toast } from '@/components/ui/Toast'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import type { FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine } from '@/types'
 
-interface LineForm {
-  key: string; characteristicNo: string; characteristicDesc: string
-  specification: string; tolerance: string; actualValue: string; instrumentUsed: string; result: string
-}
-
-interface FormData {
-  faiNo: string; date: string; partNumber: string; revision: string
-  workOrderBatchNumber: string; preparedBy: string; overallStatus: string; remarks: string; lines: LineForm[]
-}
-
-type Errors = Record<string, string>
-
-const emptyLine = (): LineForm => ({
-  key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-  characteristicNo: '', characteristicDesc: '', specification: '',
-  tolerance: '', actualValue: '', instrumentUsed: '', result: 'Pass',
-})
-
-const emptyForm: FormData = {
-  faiNo: '', date: '', partNumber: '', revision: '',
-  workOrderBatchNumber: '', preparedBy: '', overallStatus: 'Approved', remarks: '', lines: [emptyLine()],
-}
-
-const statusOpts = [
-  { value: 'Approved', label: 'Approved' },
-  { value: 'Rejected', label: 'Rejected' },
-  { value: 'Conditional', label: 'Conditional' },
+const STATUS_OPTIONS = [
+  { value: '', label: 'All Statuses' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'step1_complete', label: 'Step 1 Complete' },
+  { value: 'step2_complete', label: 'Step 2 Complete' },
+  { value: 'step3_complete', label: 'Step 3 Complete' },
+  { value: 'submitted', label: 'Submitted' },
+  { value: 'approved', label: 'Approved' },
 ]
 
-const lineResultOpts = [
-  { value: 'Pass', label: 'Pass' },
-  { value: 'Fail', label: 'Fail' },
+const DETAIL_ASSY_OPTIONS = [
+  { value: 'detail', label: 'Detail' },
+  { value: 'assy', label: 'Assembly' },
 ]
+
+const RESULT_OPTIONS = [
+  { value: '', label: 'Select' },
+  { value: 'pass', label: 'Pass' },
+  { value: 'fail', label: 'Fail' },
+  { value: 'na', label: 'N/A' },
+]
+
+function makeIndexPart(idx: number): FAIIndexPart {
+  return { indexNo: idx, partNumber: null, partName: null, serialNumber: null, fairIdentifier: null, comments: null }
+}
+
+function makeMaterialProcess(lineNo: number): FAIMaterialProcess {
+  return { lineNo, materialProcessName: null, specRevNumber: null, supplierName: null, supplierCode: null, certOfConformanceNo: null, functionalTestReq: false }
+}
+
+function makeCharacteristic(charNo: number): FAILine {
+  return { charNo, referenceLocation: null, characteristicDesignator: null, engineeringRequirement: null, upperTol: null, lowerTol: null, actualData: null, result: null, inspectionMethod: null }
+}
+
+const STEPS = ['Form 1 — Part Number Accountability', 'Form 2 — Product Accountability', 'Form 3 — Characteristic Accountability']
+
+function SectionBox({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-4 border border-border rounded-lg overflow-hidden bg-surface">
+      <div className="px-4 py-2 bg-secondary/15 text-secondary border-b border-border">
+        <span className="text-xs font-semibold tracking-wide uppercase">{title}</span>
+      </div>
+      <div className="p-4">{children}</div>
+    </div>
+  )
+}
+
+function statusBadge(status: string) {
+  const map: Record<string, string> = {
+    draft: 'bg-surface-muted text-text-muted border border-border',
+    step1_complete: 'bg-secondary/20 text-secondary',
+    step2_complete: 'bg-secondary/20 text-secondary',
+    step3_complete: 'bg-secondary/20 text-secondary',
+    submitted: 'bg-warning/20 text-warning',
+    approved: 'bg-success/20 text-success',
+  }
+  return map[status] || 'bg-surface-muted text-text-muted'
+}
 
 export default function FAIReportPage() {
-  const { faiReports, faiLines, instruments, addFAIReport, updateFAIReport, deleteFAIReport, fetchFaiReports, fetchInstruments } = useQualityStore()
-  const { parts, fetchParts } = useEngineeringStore()
-  const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchParts(); fetchWorkOrders(); fetchFaiReports(); fetchInstruments() }, [])
+  const { faiReports, fetchFaiReports, addFAIReport, updateFAIReport, deleteFAIReport } = useQualityStore()
+  const { products, fetchProducts, boms, fetchBoms } = useEngineeringStore()
+  const { customers, fetchCustomers } = useSalesStore()
+
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [showForm, setShowForm] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
-  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
-  const [errors, setErrors] = useState<Errors>({})
+  const [statusFilter, setStatusFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [openPanel, setOpenPanel] = useState<'create' | 'edit' | 'view' | null>(null)
+  const [editingReport, setEditingReport] = useState<FAIReport | null>(null)
+  const [step, setStep] = useState(0)
+  const [saving, setSaving] = useState(false)
 
-  const { getName } = useFeatureNames()
+  const [form, setForm] = useState({
+    productNumber: '', productName: '', serialNumber: '', fairIdentifier: '',
+    productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '',
+    manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '',
+    customerName: '', reasonForFai: '', programProject: '',
+    preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '',
+    customerApprovedName: '', customerApprovedDate: '',
+  })
+  const [indexParts, setIndexParts] = useState<FAIIndexPart[]>([])
+  const [materialProcesses, setMaterialProcesses] = useState<FAIMaterialProcess[]>([])
+  const [characteristics, setCharacteristics] = useState<FAILine[]>([])
 
-  const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
-  const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: `${w.workOrderBatchNumber} - ${w.partNumberName || ''}` }))
-  const instOpts = instruments.map((i) => ({ value: i.instrumentId, label: `${i.instrumentId} - ${i.instrumentName}` }))
+  useEffect(() => { fetchFaiReports(); fetchProducts(); fetchCustomers() }, [])
 
-  const tableRows = useMemo(() => {
-    if (!faiReports.length || !faiLines.length) return []
-    const rows: (FAIReport & { line: typeof faiLines[0] | null })[] = []
-    faiReports.forEach((r) => {
-      const lines = faiLines.filter((l) => l.faiReportId === r.id)
-      if (lines.length > 0) {
-        lines.forEach((l) => rows.push({ ...r, line: l }))
-      } else {
-        rows.push({ ...r, line: null })
-      }
-    })
-    return rows
-  }, [faiReports, faiLines])
+  // Auto-populate index parts from BOM when boms change and we're in create mode
+  useEffect(() => {
+    if (openPanel === 'create' && boms.length > 0 && form.productNumber) {
+      const parts = boms.map((b, i) => ({
+        indexNo: i + 1,
+        partNumber: b.componentPartNo || '',
+        partName: b.componentPartName || '',
+        serialNumber: '',
+        fairIdentifier: '',
+        comments: '',
+      }))
+      setIndexParts(parts)
+    }
+  }, [boms])
+
+  const productMap = useMemo(() => {
+    const m: Record<string, { productName: string; customerName: string; revision: string; drawingNo: string; drawingRevision: string }> = {}
+    products.forEach((p: any) => { m[p.productNo || p.partNumber || p.id] = { productName: p.productName || p.name || '', customerName: p.sourceCustomer || p.customerName || '', revision: p.revision || '', drawingNo: p.drawingNo || '', drawingRevision: p.drawingRevision || '' } })
+    return m
+  }, [products])
 
   const filtered = useMemo(() => {
-    const q = search.toLowerCase()
-    return tableRows.filter(
-      (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
-        (!q ||
-          r.faiNo.toLowerCase().includes(q) ||
-          r.partNumber.toLowerCase().includes(q) ||
-          (r.line?.characteristicDesc || '').toLowerCase().includes(q))
-    )
-  }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd])
+    let list = faiReports
+    if (search) {
+      const q = search.toLowerCase()
+      list = list.filter((r) => r.faiNo?.toLowerCase().includes(q) || r.productNumber?.toLowerCase().includes(q) || r.serialNumber?.toLowerCase().includes(q))
+    }
+    if (statusFilter) list = list.filter((r) => r.status === statusFilter)
+    return list
+  }, [faiReports, search, statusFilter])
 
-  function validate(): Errors {
-    const e: Errors = {}
-    if (!form.faiNo.trim()) e.faiNo = 'FAI No is required'
-    if (!form.date.trim()) e.date = 'Date is required'
-    if (!form.partNumber.trim()) e.partNumber = 'Part Number is required'
-    const lineErrors: string[] = []
-    form.lines.forEach((line, i) => {
-      if (!line.characteristicDesc.trim()) lineErrors.push(`Line ${i + 1}: Characteristic Description is required`)
-    })
-    if (lineErrors.length > 0) e.lines = lineErrors.join('; ')
-    return e
+  const paged = useMemo(() => {
+    const start = (page - 1) * 20
+    return filtered.slice(start, start + 20)
+  }, [filtered, page])
+
+  function handleProductSelect(productNumber: string) {
+    const p = productMap[productNumber]
+    setForm((f) => ({
+      ...f,
+      productNumber,
+      productName: p?.productName || '',
+      customerName: p?.customerName || f.customerName,
+      productRevision: p?.revision || '',
+      drawingNumber: p?.drawingNo || '',
+      drawingRev: p?.drawingRevision || '',
+    }))
+    // Fetch BOM for this product and populate index parts
+    const productId = products.find((pr: any) => (pr.productNo || pr.partNumber || pr.id) === productNumber)?.id
+    if (productId) {
+      fetchBoms({ productPartId: productId })
+    }
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, lines: [emptyLine()] })
-    setErrors({})
-    setEditId(null)
-    setShowForm(true)
+    setForm({ productNumber: '', productName: '', serialNumber: '', fairIdentifier: '', productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '', manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '', customerName: '', reasonForFai: '', programProject: '', preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '', customerApprovedName: '', customerApprovedDate: '' })
+    setIndexParts([])
+    setMaterialProcesses([])
+    setCharacteristics([])
+    setStep(0)
+    setEditingReport(null)
+    setOpenPanel('create')
   }
 
-  function openEdit(item: FAIReport & { line?: typeof faiLines[0] | null }) {
-    setMode('edit')
-    const lines = faiLines.filter((l) => l.faiReportId === item.id)
+  function openEdit(r: FAIReport) {
     setForm({
-      faiNo: item.faiNo, date: item.date || '', partNumber: item.partNumber,
-      revision: item.revision || '', workOrderBatchNumber: item.workOrderBatchNumber || '',
-      preparedBy: item.preparedBy || '', overallStatus: item.overallStatus,
-      remarks: item.remarks || '',
-      lines: lines.length > 0
-        ? lines.map((l) => ({
-            key: l.id, characteristicNo: l.characteristicNo,
-            characteristicDesc: l.characteristicDesc, specification: l.specification || '',
-            tolerance: l.tolerance || '', actualValue: l.actualValue || '',
-            instrumentUsed: l.instrumentUsed || '', result: l.result,
-          }))
-        : [emptyLine()],
+      productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
-    setErrors({})
-    setEditId(item.id)
-    setShowForm(true)
+    setIndexParts(r.indexParts || [])
+    setMaterialProcesses(r.materialProcesses || [])
+    setCharacteristics(r.characteristics || [])
+    setStep(0)
+    setEditingReport(r)
+    setOpenPanel('edit')
   }
 
-  function openView(item: FAIReport & { line?: typeof faiLines[0] | null }) {
-    setMode('view')
-    const lines = faiLines.filter((l) => l.faiReportId === item.id)
+  function openView(r: FAIReport) {
     setForm({
-      faiNo: item.faiNo, date: item.date || '', partNumber: item.partNumber,
-      revision: item.revision || '', workOrderBatchNumber: item.workOrderBatchNumber || '',
-      preparedBy: item.preparedBy || '', overallStatus: item.overallStatus,
-      remarks: item.remarks || '',
-      lines: lines.length > 0
-        ? lines.map((l) => ({
-            key: l.id, characteristicNo: l.characteristicNo,
-            characteristicDesc: l.characteristicDesc, specification: l.specification || '',
-            tolerance: l.tolerance || '', actualValue: l.actualValue || '',
-            instrumentUsed: l.instrumentUsed || '', result: l.result,
-          }))
-        : [emptyLine()],
+      productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
-    setErrors({})
-    setEditId(item.id)
-    setShowForm(true)
+    setIndexParts(r.indexParts || [])
+    setMaterialProcesses(r.materialProcesses || [])
+    setCharacteristics(r.characteristics || [])
+    setStep(0)
+    setEditingReport(r)
+    setOpenPanel('view')
   }
 
-  function handleSave() {
-    const e = validate()
-    setErrors(e)
-    if (Object.keys(e).length > 0) return
-    const header = {
-      faiNo: form.faiNo, date: form.date || null, partNumber: form.partNumber,
-      revision: form.revision || null, workOrderBatchNumber: form.workOrderBatchNumber || null,
-      preparedBy: form.preparedBy || null, overallStatus: form.overallStatus,
-      remarks: form.remarks || null,
-    }
-    const lines = form.lines.map((l) => ({
-      characteristicNo: l.characteristicNo, characteristicDesc: l.characteristicDesc,
-      specification: l.specification || null, tolerance: l.tolerance || null,
-      actualValue: l.actualValue || null, instrumentUsed: l.instrumentUsed || null,
-      result: l.result,
-    }))
-    if (editId) {
-      updateFAIReport(editId, { header, lines })
-    } else {
-      addFAIReport({ header, lines })
-    }
-    setShowForm(false)
+  async function handleSave() {
+    setSaving(true)
+    try {
+      const payload = { ...form, indexParts, materialProcesses, characteristics }
+      if (openPanel === 'create') await addFAIReport(payload)
+      else if (openPanel === 'edit' && editingReport) await updateFAIReport(editingReport.id, payload)
+      setOpenPanel(null)
+      toast.success(openPanel === 'create' ? 'FAI report created' : 'FAI report updated')
+    } catch (e: any) { toast.error(e?.response?.data?.message || 'Error saving FAI report') }
+    finally { setSaving(false) }
   }
 
-  function handleDelete() {
-    if (!deleteId) return
-    deleteFAIReport(deleteId)
-    setDeleteId(null)
+  async function handleDelete(id: string) {
+    const ok = await confirmDialog.ask({
+      title: 'Delete FAI Report',
+      message: 'Are you sure you want to delete this FAI report? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    })
+    if (!ok) return
+    try { await deleteFAIReport(id); toast.success('Deleted') } catch { toast.error('Error deleting') }
   }
 
-  function addLine() {
-    setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
+  async function handleExport(id: string, type: 'excel' | 'pdf') {
+    try {
+      const blob = type === 'excel' ? await exportFaiReportExcel(id) : await exportFaiReportPdf(id)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a'); a.href = url; a.download = `FAI-Report.${type === 'excel' ? 'xlsx' : 'pdf'}`; a.click()
+      URL.revokeObjectURL(url)
+      toast.success(`Exported as ${type.toUpperCase()}`)
+    } catch { toast.error('Export failed') }
   }
 
-  function removeLine(key: string) {
-    setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }))
-  }
+  const productOptions = products.map((p: any) => ({ value: p.productNo || p.partNumber || p.id, label: `${p.productNo || p.partNumber || p.id} — ${p.productName || p.name}` }))
+  const customerOptions = customers.map((c: any) => ({ value: c.name, label: c.name }))
+  const isView = openPanel === 'view'
 
-  function updateLine(key: string, field: keyof LineForm, value: string) {
-    setForm((prev) => ({
-      ...prev, lines: prev.lines.map((l) => (l.key === key ? { ...l, [field]: value } : l)),
-    }))
-  }
-
-  function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
-    setForm((prev) => ({ ...prev, [k]: v }))
-    if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
-  }
-
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const panelFooter = (
+    <div className="flex justify-end gap-3">
+      <Button variant="secondary" onClick={() => setOpenPanel(null)}>Cancel</Button>
+      {!isView && (
+        <Button onClick={step < 2 ? () => setStep(step + 1) : handleSave} disabled={saving}>
+          {saving ? 'Saving...' : step < 2 ? 'Next Step' : editingReport ? 'Update' : 'Create'}
+        </Button>
+      )}
+    </div>
+  )
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span>Dashboard</span><span>/</span><span>Quality</span><span>/</span><span className="text-text-primary font-medium">{getName('fai_report')}</span>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-text-primary">FAI Report</h1>
+        <Button onClick={openCreate} variant="primary"><Plus size={14} className="mr-1 inline" /> New FAI Report</Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('fai_report')}</h1><p className="text-sm text-text-muted mt-0.5">First Article Inspection — AS9102 style</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <FilterBar
-            searchPlaceholder="Search FAI reports..."
-            searchValue={search}
-            onSearchChange={setSearch}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
-            count={filtered.length}
-          />
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(v) => { setSearch(v); setPage(1) }}
+        searchPlaceholder="Search FAI reports..."
+        count={filtered.length}
+        countLabel="report"
+        onReset={() => { setSearch(''); setStatusFilter(''); setPage(1) }}
+      >
+        <Select options={STATUS_OPTIONS} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="w-48" />
+      </FilterBar>
 
-          {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching FAI reports found' : 'No records yet. Click "Create New" to add an FAI report.'}</p>
-          ) : (
-            <><div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">FAI No</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order / Batch</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Characteristic</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Actual Value</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Result</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
-                </tr></thead>
-                <tbody className="divide-y divide-border">
-                  {paged.map((r) => (
-                    <tr key={`${r.id}-${r.line?.id || 'header'}`} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{r.faiNo}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.date || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{r.partNumber}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.characteristicDesc || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.actualValue || '-'}</td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${(r.line?.result || r.overallStatus) === 'Pass' || r.overallStatus === 'Approved' ? 'bg-success/10 text-success' : (r.line?.result || r.overallStatus) === 'Fail' || r.overallStatus === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{r.line?.result || r.overallStatus}</span></td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(r.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} /></>
-          )}
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-text-muted border-b border-border">
+                  <th className="pb-2 pr-3 pl-4 font-medium">FAI No</th>
+                  <th className="pb-2 pr-3 font-medium">Product</th>
+                  <th className="pb-2 pr-3 font-medium">Customer</th>
+                  <th className="pb-2 pr-3 font-medium">Status</th>
+                  <th className="pb-2 pr-3 font-medium">Created</th>
+                  <th className="pb-2 pr-3 pl-4 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.map((r) => (
+                  <tr key={r.id} className="border-b border-border/50 hover:bg-sidebar-hover/50">
+                    <td className="py-2 pr-3 pl-4 font-mono text-text-primary">{r.faiNo}</td>
+                    <td className="py-2 pr-3 text-text-primary">{r.productNumber}{r.productName ? ` — ${r.productName}` : ''}</td>
+                    <td className="py-2 pr-3 text-text-muted">{r.customerName || '—'}</td>
+                    <td className="py-2 pr-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusBadge(r.status)}`}>
+                        {r.status?.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3 text-text-muted">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—'}</td>
+                    <td className="py-2 pr-3 pl-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openView(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
+                        <button onClick={() => openEdit(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
+                        <button onClick={() => handleExport(r.id, 'excel')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Excel"><FileSpreadsheet size={14} /></button>
+                        <button onClick={() => handleExport(r.id, 'pdf')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="PDF"><FileType size={14} /></button>
+                        <button onClick={() => handleDelete(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {paged.length === 0 && (
+                  <tr><td colSpan={6} className="text-center py-8 text-text-muted">No FAI reports found</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
 
-      <SlidePanel mode={mode}
-        open={showForm}
-        onClose={() => setShowForm(false)}
-        title={editId ? 'Edit FAI Report' : 'Add FAI Report'}
-        width="lg"
-        footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
-          </div>
-        }
-      >
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-xs font-semibold text-text-primary mb-3">Header</h3>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <Input id="faiFaiNo" label="FAI No *" placeholder="e.g. FAI-001" value={form.faiNo} onChange={(e) => setVal('faiNo', e.target.value)} error={errors.faiNo} />
-              <Input id="faiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} />
-              {partOpts.length > 0 ? (
-                <Select id="faiPart" label="Part Number *" options={partOpts} placeholder="Select part..." value={form.partNumber} onChange={(e) => setVal('partNumber', e.target.value)} error={errors.partNumber} />
-              ) : (
-                <Input id="faiPart" label="Part Number *" placeholder="No parts yet" disabled value={form.partNumber} />
-              )}
-              <Input id="faiRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
-              {woOpts.length > 0 ? (
-                <Select id="faiWo" label="Work Order / Batch Number" options={woOpts} placeholder="Select work order..." value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} />
-              ) : (
-                <Input id="faiWo" label="Work Order / Batch Number" placeholder="No work orders yet" disabled value={form.workOrderBatchNumber} />
-              )}
-              <Input id="faiPrepared" label="Prepared By" placeholder="e.g. John Doe" value={form.preparedBy} onChange={(e) => setVal('preparedBy', e.target.value)} />
-              <Select id="faiStatus" label="Overall Status" options={statusOpts} value={form.overallStatus} onChange={(e) => setVal('overallStatus', e.target.value)} />
-              <Input id="faiRemarks" label="Remarks" placeholder="Additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />
-            </div>
-          </div>
+      <Pagination page={page} total={filtered.length} pageSize={20} onPageChange={setPage} onPageSizeChange={() => {}} />
 
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-text-primary">Characteristic Lines</h3>
-              <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Characteristic</Button>
-            </div>
-            {errors.lines && <p className="text-sm text-error mb-2">{errors.lines}</p>}
-            <div className="space-y-3">
-              {form.lines.map((line, idx) => (
-                <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
-                  {form.lines.length > 1 && (
-                    <button onClick={() => removeLine(line.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
-                  )}
-                  <div className="text-xs text-text-muted mb-2 font-medium">Characteristic #{idx + 1}</div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Input id={`fai-charno-${line.key}`} label="Characteristic No" placeholder="e.g. C-001" value={line.characteristicNo} onChange={(e) => updateLine(line.key, 'characteristicNo', e.target.value)} />
-                    <Input id={`fai-chardesc-${line.key}`} label="Characteristic Description *" placeholder="e.g. Outer Diameter" value={line.characteristicDesc} onChange={(e) => updateLine(line.key, 'characteristicDesc', e.target.value)} />
-                    <Input id={`fai-spec-${line.key}`} label="Specification" placeholder="e.g. 50.00 mm" value={line.specification} onChange={(e) => updateLine(line.key, 'specification', e.target.value)} />
-                    <Input id={`fai-tol-${line.key}`} label="Tolerance" placeholder="e.g. +/- 0.05" value={line.tolerance} onChange={(e) => updateLine(line.key, 'tolerance', e.target.value)} />
-                    <Input id={`fai-actual-${line.key}`} label="Actual Measured Value" placeholder="e.g. 50.02" value={line.actualValue} onChange={(e) => updateLine(line.key, 'actualValue', e.target.value)} />
-                    {instOpts.length > 0 ? (
-                      <Select id={`fai-inst-${line.key}`} label="Instrument Used" options={instOpts} placeholder="Select instrument..." value={line.instrumentUsed} onChange={(e) => updateLine(line.key, 'instrumentUsed', e.target.value)} />
-                    ) : (
-                      <Input id={`fai-inst-${line.key}`} label="Instrument Used" placeholder="No instruments" disabled value={line.instrumentUsed} />
-                    )}
-                    <Select id={`fai-result-${line.key}`} label="Result" options={lineResultOpts} value={line.result} onChange={(e) => updateLine(line.key, 'result', e.target.value)} />
-                  </div>
+      <SlidePanel
+        open={!!openPanel}
+        onClose={() => setOpenPanel(null)}
+        title={openPanel === 'create' ? 'New FAI Report' : openPanel === 'edit' ? `Edit ${editingReport?.faiNo}` : `View ${editingReport?.faiNo}`}
+        mode={openPanel === 'view' ? undefined : openPanel === 'edit' ? 'edit' : 'create'}
+        width="full"
+        footer={panelFooter}
+      >
+        {/* Stepper — NOT inside fieldset, always clickable */}
+        <div className="flex items-center mb-6 gap-0 flex-wrap">
+          {STEPS.map((label, i) => {
+            const isCurrent = step === i
+            const isDone = step > i
+            const stateCls = isCurrent
+              ? 'bg-secondary text-white border-secondary'
+              : isDone
+                ? 'bg-primary/15 text-primary border-primary/40'
+                : 'bg-surface-muted text-text-muted border-border'
+            return (
+              <div key={i} className="flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setStep(i)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded text-xs font-medium transition-colors cursor-pointer border ${stateCls}`}
+                >
+                  {isDone ? <Check size={14} /> : <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[10px]">{i + 1}</span>}
+                  <span className="hidden lg:inline">{label}</span>
+                </button>
+                {i < STEPS.length - 1 && <ChevronRight size={14} className="mx-1 text-text-muted" />}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Step 0: Form 1 */}
+        {step === 0 && (
+          <div className="space-y-4">
+            <SectionBox title="Part Information">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Product Number *</label>
+                  <SearchableSelect options={productOptions} value={form.productNumber} onChange={handleProductSelect} placeholder="Search product..." disabled={isView} entity="product" />
                 </div>
-              ))}
-            </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Product Name</label>
+                  <Input value={form.productName} onChange={(e) => setForm((f) => ({ ...f, productName: e.target.value }))} disabled={isView} placeholder="Auto-filled from product" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Serial Number</label>
+                  <Input value={form.serialNumber} onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">FAI Identifier</label>
+                  <Input value={form.fairIdentifier} onChange={(e) => setForm((f) => ({ ...f, fairIdentifier: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Product Revision</label>
+                  <Input value={form.productRevision} disabled placeholder="Auto-filled from product" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Drawing Number</label>
+                  <Input value={form.drawingNumber} disabled placeholder="Auto-filled from product" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Drawing Rev</label>
+                  <Input value={form.drawingRev} disabled placeholder="Auto-filled from product" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Cross Ref ECO</label>
+                  <Input value={form.crossRefEco} onChange={(e) => setForm((f) => ({ ...f, crossRefEco: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Manufacturing Org</label>
+                  <Input value={form.manufacturingOrg} onChange={(e) => setForm((f) => ({ ...f, manufacturingOrg: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">PO Number</label>
+                  <Input value={form.poNumber} onChange={(e) => setForm((f) => ({ ...f, poNumber: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Detail / Assembly</label>
+                  <Select options={[{ value: '', label: 'Select...' }, ...DETAIL_ASSY_OPTIONS]} value={form.detailAssyFai} onChange={(e) => setForm((f) => ({ ...f, detailAssyFai: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Material Type</label>
+                  <Input value={form.materialType} onChange={(e) => setForm((f) => ({ ...f, materialType: e.target.value }))} disabled={isView} />
+                </div>
+              </div>
+            </SectionBox>
+
+            <SectionBox title="Customer & Program">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Customer Name</label>
+                  <Select options={[{ value: '', label: 'Select customer...' }, ...customerOptions]} value={form.customerName} onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Reason for FAI</label>
+                  <Input value={form.reasonForFai} onChange={(e) => setForm((f) => ({ ...f, reasonForFai: e.target.value }))} disabled={isView} />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Program / Project</label>
+                  <Input value={form.programProject} onChange={(e) => setForm((f) => ({ ...f, programProject: e.target.value }))} disabled={isView} />
+                </div>
+              </div>
+            </SectionBox>
+
+            <SectionBox title="Index of Part Numbers (Form 1 — Section 2)">
+              <p className="text-xs text-text-muted mb-2">Auto-populated from product BOM. Part Number &amp; Part Name are read-only.</p>
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold uppercase text-text-muted">
+                  <div className="col-span-1">Idx</div>
+                  <div className="col-span-2">Part Number</div>
+                  <div className="col-span-2">Part Name</div>
+                  <div className="col-span-2">Serial No</div>
+                  <div className="col-span-2">FAI ID</div>
+                  <div className="col-span-2">Comments</div>
+                  <div className="col-span-1"></div>
+                </div>
+                {indexParts.map((p, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-1 text-xs text-text-muted">{p.indexNo}</div>
+                    <div className="col-span-2"><Input value={p.partNumber || ''} disabled placeholder="From BOM" /></div>
+                    <div className="col-span-2"><Input value={p.partName || ''} disabled placeholder="From BOM" /></div>
+                    <div className="col-span-2"><Input value={p.serialNumber || ''} onChange={(e) => { const copy = [...indexParts]; copy[i] = { ...copy[i], serialNumber: e.target.value }; setIndexParts(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={p.fairIdentifier || ''} onChange={(e) => { const copy = [...indexParts]; copy[i] = { ...copy[i], fairIdentifier: e.target.value }; setIndexParts(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={p.comments || ''} onChange={(e) => { const copy = [...indexParts]; copy[i] = { ...copy[i], comments: e.target.value }; setIndexParts(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1"></div>
+                  </div>
+                ))}
+                {indexParts.length === 0 && <p className="text-xs text-text-muted text-center py-4">No parts loaded. Select a product above to auto-populate from BOM.</p>}
+              </div>
+            </SectionBox>
+
+            <SectionBox title="Signatures">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Prepared By</label>
+                  <Input value={form.preparedByName} onChange={(e) => setForm((f) => ({ ...f, preparedByName: e.target.value }))} disabled={isView} />
+                  <label className="block text-xs font-medium text-text-secondary mb-1 mt-2">Date</label>
+                  <Input type="date" value={form.preparedByDate} onChange={(e) => setForm((f) => ({ ...f, preparedByDate: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Reviewed By</label>
+                  <Input value={form.reviewedByName} onChange={(e) => setForm((f) => ({ ...f, reviewedByName: e.target.value }))} disabled={isView} />
+                  <label className="block text-xs font-medium text-text-secondary mb-1 mt-2">Date</label>
+                  <Input type="date" value={form.reviewedByDate} onChange={(e) => setForm((f) => ({ ...f, reviewedByDate: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Customer Approved</label>
+                  <Input value={form.customerApprovedName} onChange={(e) => setForm((f) => ({ ...f, customerApprovedName: e.target.value }))} disabled={isView} />
+                  <label className="block text-xs font-medium text-text-secondary mb-1 mt-2">Date</label>
+                  <Input type="date" value={form.customerApprovedDate} onChange={(e) => setForm((f) => ({ ...f, customerApprovedDate: e.target.value }))} disabled={isView} />
+                </div>
+              </div>
+            </SectionBox>
+          </div>
+        )}
+
+        {/* Step 1: Form 2 */}
+        {step === 1 && (
+          <div className="space-y-4">
+            <SectionBox title="Material & Process Accountability (Form 2)">
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-[10px] font-semibold uppercase text-text-muted">
+                  <div className="col-span-1">#</div>
+                  <div className="col-span-3">Material / Process</div>
+                  <div className="col-span-2">Spec Rev</div>
+                  <div className="col-span-2">Supplier</div>
+                  <div className="col-span-1">Code</div>
+                  <div className="col-span-2">Cert of Conformance</div>
+                  <div className="col-span-1">Test Req</div>
+                </div>
+                {materialProcesses.map((m, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-1 text-xs text-text-muted">{m.lineNo}</div>
+                    <div className="col-span-3"><Input value={m.materialProcessName || ''} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], materialProcessName: e.target.value }; setMaterialProcesses(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={m.specRevNumber || ''} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], specRevNumber: e.target.value }; setMaterialProcesses(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={m.supplierName || ''} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], supplierName: e.target.value }; setMaterialProcesses(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1"><Input value={m.supplierCode || ''} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], supplierCode: e.target.value }; setMaterialProcesses(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={m.certOfConformanceNo || ''} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], certOfConformanceNo: e.target.value }; setMaterialProcesses(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1 flex items-center justify-center">
+                      <input type="checkbox" checked={!!m.functionalTestReq} onChange={(e) => { const copy = [...materialProcesses]; copy[i] = { ...copy[i], functionalTestReq: e.target.checked }; setMaterialProcesses(copy) }} disabled={isView} className="rounded" />
+                    </div>
+                    <div className="col-span-1">
+                      {!isView && <button onClick={() => setMaterialProcesses(materialProcesses.filter((_, j) => j !== i))} className="p-1 text-red-500 hover:text-red-700"><X size={14} /></button>}
+                    </div>
+                  </div>
+                ))}
+                {!isView && (
+                  <Button variant="secondary" onClick={() => setMaterialProcesses([...materialProcesses, makeMaterialProcess(materialProcesses.length + 1)])} className="mt-2 text-xs">
+                    + Add Row
+                  </Button>
+                )}
+              </div>
+            </SectionBox>
+          </div>
+        )}
+
+        {/* Step 2: Form 3 */}
+        {step === 2 && (
+          <div className="space-y-4">
+            <SectionBox title="Characteristic Accountability (Form 3)">
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-1 text-[10px] font-semibold uppercase text-text-muted">
+                  <div className="col-span-1">Char</div>
+                  <div className="col-span-2">Reference / Location</div>
+                  <div className="col-span-1">Designator</div>
+                  <div className="col-span-2">Engineering Req</div>
+                  <div className="col-span-1">Upper Tol</div>
+                  <div className="col-span-1">Lower Tol</div>
+                  <div className="col-span-2">Actual Data</div>
+                  <div className="col-span-1">Result</div>
+                  <div className="col-span-1">Method</div>
+                </div>
+                {characteristics.map((c, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-1 items-center">
+                    <div className="col-span-1 text-xs text-text-muted">{c.charNo}</div>
+                    <div className="col-span-2"><Input value={c.referenceLocation || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], referenceLocation: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1"><Input value={c.characteristicDesignator || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], characteristicDesignator: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={c.engineeringRequirement || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], engineeringRequirement: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1"><Input value={c.upperTol || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], upperTol: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1"><Input value={c.lowerTol || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], lowerTol: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-2"><Input value={c.actualData || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], actualData: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="col-span-1">
+                      <Select options={RESULT_OPTIONS} value={c.result || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], result: e.target.value }; setCharacteristics(copy) }} disabled={isView} />
+                    </div>
+                    <div className="col-span-1"><Input value={c.inspectionMethod || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], inspectionMethod: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                  </div>
+                ))}
+                {!isView && (
+                  <Button variant="secondary" onClick={() => setCharacteristics([...characteristics, makeCharacteristic(characteristics.length + 1)])} className="mt-2 text-xs">
+                    + Add Row
+                  </Button>
+                )}
+              </div>
+            </SectionBox>
+          </div>
+        )}
+
+        {/* Previous / Next navigation inside panel body */}
+        <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
+          <div>
+            {step > 0 && !isView && (
+              <Button variant="secondary" onClick={() => setStep(step - 1)}>&larr; Previous</Button>
+            )}
+          </div>
+          <div>
+            {step < 2 && !isView && (
+              <Button variant="primary" onClick={() => setStep(step + 1)}>Next Step &rarr;</Button>
+            )}
           </div>
         </div>
       </SlidePanel>
-
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete FAI Report" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this FAI report? All characteristic lines will also be deleted.</p>
-      </Modal>
     </div>
   )
 }

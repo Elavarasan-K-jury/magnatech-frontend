@@ -29,12 +29,12 @@ type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   name: '', description: '', categoryId: '', targetAudience: '',
-  validityDays: '', status: 'Draft', items: [],
+  validityDays: '', status: 'draft', items: [],
 }
 
 const statusOpts = [
-  { value: 'Active', label: 'Active' },
-  { value: 'Draft', label: 'Draft' },
+  { value: 'active', label: 'Active' },
+  { value: 'draft', label: 'Draft' },
   { value: 'Archived', label: 'Archived' },
 ]
 
@@ -201,7 +201,7 @@ export default function TrainingPlansPage() {
                   <td className="px-4 py-3 text-sm font-medium">{plan.name}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{plan.planItems?.length || 0}</td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${plan.status === 'Active' ? 'bg-success/10 text-success' : plan.status === 'Draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${plan.status === 'active' ? 'bg-success/10 text-success' : plan.status === 'draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>
                       {plan.status}
                     </span>
                   </td>

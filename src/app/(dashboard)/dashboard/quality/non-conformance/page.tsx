@@ -12,9 +12,15 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Upload, FileText, X } from 'lucide-react'
+import { useProductionStore } from '@/store/productionStore'
+import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
+import { Eye, Plus, Pencil, Trash2, Upload, FileText, X, CheckCircle } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getIncomingInspection, uploadFile } from '@/lib/api'
+import { getIncomingInspection, getNonConformanceReport, getUsers, uploadFile } from '@/lib/api'
+import type { User, NonConformanceReport } from '@/types'
+import { toast } from '@/components/ui/Toast'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 const STATUS_OPTS = [
   { value: '', label: 'All Status' },
@@ -30,7 +36,6 @@ const SOURCE_OPTS = [
   { value: 'incoming_inspection', label: 'Incoming Inspection' },
   { value: 'inprocess_inspection', label: 'In-process Inspection' },
   { value: 'final_inspection', label: 'Final Inspection' },
-  { value: 'customer_complaint', label: 'Customer Complaint' },
 ]
 
 const SEVERITY_OPTS = [
@@ -50,12 +55,15 @@ const DISPOSITION_OPTS = [
 ]
 
 export default function NonConformancePage() {
-  const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport, incomingInspections, fetchIncomingInspections } = useQualityStore()
-  const { parts } = useEngineeringStore()
+  const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport, incomingInspections, fetchIncomingInspections, inprocessInspections, fetchInprocessInspections, finalInspections, fetchFinalInspections, addNcrPreventiveAction, updateNcrPreventiveAction, deleteNcrPreventiveAction } = useQualityStore()
+  const { parts, products } = useEngineeringStore()
+  const { batches, fetchBatches } = useProductionStore()
+  const { workOrders, fetchWorkOrders } = useSalesStore()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
   const partOpts = useMemo(() => parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` })), [parts])
+  const productOpts = useMemo(() => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `${p.productNo} - ${p.name}` })), [products])
   const incomingInspOpts = useMemo(() => incomingInspections.map((i) => ({ value: i.id, label: `${i.inspectionNo} — ${i.partNumber} (${i.supplierName})` })), [incomingInspections])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -68,7 +76,7 @@ export default function NonConformancePage() {
   const [editId, setEditId] = useState<string | null>(null)
   const [form, setForm] = useState({
     ncNumber: '', source: 'incoming_inspection' as 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint', sourceReferenceId: '', sourceReferenceNo: '',
-    partNumber: '', partName: '', batchNumber: '', workOrderId: '',
+    partNumber: '', partName: '', batchNumber: '', workOrderId: '', operationDetail: '',
     description: '', severity: 'major' as 'minor' | 'major' | 'critical', disposition: 'pending' as 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor',
     dispositionApprovedBy: '', dispositionDate: '', dispositionRemarks: '',
     rootCause: '', rootCausePdf: '', rootCausePdfName: '',
@@ -76,14 +84,45 @@ export default function NonConformancePage() {
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const { getName } = useFeatureNames()
+  const authUser = useAuthStore((s) => s.user)
+  const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [approveId, setApproveId] = useState<string | null>(null)
+  const [approveRemarks, setApproveRemarks] = useState('')
+  const [paForm, setPaForm] = useState({ teamMember: '', whatToChange: '', targetDate: '' })
+  const [paEditId, setPaEditId] = useState<string | null>(null)
+  const [paRemarks, setPaRemarks] = useState('')
+  const [pendingPAs, setPendingPAs] = useState<{ teamMember: string; whatToChange: string; targetDate: string }[]>([])
+  const [paDeleteId, setPaDeleteId] = useState<string | null>(null)
+  const [currentItem, setCurrentItem] = useState<typeof nonConformanceReports[0] | null>(null)
+  const [users, setUsers] = useState<User[]>([])
 
   const isIncomingSource = form.source === 'incoming_inspection'
+  const isInprocessOrFinal = form.source === 'inprocess_inspection' || form.source === 'final_inspection'
+  const hasPendingPA = useMemo(() => {
+    return currentItem?.preventiveActions?.some((pa) => pa.status === 'pending') ?? false
+  }, [currentItem])
+  const ncrBatchOpts = useMemo(() => {
+    if (!isInprocessOrFinal || !form.partNumber) return []
+    return batches.filter((b) => b.productNo === form.partNumber).map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.processName ? ` — ${b.processName}` : ''}` }))
+  }, [batches, isInprocessOrFinal, form.partNumber])
+  const employeeOpts = useMemo(() =>
+    users.map((u) => ({
+      value: `${u.firstName} ${u.lastName}`,
+      label: `${u.firstName} ${u.lastName}${u.department?.name ? ` (${u.department.name})` : ''}`,
+    })), [users])
 
   useEffect(() => {
     fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+    useEngineeringStore.getState().fetchParts()
+    useEngineeringStore.getState().fetchProducts()
+    fetchBatches()
+    fetchInprocessInspections()
+    fetchFinalInspections()
+    getUsers({ isActive: 'true', limit: '500' }).then((res) => { if (Array.isArray(res.data)) setUsers(res.data) }).catch(() => {})
+    fetchWorkOrders()
   }, [search, status, source, severity, page, pageSize, dateFrom, dateTo])
 
   const filtered = useMemo(() => nonConformanceReports, [nonConformanceReports])
@@ -92,20 +131,21 @@ export default function NonConformancePage() {
 
   const handleIncomingInspectionSelect = useCallback(async (inspectionId: string) => {
     if (!inspectionId) {
-      setForm((p) => ({ ...p, sourceReferenceId: '', sourceReferenceNo: '', partNumber: '', partName: '', description: '', raisedBy: '' }))
+      setForm((p) => ({ ...p, sourceReferenceId: '', sourceReferenceNo: '', partNumber: '', partName: '', batchNumber: '', description: '', raisedBy: '' }))
       return
     }
     try {
       const insp = await getIncomingInspection(inspectionId)
       if (insp) {
-        const inspData = insp as unknown as { supplierName?: string; orderNumber?: string; quantityRejected?: number; rejectionReason?: string; inspectedBy?: string; partNumber?: string; inspectionNo?: string }
+        const inspData = insp as unknown as { supplierName?: string; orderNumber?: string; quantityRejected?: number; rejectionReason?: string; inspectedBy?: string }
         setForm((p) => ({
           ...p,
           sourceReferenceId: insp.id,
-          sourceReferenceNo: insp.inspectionNo || '',
+          sourceReferenceNo: inspData.orderNumber || insp.inspectionNo || '',
           partNumber: insp.partNumber || '',
-          partName: inspData.supplierName || '',
-          description: `Incoming inspection ${insp.inspectionNo} — Supplier: ${inspData.supplierName || 'N/A'}, Order: ${inspData.orderNumber || 'N/A'}, Qty Rejected: ${inspData.quantityRejected ?? 0}, Reason: ${inspData.rejectionReason || 'N/A'}`,
+          partName: [inspData.supplierName, inspData.orderNumber ? `Order: ${inspData.orderNumber}` : ''].filter(Boolean).join(' — ') || '',
+          batchNumber: inspData.quantityRejected != null ? String(inspData.quantityRejected) : '',
+          description: inspData.rejectionReason || '',
           raisedBy: inspData.inspectedBy || '',
         }))
       }
@@ -129,19 +169,44 @@ export default function NonConformancePage() {
     try {
       if (editId && mode === 'edit') {
         await updateNonConformanceReport(editId, form)
+        fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+        setShowForm(false)
       } else {
-        await addNonConformanceReport(form)
+        const payload: Partial<NonConformanceReport> = { ...form }
+        if (pendingPAs.length > 0) (payload as any).preventiveActions = pendingPAs
+        const created = await addNonConformanceReport(payload as any)
+        if (created?.id) {
+          try {
+            const fresh = await getNonConformanceReport(created.id)
+            setCurrentItem(fresh || created)
+          } catch {}
+          setEditId(created.id)
+          setMode('edit')
+          setPendingPAs([])
+          fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+        } else {
+          setShowForm(false)
+        }
       }
-      setShowForm(false)
     } catch (err: any) {
       setErrors({ submit: err?.message || 'Failed to save' })
     }
   }
 
+  function handleStagePA() {
+    if (!paForm.teamMember.trim() || !paForm.whatToChange.trim()) return
+    setPendingPAs((p) => [...p, { teamMember: paForm.teamMember, whatToChange: paForm.whatToChange, targetDate: paForm.targetDate || null as unknown as string }])
+    setPaForm({ teamMember: '', whatToChange: '', targetDate: '' })
+  }
+
+  function removePendingPA(index: number) {
+    setPendingPAs((p) => p.filter((_, i) => i !== index))
+  }
+
   function openCreate() {
     setForm({
       ncNumber: '', source: 'incoming_inspection' as 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint', sourceReferenceId: '', sourceReferenceNo: '',
-      partNumber: '', partName: '', batchNumber: '', workOrderId: '',
+      partNumber: '', partName: '', batchNumber: '', workOrderId: '', operationDetail: '',
       description: '', severity: 'major' as 'minor' | 'major' | 'critical', disposition: 'pending' as 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor',
       dispositionApprovedBy: '', dispositionDate: '', dispositionRemarks: '',
       rootCause: '', rootCausePdf: '', rootCausePdfName: '',
@@ -150,44 +215,57 @@ export default function NonConformancePage() {
     setErrors({})
     setEditId(null)
     setMode('create')
+    setPendingPAs([])
     setShowForm(true)
     fetchIncomingInspections({ limit: '200' })
   }
 
-  function openEdit(item: typeof nonConformanceReports[0]) {
+  async function openEdit(item: typeof nonConformanceReports[0]) {
+    let data = item
+    try {
+      const fresh = await getNonConformanceReport(item.id)
+      if (fresh) data = fresh
+    } catch {}
+    setCurrentItem(data)
     setForm({
-      ncNumber: item.ncNumber, source: item.source, sourceReferenceId: item.sourceReferenceId || '',
-      sourceReferenceNo: item.sourceReferenceNo || '', partNumber: item.partNumber || '',
-      partName: item.partName || '', batchNumber: item.batchNumber || '',
-      workOrderId: item.workOrderId || '', description: item.description,
-      severity: item.severity, disposition: item.disposition || 'pending',
-      dispositionApprovedBy: item.dispositionApprovedBy || '', dispositionDate: item.dispositionDate?.slice(0, 10) || '',
-      dispositionRemarks: item.dispositionRemarks || '', rootCause: item.rootCause || '',
-      rootCausePdf: item.rootCausePdf || '',
-      rootCausePdfName: item.rootCausePdfName || '',
-      status: item.status, raisedBy: item.raisedBy || '', raisedDate: item.raisedDate || new Date().toISOString().slice(0, 10),
+      ncNumber: data.ncNumber, source: data.source, sourceReferenceId: data.sourceReferenceId || '',
+      sourceReferenceNo: data.sourceReferenceNo || '', partNumber: data.partNumber || '',
+      partName: data.partName || '', batchNumber: data.batchNumber || '',
+      workOrderId: data.workOrderId || '', operationDetail: (data as any).operationDetail || '', description: data.description,
+      severity: data.severity, disposition: data.disposition || 'pending',
+      dispositionApprovedBy: data.dispositionApprovedBy || '', dispositionDate: data.dispositionDate?.slice(0, 10) || '',
+      dispositionRemarks: data.dispositionRemarks || '', rootCause: data.rootCause || '',
+      rootCausePdf: data.rootCausePdf || '',
+      rootCausePdfName: data.rootCausePdfName || '',
+      status: data.status, raisedBy: data.raisedBy || '', raisedDate: data.raisedDate || new Date().toISOString().slice(0, 10),
     })
     setErrors({})
-    setEditId(item.id)
+    setEditId(data.id)
     setMode('edit')
     setShowForm(true)
   }
 
-  function openView(item: typeof nonConformanceReports[0]) {
+  async function openView(item: typeof nonConformanceReports[0]) {
+    let data = item
+    try {
+      const fresh = await getNonConformanceReport(item.id)
+      if (fresh) data = fresh
+    } catch {}
+    setCurrentItem(data)
     setForm({
-      ncNumber: item.ncNumber, source: item.source, sourceReferenceId: item.sourceReferenceId || '',
-      sourceReferenceNo: item.sourceReferenceNo || '', partNumber: item.partNumber || '',
-      partName: item.partName || '', batchNumber: item.batchNumber || '',
-      workOrderId: item.workOrderId || '', description: item.description,
-      severity: item.severity, disposition: item.disposition || 'pending',
-      dispositionApprovedBy: item.dispositionApprovedBy || '', dispositionDate: item.dispositionDate?.slice(0, 10) || '',
-      dispositionRemarks: item.dispositionRemarks || '', rootCause: item.rootCause || '',
-      rootCausePdf: item.rootCausePdf || '',
-      rootCausePdfName: item.rootCausePdfName || '',
-      status: item.status, raisedBy: item.raisedBy || '', raisedDate: item.raisedDate || new Date().toISOString().slice(0, 10),
+      ncNumber: data.ncNumber, source: data.source, sourceReferenceId: data.sourceReferenceId || '',
+      sourceReferenceNo: data.sourceReferenceNo || '', partNumber: data.partNumber || '',
+      partName: data.partName || '', batchNumber: data.batchNumber || '',
+      workOrderId: data.workOrderId || '', operationDetail: (data as any).operationDetail || '', description: data.description,
+      severity: data.severity, disposition: data.disposition || 'pending',
+      dispositionApprovedBy: data.dispositionApprovedBy || '', dispositionDate: data.dispositionDate?.slice(0, 10) || '',
+      dispositionRemarks: data.dispositionRemarks || '', rootCause: data.rootCause || '',
+      rootCausePdf: data.rootCausePdf || '',
+      rootCausePdfName: data.rootCausePdfName || '',
+      status: data.status, raisedBy: data.raisedBy || '', raisedDate: data.raisedDate || new Date().toISOString().slice(0, 10),
     })
     setErrors({})
-    setEditId(item.id)
+    setEditId(data.id)
     setMode('view')
     setShowForm(true)
   }
@@ -200,6 +278,54 @@ export default function NonConformancePage() {
     if (!deleteId) return
     await deleteNonConformanceReport(deleteId)
     setDeleteId(null)
+  }
+
+  async function handleApprove() {
+    if (!approveId || !approveRemarks.trim()) return
+    if (currentItem?.preventiveActions && currentItem.preventiveActions.some((pa) => pa.status === 'pending')) {
+      toast.error('All preventive actions must be completed before approval.')
+      return
+    }
+    await updateNonConformanceReport(approveId, {
+      status: 'closed',
+      dispositionRemarks: approveRemarks.trim(),
+      dispositionApprovedBy: authName,
+      dispositionDate: new Date().toISOString().slice(0, 10),
+    })
+    setApproveId(null)
+    setApproveRemarks('')
+    fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+  }
+
+  async function handleAddPA() {
+    if (!editId || !paForm.teamMember.trim() || !paForm.whatToChange.trim()) return
+    await addNcrPreventiveAction(editId, paForm)
+    setPaForm({ teamMember: '', whatToChange: '', targetDate: '' })
+    try {
+      const fresh = await getNonConformanceReport(editId)
+      if (fresh) setCurrentItem(fresh)
+    } catch {}
+  }
+
+  async function handleUpdatePA(actionId: string) {
+    if (!editId || !paRemarks.trim()) return
+    await updateNcrPreventiveAction(editId, actionId, { remarks: paRemarks.trim() })
+    setPaEditId(null)
+    setPaRemarks('')
+    try {
+      const fresh = await getNonConformanceReport(editId)
+      if (fresh) setCurrentItem(fresh)
+    } catch {}
+  }
+
+  async function handleDeletePA(actionId: string) {
+    if (!editId) return
+    await deleteNcrPreventiveAction(editId, actionId)
+    setPaDeleteId(null)
+    try {
+      const fresh = await getNonConformanceReport(editId)
+      if (fresh) setCurrentItem(fresh)
+    } catch {}
   }
 
   async function handleRootCausePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -283,6 +409,7 @@ export default function NonConformancePage() {
                           <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View"><Eye className="w-3.5 h-3.5" /></Button>
                             {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
+                            {item.status === 'open' && <Button variant="ghost" size="sm" onClick={() => { setApproveId(item.id); setApproveRemarks('') }} title="Approve"><CheckCircle className="w-3.5 h-3.5 text-green-600" /></Button>}
                             <Button variant="ghost" size="sm" onClick={() => confirmDelete(item.id)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
                           </div>
                         </td>
@@ -301,6 +428,15 @@ export default function NonConformancePage() {
         <p className="text-xs text-text-muted">Are you sure you want to delete this non-conformance report? This action cannot be undone.</p>
       </Modal>
 
+      <Modal open={!!approveId} onClose={() => setApproveId(null)} title="Approve Non-Conformance" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setApproveId(null)}>Cancel</Button><Button onClick={handleApprove} disabled={!approveRemarks.trim() || hasPendingPA}>Approve & Close</Button></div>}>
+        <div className="space-y-3">
+          <p className="text-xs text-text-muted">This will close the NCR. Enter approval remarks:</p>
+          <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder="Enter approval remarks..." value={approveRemarks} onChange={(e) => setApproveRemarks(e.target.value)} />
+          <p className="text-[10px] text-text-muted">Approved by: {authName} | Date: {new Date().toISOString().slice(0, 10)}</p>
+          {hasPendingPA && <p className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2">Complete all preventive actions before approving.</p>}
+        </div>
+      </Modal>
+
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
@@ -315,7 +451,7 @@ export default function NonConformancePage() {
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="ncrNcNo" label="NC Number" placeholder="Auto-generated" value={form.ncNumber} onChange={(e) => setForm((p) => ({ ...p, ncNumber: e.target.value }))} disabled />
-          <Select id="ncrSource" label="Source" options={SOURCE_OPTS.filter(o => o.value)} value={form.source} onChange={(e) => setForm((p) => ({ ...p, source: e.target.value as 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint' }))} error={errors.source} />
+          <Select id="ncrSource" label="Source" options={SOURCE_OPTS.filter(o => o.value)} value={form.source} onChange={(e) => setForm((p) => ({ ...p, source: e.target.value as 'incoming_inspection' | 'inprocess_inspection' | 'final_inspection' | 'customer_complaint', partNumber: '', partName: '', batchNumber: '', workOrderId: '', operationDetail: '', sourceReferenceId: '', sourceReferenceNo: '' }))} error={errors.source} />
 
           {isIncomingSource && (
             <SearchableSelect
@@ -329,37 +465,155 @@ export default function NonConformancePage() {
               disabled={mode === 'view'}
             />
           )}
-          {!isIncomingSource && (
+
+          {isIncomingSource ? (
+            <Input id="ncrPartNo" label="Part Number" placeholder="Auto-filled from inspection" value={form.partNumber} disabled />
+          ) : (
+            <SearchableSelect
+              id="ncrPartNo"
+              label="Product Number"
+              entity="part"
+              options={[...partOpts, ...productOpts]}
+              placeholder="Search product or part..."
+              value={form.partNumber}
+              onChange={(v) => {
+                const prod = products.find((p) => p.productNo === v)
+                setForm((p) => ({ ...p, partNumber: v, batchNumber: '', workOrderId: '', operationDetail: '', sourceReferenceId: '', sourceReferenceNo: '', partName: (prod as any)?.sourceCustomer || '' }))
+              }}
+              disabled={mode === 'view'}
+            />
+          )}
+
+          {isInprocessOrFinal && form.partNumber && (
+            ncrBatchOpts.length > 0 ? (
+              <Select id="ncrBatch" label="Batch Number *" options={ncrBatchOpts} placeholder="Select batch..." value={form.batchNumber} onChange={(e) => {
+                const b = batches.find((x) => x.batchNumber === e.target.value && x.productNo === form.partNumber)
+                let linkedInspId = '', linkedInspNo = ''
+                if (form.source === 'inprocess_inspection') {
+                  const insp = inprocessInspections.find((i) => i.batchNumber === e.target.value && i.partNumber === form.partNumber)
+                  if (insp) { linkedInspId = insp.id; linkedInspNo = insp.inspectionNo }
+                } else {
+                  const insp = finalInspections.find((i) => i.workOrderBatchNumber === e.target.value && i.partNumber === form.partNumber)
+                  if (insp) { linkedInspId = insp.id; linkedInspNo = insp.inspectionNo }
+                }
+                setForm((p) => ({ ...p, batchNumber: e.target.value, workOrderId: b?.workOrderId || '', operationDetail: b?.processName || '', sourceReferenceId: linkedInspId, sourceReferenceNo: linkedInspNo }))
+              }} />
+            ) : (
+              <Input id="ncrBatch" label="Batch Number" placeholder="No batches for this product" disabled value={form.batchNumber} />
+            )
+          )}
+          {!isIncomingSource && !isInprocessOrFinal && (
+            <Input id="ncrBatch" label="Batch Number" placeholder="Optional" value={form.batchNumber} onChange={(e) => setForm((p) => ({ ...p, batchNumber: e.target.value }))} />
+          )}
+
+          {isIncomingSource && (
+            <Input id="ncrQtyRejected" label="Rejected Quantity" placeholder="Auto-filled from inspection" value={form.batchNumber} disabled />
+          )}
+          {isInprocessOrFinal && (
+            <Input id="ncrPartName" label="Customer" placeholder="Auto-filled from product" value={form.partName} disabled />
+          )}
+          {isIncomingSource && (
+            <Input id="ncrPartName" label="Supplier & Order Number" placeholder="Auto-filled from inspection" value={form.partName} disabled />
+          )}
+          {!isIncomingSource && !isInprocessOrFinal && (
+            <Input id="ncrPartName" label="Supplier & Order Number" placeholder="Optional" value={form.partName} onChange={(e) => setForm((p) => ({ ...p, partName: e.target.value }))} disabled={mode === 'view'} />
+          )}
+
+          {isInprocessOrFinal && (
+            <Input id="ncrWO" label="Work Order" placeholder="Auto-filled from batch" value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} disabled />
+          )}
+          {isInprocessOrFinal && (
+            <Input id="ncrProcess" label="Process" placeholder="Auto-filled from batch" value={form.operationDetail} disabled />
+          )}
+          {!isIncomingSource && !isInprocessOrFinal && (
+            <Input id="ncrWO" label="Work Order ID" placeholder="Optional UUID" value={form.workOrderId} onChange={(e) => setForm((p) => ({ ...p, workOrderId: e.target.value }))} />
+          )}
+
+          {isInprocessOrFinal && form.sourceReferenceNo && (
+            <>
+              <Input id="ncrSrcRefNo" label="Linked Inspection No" placeholder="Auto-filled" value={form.sourceReferenceNo} disabled />
+              <Input id="ncrSrcRefId" label="Linked Inspection ID" placeholder="Auto-filled" value={form.sourceReferenceId} disabled />
+            </>
+          )}
+          {!isIncomingSource && !isInprocessOrFinal && (
             <>
               <Input id="ncrSrcRefId" label="Source Reference ID" placeholder="Optional UUID" value={form.sourceReferenceId} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceId: e.target.value }))} />
               <Input id="ncrSrcRefNo" label="Source Reference No" placeholder="e.g. II-001" value={form.sourceReferenceNo} onChange={(e) => setForm((p) => ({ ...p, sourceReferenceNo: e.target.value }))} />
             </>
           )}
 
-          <SearchableSelect
-            id="ncrPartNo"
-            label="Part Number"
-            entity="part"
-            options={partOpts}
-            placeholder="Search part or product..."
-            value={form.partNumber}
-            onChange={(v) => setForm((p) => ({ ...p, partNumber: v }))}
-            disabled={mode === 'view'}
-          />
-          <Input id="ncrPartName" label="Part Name / Supplier" placeholder={isIncomingSource ? 'Auto-filled from inspection' : 'Optional'} value={form.partName} onChange={(e) => setForm((p) => ({ ...p, partName: e.target.value }))} disabled={isIncomingSource && mode !== 'view'} />
-
-          {!isIncomingSource && (
-            <>
-              <Input id="ncrBatch" label="Batch Number" placeholder="Optional" value={form.batchNumber} onChange={(e) => setForm((p) => ({ ...p, batchNumber: e.target.value }))} />
-              <Input id="ncrWO" label="Work Order ID" placeholder="Optional UUID" value={form.workOrderId} onChange={(e) => setForm((p) => ({ ...p, workOrderId: e.target.value }))} />
-            </>
-          )}
-
           <div className="col-span-2">
             <label className="block text-[11px] font-medium text-text-muted mb-1.5">Description *</label>
-            <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder={isIncomingSource ? 'Auto-filled from inspection...' : 'Describe the non-conformance...'} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
+            <textarea className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" rows={3} placeholder={isIncomingSource ? 'Auto-filled from inspection...' : 'Describe the non-conformance...'} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} disabled={mode === 'view' || isIncomingSource} />
             {errors.description && <p className="mt-1 text-xs text-error">{errors.description}</p>}
           </div>
+          {(mode === 'view' || mode === 'edit' || mode === 'create') && (
+            <div className="col-span-2 border border-border rounded-lg p-3">
+              <div className="text-[11px] font-medium text-text-muted mb-2">Preventive Actions</div>
+              {currentItem?.preventiveActions && currentItem.preventiveActions.length > 0 ? (
+                <div className="space-y-2">
+                  {currentItem.preventiveActions.map((pa) => (
+                    <div key={pa.id} className="bg-surface rounded-lg border border-border p-3 text-xs">
+                      <div className="grid grid-cols-3 gap-2 mb-2">
+                        <div><span className="text-text-muted">Team Member: </span><span className="text-text-primary font-medium">{pa.teamMember || '-'}</span></div>
+                        <div><span className="text-text-muted">Target Date: </span><span className="text-text-primary">{pa.targetDate || '-'}</span></div>
+                        <div><span className="text-text-muted">Status: </span><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${pa.status === 'done' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{pa.status}</span></div>
+                      </div>
+                      <div className="mb-2"><span className="text-text-muted">What to Change: </span><span className="text-text-primary">{pa.whatToChange || '-'}</span></div>
+                      {pa.status === 'done' && pa.remarks ? (
+                        <div className="mb-2"><span className="text-text-muted">Remarks: </span><span className="text-text-primary">{pa.remarks}</span></div>
+                      ) : pa.status === 'pending' ? (
+                        <div className="flex items-center gap-2 mt-2">
+                          {paEditId === pa.id ? (
+                            <>
+                              <input className="flex-1 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Enter remarks..." value={paRemarks} onChange={(e) => setPaRemarks(e.target.value)} />
+                              <Button size="sm" onClick={() => handleUpdatePA(pa.id)} disabled={!paRemarks.trim()}>Submit</Button>
+                              <Button size="sm" variant="secondary" onClick={() => { setPaEditId(null); setPaRemarks('') }}>Cancel</Button>
+                            </>
+                          ) : (
+                            <Button size="sm" variant="ghost" onClick={() => { setPaEditId(pa.id); setPaRemarks('') }}>Enter Remarks</Button>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {pendingPAs.length > 0 && (
+                <div className="space-y-2 mt-2">
+                  <div className="text-[10px] font-medium text-primary uppercase tracking-wide">Pending (will be saved with this report)</div>
+                  {pendingPAs.map((pa, i) => (
+                    <div key={i} className="bg-primary/5 rounded-lg border border-primary/30 p-3 text-xs">
+                      <div className="grid grid-cols-3 gap-2 mb-2">
+                        <div><span className="text-text-muted">Team Member: </span><span className="text-text-primary font-medium">{pa.teamMember}</span></div>
+                        <div><span className="text-text-muted">Target Date: </span><span className="text-text-primary">{pa.targetDate || '-'}</span></div>
+                        <div><span className="text-text-muted">Status: </span><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-700">pending</span></div>
+                      </div>
+                      <div className="mb-2"><span className="text-text-muted">What to Change: </span><span className="text-text-primary">{pa.whatToChange}</span></div>
+                      {!editId && (
+                        <button onClick={() => removePendingPA(i)} className="text-xs text-red-500 hover:text-red-700">Remove</button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!currentItem?.preventiveActions?.length && pendingPAs.length === 0 && mode !== 'view' && (
+                <p className="text-xs text-text-muted">No preventive actions added yet.</p>
+              )}
+              {mode !== 'view' && (
+                <div className="mt-3 grid grid-cols-4 gap-3 items-end">
+                  <SearchableSelect id="paTeamMember" label="Team Member" entity="employee" options={employeeOpts} placeholder="Search employee..." value={paForm.teamMember} onChange={(v) => setPaForm((p) => ({ ...p, teamMember: v }))} />
+                  <Input id="paWhatToChange" label="What to Change *" placeholder="What to change" value={paForm.whatToChange} onChange={(e) => setPaForm((p) => ({ ...p, whatToChange: e.target.value }))} />
+                  <Input id="paTargetDate" label="Target Date" type="date" value={paForm.targetDate} onChange={(e) => setPaForm((p) => ({ ...p, targetDate: e.target.value }))} />
+                  {editId ? (
+                    <Button size="sm" onClick={handleAddPA} disabled={!paForm.teamMember.trim() || !paForm.whatToChange.trim()}>Add</Button>
+                  ) : (
+                    <Button size="sm" onClick={handleStagePA} disabled={!paForm.teamMember.trim() || !paForm.whatToChange.trim()}>Stage</Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <Select id="ncrSeverity" label="Severity" options={SEVERITY_OPTS.filter(o => o.value)} value={form.severity} onChange={(e) => setForm((p) => ({ ...p, severity: e.target.value as 'minor' | 'major' | 'critical' }))} error={errors.severity} />
           <Select id="ncrDisp" label="Disposition" options={DISPOSITION_OPTS.filter(o => o.value)} value={form.disposition} onChange={(e) => setForm((p) => ({ ...p, disposition: e.target.value as 'pending' | 'use_as_is' | 'rework' | 'scrap' | 'return_to_vendor' }))} />
           <Input id="ncrDispBy" label="Disposition Approved By" placeholder="Optional" value={form.dispositionApprovedBy} onChange={(e) => setForm((p) => ({ ...p, dispositionApprovedBy: e.target.value }))} />
@@ -390,8 +644,20 @@ export default function NonConformancePage() {
             </div>
           </div>
           <Select id="ncrStatus" label="Status" options={STATUS_OPTS.filter(o => o.value)} value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value as 'open' | 'disposition_pending' | 'capa_pending' | 'closed' | 'cancelled' }))} />
-          <Input id="ncrRaisedBy" label="Raised By" placeholder={isIncomingSource ? 'Auto-filled from inspection' : 'Optional'} value={form.raisedBy} onChange={(e) => setForm((p) => ({ ...p, raisedBy: e.target.value }))} disabled={isIncomingSource && mode !== 'view'} />
+          <Input id="ncrRaisedBy" label="Raised By" placeholder={isIncomingSource ? 'Auto-filled from inspection' : 'Optional'} value={form.raisedBy} onChange={(e) => setForm((p) => ({ ...p, raisedBy: e.target.value }))} disabled={mode === 'view' || isIncomingSource} />
           <Input id="ncrRaisedDate" label="Raised Date" type="date" value={form.raisedDate} onChange={(e) => setForm((p) => ({ ...p, raisedDate: e.target.value }))} />
+          {mode === 'view' && form.status === 'closed' && form.dispositionApprovedBy && (
+            <div className="col-span-2 bg-surface rounded-lg border border-border p-3 mt-2">
+              <div className="text-[11px] font-medium text-text-muted mb-2">Approval Details</div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div><span className="text-text-muted">Approved By: </span><span className="text-text-primary font-medium">{form.dispositionApprovedBy}</span></div>
+                <div><span className="text-text-muted">Approved Date: </span><span className="text-text-primary">{form.dispositionDate}</span></div>
+                {form.dispositionRemarks && (
+                  <div className="col-span-2"><span className="text-text-muted">Remarks: </span><span className="text-text-primary">{form.dispositionRemarks}</span></div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </SlidePanel>
     </div>

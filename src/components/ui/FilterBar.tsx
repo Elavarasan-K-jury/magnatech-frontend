@@ -26,7 +26,10 @@ export function FilterBar({
   onReset, count, countLabel = 'record', children,
 }: FilterBarProps) {
   const showDates = !!onDateFromChange && !!onDateToChange
-  const hasFilters = searchValue.trim() !== '' || dateFrom !== '' || dateTo !== ''
+  const safeSearch = searchValue ?? ''
+  const safeDateFrom = dateFrom ?? ''
+  const safeDateTo = dateTo ?? ''
+  const hasFilters = safeSearch.trim() !== '' || safeDateFrom !== '' || safeDateTo !== ''
 
   return (
     <div className="flex flex-wrap items-end gap-2 mb-3 p-3 rounded-lg border border-border bg-surface-muted">
@@ -35,7 +38,7 @@ export function FilterBar({
         <input
           className={inputCls.replace('px-3', 'pl-9 pr-3')}
           placeholder={searchPlaceholder}
-          value={searchValue}
+          value={safeSearch}
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
@@ -46,7 +49,7 @@ export function FilterBar({
             <label className="block text-[11px] font-medium text-text-muted mb-1">Date From</label>
             <div className="relative">
               <CalendarRange className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
-              <input type="date" className={inputCls.replace('px-3', 'pl-9 pr-3 w-40')} value={dateFrom} onChange={(e) => onDateFromChange(e.target.value)} />
+              <input type="date" className={inputCls.replace('px-3', 'pl-9 pr-3 w-40')} value={safeDateFrom} onChange={(e) => onDateFromChange?.(e.target.value)} />
             </div>
           </div>
 
@@ -54,7 +57,7 @@ export function FilterBar({
             <label className="block text-[11px] font-medium text-text-muted mb-1">Date To</label>
             <div className="relative">
               <CalendarRange className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
-              <input type="date" className={inputCls.replace('px-3', 'pl-9 pr-3 w-40')} value={dateTo} onChange={(e) => onDateToChange(e.target.value)} />
+              <input type="date" className={inputCls.replace('px-3', 'pl-9 pr-3 w-40')} value={safeDateTo} onChange={(e) => onDateToChange?.(e.target.value)} />
             </div>
           </div>
         </>

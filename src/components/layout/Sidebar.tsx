@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap,
+  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -77,6 +77,7 @@ const qualityItems = [
   { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS', featureKey: 'inprocess_inspection' },
   { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL', featureKey: 'final_inspection' },
   { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR', featureKey: 'non_conformance' },
+  { href: '/dashboard/quality/eight-d-report', label: '8D Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_NCR', featureKey: '8d_report' },
   { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT', featureKey: 'customer_complaint' },
   { href: '/dashboard/quality/fai-report', label: 'FAI Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_FAI', featureKey: 'fai_report' },
   { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION', featureKey: 'dimension_report' },
@@ -85,9 +86,11 @@ const qualityItems = [
 ]
 
 const trainingItems = [
+  { href: '/dashboard/training/categories', label: 'Categories', icon: Tag, modulePrefix: 'TRAINING_CATEGORY', featureKey: 'training_categories' },
   { href: '/dashboard/training/items', label: 'Training Items', icon: FileText, modulePrefix: 'TRAINING_ITEM', featureKey: 'training_items' },
   { href: '/dashboard/training/plans', label: 'Training Plans', icon: ClipboardList, modulePrefix: 'TRAINING_PLAN', featureKey: 'training_plans' },
   { href: '/dashboard/training/assignments', label: 'Assign Training', icon: Users, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'training_assignments' },
+  { href: '/dashboard/training/external-training', label: 'External Training', icon: GraduationCap, modulePrefix: 'TRAINING_EXTERNAL', featureKey: 'training_external' },
 ]
 
 const settingsItems = [
@@ -172,9 +175,9 @@ export function Sidebar() {
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const sysConfigItems = [
-    { href: '/dashboard/system-configuration/storage', label: 'File Storage', icon: HardDrive },
-    { href: '/dashboard/system-configuration/performance', label: 'Performance', icon: Activity },
-    { href: '/dashboard/system-configuration/security', label: 'Security', icon: Shield },
+    { href: '/dashboard/system-configuration/storage', label: 'File Storage', icon: HardDrive, featureKey: '' },
+    { href: '/dashboard/system-configuration/performance', label: 'Performance', icon: Activity, featureKey: '' },
+    { href: '/dashboard/system-configuration/security', label: 'Security', icon: Shield, featureKey: '' },
   ]
 
   return (

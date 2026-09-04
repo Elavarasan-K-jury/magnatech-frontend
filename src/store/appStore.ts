@@ -5,7 +5,7 @@ import type {
   SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn,
   RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail,
   MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement,
-  QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan,
+  QualityPlan, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, DimensionReport, DimensionLine, Instrument, CalibrationPlan,
 } from '@/types'
 
 function genId() {
@@ -22,7 +22,7 @@ export interface AppStore {
   suppliers: SupplierDetail[]; purchaseOrders: MaterialPurchaseOrder[]; purchaseOrderLines: MaterialPurchaseOrderLine[]; materialInwards: MaterialInwardRecord[]; stockRegister: StockRegister[]; materialIssues: MaterialIssue[]; rejectionReturns: RejectionReturn[]
   routeCards: RouteCard[]; routeCardLines: RouteCardLine[]; machineSchedules: MachineSchedule[]; logEntries: LogEntry[]; fixtureDetails: FixtureDetail[]
   machines: MachineDetail[]; plannedMaintenances: PlannedMaintenance[]; maintenanceDetails: MaintenanceDetail[]; spares: SparesManagement[]
-  qualityPlans: QualityPlan[]; incomingInspections: IncomingInspection[]; inprocessInspections: InprocessInspection[]; finalInspections: FinalInspection[]; faiReports: FAIReport[]; faiLines: FAILine[]; dimensionReports: DimensionReport[]; dimensionLines: DimensionLine[]; instruments: Instrument[]; calibrationPlans: CalibrationPlan[]
+  qualityPlans: QualityPlan[]; incomingInspections: IncomingInspection[]; inprocessInspections: InprocessInspection[]; finalInspections: FinalInspection[]; faiReports: FAIReport[]; dimensionReports: DimensionReport[]; dimensionLines: DimensionLine[]; instruments: Instrument[]; calibrationPlans: CalibrationPlan[]
 
   addCustomer: (d: Omit<SalesCustomer, 'id'|'createdAt'|'updatedAt'>) => SalesCustomer
   updateCustomer: (id: string, d: Partial<SalesCustomer>) => void
@@ -116,8 +116,8 @@ export interface AppStore {
   addFinalInspection: (d: Omit<FinalInspection, 'id'|'createdAt'|'updatedAt'>) => FinalInspection
   updateFinalInspection: (id: string, d: Partial<FinalInspection>) => void
   deleteFinalInspection: (id: string) => void
-  addFAIReport: (d: { header: Omit<FAIReport, 'id'|'createdAt'|'updatedAt'>; lines: Omit<FAILine, 'id'|'faiReportId'>[] }) => FAIReport
-  updateFAIReport: (id: string, d: { header: Partial<FAIReport>; lines: Omit<FAILine, 'id'|'faiReportId'>[] }) => void
+  addFAIReport: (d: Partial<FAIReport>) => FAIReport
+  updateFAIReport: (id: string, d: Partial<FAIReport>) => void
   deleteFAIReport: (id: string) => void
   addDimensionReport: (d: { header: Omit<DimensionReport, 'id'|'createdAt'|'updatedAt'>; lines: Omit<DimensionLine, 'id'|'dimensionReportId'>[] }) => DimensionReport
   updateDimensionReport: (id: string, d: { header: Partial<DimensionReport>; lines: Omit<DimensionLine, 'id'|'dimensionReportId'>[] }) => void
@@ -136,7 +136,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   suppliers: [], purchaseOrders: [], purchaseOrderLines: [], materialInwards: [], stockRegister: [], materialIssues: [], rejectionReturns: [],
   routeCards: [], routeCardLines: [], machineSchedules: [], logEntries: [], fixtureDetails: [],
   machines: [], plannedMaintenances: [], maintenanceDetails: [], spares: [],
-  qualityPlans: [], incomingInspections: [], inprocessInspections: [], finalInspections: [], faiReports: [], faiLines: [], dimensionReports: [], dimensionLines: [], instruments: [], calibrationPlans: [],
+  qualityPlans: [], incomingInspections: [], inprocessInspections: [], finalInspections: [], faiReports: [], dimensionReports: [], dimensionLines: [], instruments: [], calibrationPlans: [],
 
   addCustomer: (d) => { const id = genId(); const r = stamp(d, id) as SalesCustomer; set((s) => ({ customers: [...s.customers, r] })); return r },
   updateCustomer: (id, d) => set((s) => ({ customers: s.customers.map((x) => (x.id === id ? { ...x, ...d, updatedAt: now() } : x)) })),
@@ -305,16 +305,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   updateFinalInspection: (id, d) => set((s) => ({ finalInspections: s.finalInspections.map((x) => (x.id === id ? { ...x, ...d, updatedAt: now() } : x)) })),
   deleteFinalInspection: (id) => set((s) => ({ finalInspections: s.finalInspections.filter((x) => x.id !== id) })),
   addFAIReport: (d) => {
-    const id = genId(); const header = stamp(d.header, id) as FAIReport
-    const lines = d.lines.map((l) => stamp({ ...l, faiReportId: id }, genId()) as FAILine)
-    set((s) => ({ faiReports: [...s.faiReports, header], faiLines: [...s.faiLines, ...lines] }))
-    return header
+    const id = genId(); const report = stamp(d, id) as FAIReport
+    set((s) => ({ faiReports: [...s.faiReports, report] }))
+    return report
   },
   updateFAIReport: (id, d) => set((s) => ({
-    faiReports: s.faiReports.map((r) => (r.id === id ? { ...r, ...d.header, updatedAt: now() } : r)),
-    faiLines: [...s.faiLines.filter((l) => l.faiReportId !== id), ...d.lines.map((l) => stamp({ ...l, faiReportId: id }, genId()) as FAILine)],
+    faiReports: s.faiReports.map((r) => (r.id === id ? { ...r, ...d, updatedAt: now() } : r)),
   })),
-  deleteFAIReport: (id) => set((s) => ({ faiReports: s.faiReports.filter((x) => x.id !== id), faiLines: s.faiLines.filter((l) => l.faiReportId !== id) })),
+  deleteFAIReport: (id) => set((s) => ({ faiReports: s.faiReports.filter((x) => x.id !== id) })),
   addDimensionReport: (d) => {
     const id = genId(); const header = stamp(d.header, id) as DimensionReport
     const lines = d.lines.map((l) => stamp({ ...l, dimensionReportId: id }, genId()) as DimensionLine)

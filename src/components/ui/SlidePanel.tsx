@@ -46,9 +46,9 @@ export function SlidePanel({ open, onClose, title, children, footer, width = 'md
       <div className="fixed inset-0 bg-black/70" onClick={onClose} />
       <div
         className={`relative bg-surface shadow-xl border-l border-border h-full flex flex-col animate-slide-in ${width === 'full' ? 'w-full' : width === '2xl' ? 'w-4/5' : width === 'xl' ? 'w-3/5' : width === 'lg' ? 'w-[720px]' : 'w-[560px]'}`}
-        style={{ maxWidth: 'calc(100vw - 3rem)' }}
+        style={width === 'full' ? undefined : { maxWidth: 'calc(100vw - 3rem)' }}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-surface-muted shrink-0">
           <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
             {title}
             {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}

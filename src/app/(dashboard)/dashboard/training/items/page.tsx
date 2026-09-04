@@ -9,7 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { Plus, Pencil, Trash2, ExternalLink } from 'lucide-react'
+import { Plus, Pencil, Trash2 } from 'lucide-react'
 
 interface FormData {
   name: string
@@ -28,13 +28,13 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = {
   name: '', description: '', categoryId: '', durationMinutes: '',
   documentUrl: '', documentName: '', videoUrl: '', videoTitle: '',
-  tags: '', status: 'Active',
+  tags: '', status: 'active',
 }
 
 const statusOpts = [
-  { value: 'Active', label: 'Active' },
-  { value: 'Draft', label: 'Draft' },
-  { value: 'Archived', label: 'Archived' },
+  { value: 'active', label: 'Active' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'archived', label: 'Archived' },
 ]
 
 export default function TrainingItemsPage() {
@@ -182,7 +182,7 @@ export default function TrainingItemsPage() {
                   <td className="px-4 py-3 text-sm text-text-muted">{item.category?.name || '-'}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{item.durationMinutes ? `${item.durationMinutes} min` : '-'}</td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${item.status === 'Active' ? 'bg-success/10 text-success' : item.status === 'Draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${item.status === 'active' ? 'bg-success/10 text-success' : item.status === 'draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>
                       {item.status}
                     </span>
                   </td>

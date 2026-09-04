@@ -327,8 +327,8 @@ export function GlobalSearch() {
       }
     })
     quality.faiReports.forEach((r) => {
-      if (matchField(r.faiNo, []) || matchField(r.partNumber, []) || matchDate(r.date)) {
-        pushIf({ label: r.faiNo, subtitle: `${r.partNumber}${r.overallStatus ? ` | ${r.overallStatus}` : ''}`, href: '/dashboard/quality/fai-report', category: 'Quality', type: 'record' })
+      if (matchField(r.faiNo, []) || matchField(r.productNumber || '', []) || matchField(r.serialNumber || '', [])) {
+        pushIf({ label: r.faiNo, subtitle: `${r.productNumber || ''}${r.status ? ` | ${r.status}` : ''}`, href: '/dashboard/quality/fai-report', category: 'Quality', type: 'record' })
       }
     })
     quality.dimensionReports.forEach((r) => {

@@ -10,26 +10,36 @@ import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
+import { getUsers } from '@/lib/api'
+import { toast } from '@/components/ui/Toast'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface FormData {
   trainingPlanId: string
   trainingItemId: string
   userId: string
   userName: string
+  userDept: string
+  userRole: string
   dueDate: string
+  status: string
   notes: string
+  selectedUserIds: string[]
 }
 
 const emptyForm: FormData = {
-  trainingPlanId: '', trainingItemId: '', userId: '', userName: '', dueDate: '', notes: '',
+  trainingPlanId: '', trainingItemId: '', userId: '', userName: '', userDept: '', userRole: '',
+  dueDate: '', status: 'pending', notes: '',
+  selectedUserIds: [],
 }
 
 const statusFilterOpts = [
   { value: '', label: 'All Statuses' },
-  { value: 'Pending', label: 'Pending' },
-  { value: 'In Progress', label: 'In Progress' },
-  { value: 'Completed', label: 'Completed' },
-  { value: 'Overdue', label: 'Overdue' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'overdue', label: 'Overdue' },
 ]
 
 const assignmentTypeOpts = [
@@ -38,9 +48,9 @@ const assignmentTypeOpts = [
 ]
 
 function statusBadge(status: string): string {
-  if (status === 'Completed') return 'bg-success/10 text-success'
-  if (status === 'In Progress') return 'bg-primary/10 text-primary'
-  if (status === 'Overdue') return 'bg-error/10 text-error'
+  if (status === 'completed') return 'bg-success/10 text-success'
+  if (status === 'in_progress') return 'bg-primary/10 text-primary'
+  if (status === 'overdue') return 'bg-error/10 text-error'
   return 'bg-text-muted/10 text-text-muted'
 }
 
@@ -51,9 +61,26 @@ function progressColor(pct: number): string {
 }
 
 export default function TrainingAssignmentsPage() {
-  const { plans, items, assignments, fetchPlans, fetchItems, fetchAssignments, addAssignment, updateAssignment, deleteAssignment } = useTrainingStore()
+  const { plans, items, assignments, fetchPlans, fetchItems, fetchAssignments, addAssignment, updateAssignment, deleteAssignment, fetchStats, stats } = useTrainingStore()
   const { getName } = useFeatureNames()
-  useEffect(() => { fetchPlans(); fetchItems(); fetchAssignments() }, [])
+  const [userOpts, setUserOpts] = useState<{ value: string; label: string; meta: any }[]>([])
+  useEffect(() => {
+    fetchPlans(); fetchItems(); fetchAssignments(); fetchStats()
+    ;(async () => {
+      try {
+        const res = await getUsers({ isActive: 'true', limit: '500' } as any)
+        const list = Array.isArray(res) ? res : (res as any)?.data || []
+        setUserOpts(list.map((u: any) => {
+          const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email
+          const dept = u.department?.name || ''
+          const role = u.role?.name || ''
+          const code = u.employeeCode ? ` · ${u.employeeCode}` : ''
+          const label = `${name}${code}  [${dept}${dept && role ? ' · ' : ''}${role}]`
+          return { value: u.id, label, meta: u }
+        }))
+      } catch (err) { console.error('Failed to load users', err) }
+    })()
+  }, [])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -90,13 +117,19 @@ export default function TrainingAssignmentsPage() {
   }
 
   function openEdit(a: typeof assignments[0]) {
+    const u = a.userId ? userOpts.find((o) => o.value === a.userId) : null
+    const meta = u?.meta as any | undefined
     setForm({
       trainingPlanId: a.trainingPlanId || '',
       trainingItemId: a.trainingItemId || '',
       userId: a.userId,
-      userName: a.userName || '',
+      userName: a.userName || (meta ? `${meta.firstName || ''} ${meta.lastName || ''}`.trim() : ''),
+      userDept: meta?.department?.name || '',
+      userRole: meta?.role?.name || '',
       dueDate: a.dueDate ? a.dueDate.slice(0, 10) : '',
+      status: a.status || 'pending',
       notes: a.notes || '',
+      selectedUserIds: a.userId ? [a.userId] : [],
     })
     setAssignType(a.trainingPlanId ? 'plan' : 'item')
     setEditId(a.id)
@@ -105,13 +138,19 @@ export default function TrainingAssignmentsPage() {
   }
 
   function openView(a: typeof assignments[0]) {
+    const u = a.userId ? userOpts.find((o) => o.value === a.userId) : null
+    const meta = u?.meta as any | undefined
     setForm({
       trainingPlanId: a.trainingPlanId || '',
       trainingItemId: a.trainingItemId || '',
       userId: a.userId,
-      userName: a.userName || '',
+      userName: a.userName || (meta ? `${meta.firstName || ''} ${meta.lastName || ''}`.trim() : ''),
+      userDept: meta?.department?.name || '',
+      userRole: meta?.role?.name || '',
       dueDate: a.dueDate ? a.dueDate.slice(0, 10) : '',
+      status: a.status || 'pending',
       notes: a.notes || '',
+      selectedUserIds: a.userId ? [a.userId] : [],
     })
     setAssignType(a.trainingPlanId ? 'plan' : 'item')
     setMode('view')
@@ -120,29 +159,45 @@ export default function TrainingAssignmentsPage() {
 
   async function handleSave() {
     const e: Record<string, string> = {}
-    if (!form.userId.trim()) e.userId = 'User ID is required'
-    if (assignType === 'plan' && !form.trainingPlanId) e.trainingPlanId = 'Select a training plan'
-    if (assignType === 'item' && !form.trainingItemId) e.trainingItemId = 'Select a training item'
+    if (editId) {
+      // Edit mode: only status / notes apply
+    } else {
+      if (form.selectedUserIds.length === 0) e.userId = 'Pick at least one employee'
+      if (assignType === 'plan' && !form.trainingPlanId) e.trainingPlanId = 'Select a training plan'
+      if (assignType === 'item' && !form.trainingItemId) e.trainingItemId = 'Select a training item'
+    }
     setErrors(e)
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
-      const payload = {
-        trainingPlanId: assignType === 'plan' ? form.trainingPlanId : undefined,
-        trainingItemId: assignType === 'item' ? form.trainingItemId : undefined,
-        userId: form.userId.trim(),
-        userName: form.userName.trim() || undefined,
-        dueDate: form.dueDate || undefined,
-      }
       if (editId) {
-        await updateAssignment(editId, payload)
+        await updateAssignment(editId, {
+          status: form.status,
+          notes: form.notes,
+        })
       } else {
-        await addAssignment(payload)
+        const planId = assignType === 'plan' ? form.trainingPlanId : undefined
+        const itemId = assignType === 'item' ? form.trainingItemId : undefined
+        const dueDate = form.dueDate || undefined
+        let ok = 0
+        for (const uid of form.selectedUserIds) {
+          const u = userOpts.find((o) => o.value === uid)
+          const userName = u?.meta ? `${u.meta.firstName || ''} ${u.meta.lastName || ''}`.trim() : ''
+          await addAssignment({
+            trainingPlanId: planId,
+            trainingItemId: itemId,
+            userId: uid,
+            userName: userName || undefined,
+            dueDate,
+          })
+          ok++
+        }
+        toast.success(`Created ${ok} assignment${ok === 1 ? '' : 's'}`)
       }
       setShowForm(false)
       setEditId(null)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Save failed'
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Save failed'
       setErrors({ userId: msg })
     } finally {
       setSaving(false)
@@ -155,8 +210,8 @@ export default function TrainingAssignmentsPage() {
     setDeleteId(null)
   }
 
-  const planOpts = plans.filter((p) => p.status === 'Active').map((p) => ({ value: p.id, label: `${p.planId} - ${p.name}` }))
-  const itemOpts = items.filter((i) => i.status === 'Active').map((i) => ({ value: i.id, label: i.name }))
+  const planOpts = plans.filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: `${p.planId} - ${p.name}` }))
+  const itemOpts = items.filter((i) => i.status === 'active').map((i) => ({ value: i.id, label: i.name }))
 
   return (
     <div className="space-y-6">
@@ -168,11 +223,11 @@ export default function TrainingAssignmentsPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-5 gap-4">
         {[
-          { label: 'Total', count: assignments.length },
-          { label: 'Pending', count: assignments.filter((a) => a.status === 'Pending').length },
-          { label: 'In Progress', count: assignments.filter((a) => a.status === 'In Progress').length },
-          { label: 'Completed', count: assignments.filter((a) => a.status === 'Completed').length },
-          { label: 'Overdue', count: assignments.filter((a) => a.status === 'Overdue').length },
+          { label: 'Total', count: stats?.assignments ?? assignments.length },
+          { label: 'Pending', count: stats?.pending ?? assignments.filter((a) => a.status === 'pending').length },
+          { label: 'In Progress', count: stats?.inProgress ?? assignments.filter((a) => a.status === 'in_progress').length },
+          { label: 'Completed', count: stats?.completed ?? assignments.filter((a) => a.status === 'completed').length },
+          { label: 'Overdue', count: stats?.overdue ?? assignments.filter((a) => a.status === 'overdue').length },
         ].map((s) => (
           <Card key={s.label} className="p-3 text-center">
             <div className="text-2xl font-bold">{s.count}</div>
@@ -300,21 +355,74 @@ export default function TrainingAssignmentsPage() {
               {errors.trainingItemId && <p className="text-error text-xs mt-1">{errors.trainingItemId}</p>}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-4">
+          {mode !== 'view' && !editId ? (
             <div>
-              <label className="block text-sm font-medium mb-1">User ID *</label>
-              <Input value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })} disabled={mode === 'view'} placeholder="e.g. user-uuid" />
+              <label className="block text-sm font-medium mb-1">Assign To Employees * (search & multi-select)</label>
+              <MultiSearchSelect
+                options={userOpts}
+                value={form.selectedUserIds}
+                onChange={(ids) => {
+                  const first = ids[0] ? userOpts.find((o) => o.value === ids[0]) : null
+                  setForm((f) => ({
+                    ...f,
+                    selectedUserIds: ids,
+                    userId: ids[0] || '',
+                    userName: first?.meta ? `${first.meta.firstName || ''} ${first.meta.lastName || ''}`.trim() : '',
+                    userDept: first?.meta?.department?.name || '',
+                    userRole: first?.meta?.role?.name || '',
+                  }))
+                }}
+                placeholder="Pick one or more employees..."
+                searchPlaceholder="Search by name, code, email, dept, or role..."
+              />
               {errors.userId && <p className="text-error text-xs mt-1">{errors.userId}</p>}
+              {form.selectedUserIds.length > 0 && (
+                <p className="text-xs text-text-muted mt-2">
+                  {form.selectedUserIds.length} employee{form.selectedUserIds.length === 1 ? '' : 's'} will be assigned.
+                  {form.userDept && form.userRole && <> First: <span className="font-medium">{form.userName}</span> · {form.userDept} · {form.userRole}</>}
+                </p>
+              )}
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">User Name</label>
-              <Input value={form.userName} onChange={(e) => setForm({ ...form, userName: e.target.value })} disabled={mode === 'view'} />
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">User</label>
+                <Input value={form.userName} disabled />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Department</label>
+                <Input value={form.userDept} disabled />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Role</label>
+                <Input value={form.userRole} disabled />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Status</label>
+                <Input value={form.status} disabled />
+              </div>
             </div>
-          </div>
+          )}
           <div>
             <label className="block text-sm font-medium mb-1">Due Date</label>
-            <Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} disabled={mode === 'view'} />
+            <Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} disabled={mode === 'view' || !!editId} />
           </div>
+          {editId && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Status</label>
+              <Select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+                disabled={mode === 'view'}
+                options={[
+                  { value: 'pending', label: 'Pending' },
+                  { value: 'in_progress', label: 'In Progress' },
+                  { value: 'completed', label: 'Completed' },
+                  { value: 'overdue', label: 'Overdue' },
+                ]}
+              />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium mb-1">Notes</label>
             <textarea className="w-full border border-border rounded-lg px-3 py-2 text-sm" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} disabled={mode === 'view'} />

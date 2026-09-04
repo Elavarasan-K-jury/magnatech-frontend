@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingStats } from '@/types'
+import type { TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingStats, ExternalTraining } from '@/types'
 import * as api from '@/lib/api'
 
 interface TrainingStore {
@@ -7,6 +7,7 @@ interface TrainingStore {
   items: TrainingItem[]
   plans: TrainingPlan[]
   assignments: TrainingAssignment[]
+  externalTrainings: ExternalTraining[]
   stats: TrainingStats | null
   loading: boolean
 
@@ -14,6 +15,7 @@ interface TrainingStore {
   fetchItems: (params?: Record<string, string>) => Promise<void>
   fetchPlans: (params?: Record<string, string>) => Promise<void>
   fetchAssignments: (params?: Record<string, string>) => Promise<void>
+  fetchExternalTrainings: (params?: Record<string, string>) => Promise<void>
   fetchStats: (params?: Record<string, string>) => Promise<void>
 
   addCategory: (data: Partial<TrainingCategory>) => Promise<TrainingCategory>
@@ -31,6 +33,10 @@ interface TrainingStore {
   addAssignment: (data: { trainingPlanId?: string; trainingItemId?: string; userId: string; userName?: string; dueDate?: string }) => Promise<TrainingAssignment>
   updateAssignment: (id: string, data: Partial<TrainingAssignment>) => Promise<void>
   deleteAssignment: (id: string) => Promise<void>
+
+  addExternalTraining: (data: Partial<ExternalTraining>) => Promise<ExternalTraining>
+  updateExternalTraining: (id: string, data: Partial<ExternalTraining>) => Promise<void>
+  deleteExternalTraining: (id: string) => Promise<void>
 }
 
 export const useTrainingStore = create<TrainingStore>((set) => ({
@@ -38,6 +44,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   items: [],
   plans: [],
   assignments: [],
+  externalTrainings: [],
   stats: null,
   loading: false,
 
@@ -56,6 +63,10 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   fetchAssignments: async (params) => {
     const res = await api.getTrainingAssignments(params)
     set({ assignments: res.data as TrainingAssignment[] })
+  },
+  fetchExternalTrainings: async (params) => {
+    const res = await api.getExternalTrainings(params)
+    set({ externalTrainings: (res.data || []) as ExternalTraining[] })
   },
   fetchStats: async (params) => {
     const res = await api.getTrainingStats(params)
@@ -96,7 +107,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
     return record
   },
   updatePlan: async (id, data) => {
-    const record = await api.updateTrainingPlan(id, data)
+    const record = await api.updateTrainingPlan(id, data as any)
     set((s) => ({ plans: s.plans.map((p) => (p.id === id ? record : p)) }))
   },
   deletePlan: async (id) => {
@@ -116,5 +127,19 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   deleteAssignment: async (id) => {
     await api.deleteTrainingAssignment(id)
     set((s) => ({ assignments: s.assignments.filter((a) => a.id !== id) }))
+  },
+
+  addExternalTraining: async (data) => {
+    const record = await api.createExternalTraining(data)
+    set((s) => ({ externalTrainings: [record, ...s.externalTrainings] }))
+    return record
+  },
+  updateExternalTraining: async (id, data) => {
+    const record = await api.updateExternalTraining(id, data)
+    set((s) => ({ externalTrainings: s.externalTrainings.map((e) => (e.id === id ? record : e)) }))
+  },
+  deleteExternalTraining: async (id) => {
+    await api.deleteExternalTraining(id)
+    set((s) => ({ externalTrainings: s.externalTrainings.filter((e) => e.id !== id) }))
   },
 }))

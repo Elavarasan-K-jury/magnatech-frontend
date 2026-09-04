@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import { FeatureNamesProvider } from '@/hooks/useFeatureNames'
 import { useThemeStore } from '@/store/themeStore'
 import { useAuthStore } from '@/store/authStore'
+import { ToastContainer } from '@/components/ui/Toast'
+import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const loadTheme = useThemeStore((s) => s.loadFromProfile)
@@ -16,6 +18,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <FeatureNamesProvider>
       {children}
+      <ToastContainer />
+      <ConfirmDialogHost />
     </FeatureNamesProvider>
   )
 }
