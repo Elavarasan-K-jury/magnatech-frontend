@@ -18,6 +18,7 @@ import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Pencil, Trash2, ClipboardCheck, Plus, Info, AlertTriangle } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { Pagination } from '@/components/ui/Pagination'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
@@ -49,6 +50,8 @@ export default function IncomingInspectionPage() {
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans(); fetchIncomingInspections() }, [])
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -145,6 +148,9 @@ export default function IncomingInspectionPage() {
           i.orderNumber.toLowerCase().includes(q))
     )
   }, [inspectionRows, search, dateFrom, dateTo, fyStart, fyEnd, result, selectedSupplier])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -406,7 +412,7 @@ function openView(item: typeof incomingInspections[0]) {
           <FilterBar
             searchPlaceholder="Search inspections..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
@@ -449,7 +455,7 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.key} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.inspectionNo || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date ? item.date.slice(0, 10) : '-'}</td>
@@ -477,6 +483,7 @@ function openView(item: typeof incomingInspections[0]) {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

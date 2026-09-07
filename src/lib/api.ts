@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -811,6 +811,27 @@ export async function updateStockRegister(id: string, payload: Partial<StockRegi
 
 export async function deleteStockRegister(id: string) {
   await api.delete(`/materials/stock-register/${id}`)
+}
+
+/* ─────────── LOCATIONS ─────────── */
+
+export async function getLocations(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/locations', { params })
+  return data as ApiResponse<Location[]>
+}
+
+export async function createLocation(payload: Partial<Location>) {
+  const { data } = await api.post('/materials/locations', payload)
+  return data.data as Location
+}
+
+export async function updateLocation(id: string, payload: Partial<Location>) {
+  const { data } = await api.put(`/materials/locations/${id}`, payload)
+  return data.data as Location
+}
+
+export async function deleteLocation(id: string) {
+  await api.delete(`/materials/locations/${id}`)
 }
 
 /* ─────────── MATERIAL ISSUES ─────────── */
@@ -1965,6 +1986,48 @@ export async function updateExternalTraining(id: string, payload: Partial<Extern
 
 export async function deleteExternalTraining(id: string) {
   await api.delete(`/training/external-trainings/${id}`)
+}
+
+/* ─────────── NOTIFICATIONS ─────────── */
+
+export async function getNotificationSmtpConfig() {
+  const { data } = await api.get('/notifications/smtp')
+  return data.data as { id: string; smtpHost: string; smtpPort: number; smtpUser: string; fromName: string; fromEmail: string; useTls: boolean; isActive: boolean } | null
+}
+
+export async function saveNotificationSmtpConfig(payload: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPass: string; fromName: string; fromEmail: string; useTls: boolean }) {
+  const { data } = await api.post('/notifications/smtp', payload)
+  return data.data
+}
+
+export async function testNotificationSmtp(payload: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPass: string; useTls: boolean }) {
+  const { data } = await api.post('/notifications/smtp/test', payload)
+  return data
+}
+
+export async function getNotificationPreferences() {
+  const { data } = await api.get('/notifications/preferences')
+  return data.data as NotificationPreference[]
+}
+
+export async function updateNotificationPreference(eventKey: string, payload: { isEnabled: boolean; recipients: string[]; ccRecipients: string[]; subjectTemplate?: string }) {
+  const { data } = await api.put(`/notifications/preferences/${eventKey}`, payload)
+  return data.data as NotificationPreference
+}
+
+export async function getNotificationLogs(params?: Record<string, string>) {
+  const { data } = await api.get('/notifications/logs', { params })
+  return data
+}
+
+export async function resendNotificationEmail(id: string) {
+  const { data } = await api.post(`/notifications/logs/${id}/resend`)
+  return data
+}
+
+export async function sendTestNotificationEmail(payload: { to: string; subject?: string; body?: string }) {
+  const { data } = await api.post('/notifications/test-email', payload)
+  return data
 }
 
 export default api

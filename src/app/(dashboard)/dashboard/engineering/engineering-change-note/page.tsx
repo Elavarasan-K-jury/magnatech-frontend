@@ -10,6 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { getUsers } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
@@ -70,6 +71,8 @@ export default function EngineeringChangeNotePage() {
   const [errors, setErrors] = useState<Errors>({})
   const [boxErrors, setBoxErrors] = useState<Record<number, { action?: string; employeeId?: string }>>({})
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const productOpts = products
     .filter((p) => p.status !== 'Inactive')
@@ -110,6 +113,9 @@ export default function EngineeringChangeNotePage() {
     }
     return data
   }, [ecns, search, searchProduct, dateFrom, dateTo, fyStart, fyEnd])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -285,12 +291,12 @@ export default function EngineeringChangeNotePage() {
           <FilterBar
             searchPlaceholder="Search ECNs..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setSearchProduct('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setSearchProduct(''); setPage(1) }}
             count={filtered.length}
           >
             <Select id="filterProduct" label="" options={productOpts} placeholder="Filter by Product No..." value={searchProduct} onChange={(e) => setSearchProduct(e.target.value)} />
@@ -313,7 +319,7 @@ export default function EngineeringChangeNotePage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted"></th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <Fragment key={item.id}>
                       <tr
                         onClick={() => toggleExpand(item.id)}
@@ -377,6 +383,7 @@ export default function EngineeringChangeNotePage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

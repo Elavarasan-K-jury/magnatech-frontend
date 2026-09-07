@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Cpu } from 'lucide-react'
@@ -71,6 +72,8 @@ export default function ProcessMachineMappingPage() {
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
 
@@ -112,6 +115,9 @@ export default function ProcessMachineMappingPage() {
       items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     }))
   }, [filtered])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -262,12 +268,12 @@ export default function ProcessMachineMappingPage() {
           <FilterBar
             searchPlaceholder="Search mappings..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -284,7 +290,7 @@ export default function ProcessMachineMappingPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Machines</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {groups.map((group) => {
+                  {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.key)
                     return (
                       <Fragment key={group.key}>
@@ -346,6 +352,7 @@ export default function ProcessMachineMappingPage() {
               </table>
             </div>
           )}
+          <Pagination total={groups.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

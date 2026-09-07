@@ -9,6 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useProductionStore } from '@/store/productionStore'
@@ -83,6 +84,8 @@ export default function ProcessDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
 
@@ -123,6 +126,9 @@ export default function ProcessDetailPage() {
     }
     return [...map.values()]
   }, [filtered, products])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -346,12 +352,12 @@ export default function ProcessDetailPage() {
           <FilterBar
             searchPlaceholder="Search process details..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -368,7 +374,7 @@ export default function ProcessDetailPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Processes</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {groups.map((group) => {
+                  {pagedGroups.map((group) => {
                     const key = group.product?.id || `unknown-${group.items[0].id}`
                     const open = expandedKeys.has(key)
                     return (
@@ -439,6 +445,7 @@ export default function ProcessDetailPage() {
               </table>
             </div>
           )}
+          <Pagination total={groups.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

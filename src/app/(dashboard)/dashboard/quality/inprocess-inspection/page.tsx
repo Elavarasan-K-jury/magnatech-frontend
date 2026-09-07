@@ -17,6 +17,7 @@ import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMa
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, Play, X } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface FormData {
   inspectionNo: string; date: string; operationDetail: string
@@ -47,6 +48,8 @@ export default function InprocessInspectionPage() {
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
   useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders() }, [])
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [status, setStatus] = useState('')
   const [selectedBatchId, setSelectedBatchId] = useState('')
   const [selectedProductNo, setSelectedProductNo] = useState('')
@@ -168,6 +171,9 @@ export default function InprocessInspectionPage() {
           (r.batchNumber || '').toLowerCase().includes(q))
     )
   }, [qualityPlans, inprocessInspections, batches, selectedBatchId, selectedProductNo, selectedProcessId, search, status])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function nextInspectionNo() {
     const prefix = `IP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`
@@ -333,7 +339,7 @@ export default function InprocessInspectionPage() {
           <FilterBar
             searchPlaceholder="Search inspections..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             onReset={() => { setSearch(''); setStatus(''); setSelectedBatchId(''); setSelectedProductNo(''); setSelectedProcessId('') }}
             count={filtered.length}
           >
@@ -382,7 +388,7 @@ export default function InprocessInspectionPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((row) => (
+                  {paged.map((row) => (
                     <tr key={row.key} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2">
                         <span className="text-text-primary font-medium">{row.inspectionNo || row.planId}</span>
@@ -409,6 +415,7 @@ export default function InprocessInspectionPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

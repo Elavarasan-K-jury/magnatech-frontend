@@ -17,6 +17,7 @@ import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { LogEntry, Batch, RouteCard } from '@/types'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface FormData {
   logNo: string; date: string; routeCardNo: string; operationDetail: string
@@ -74,6 +75,8 @@ export default function LogEntryPage() {
     quantityProduced: null, acceptableQty: null, rejectedQty: null, rejectionReason: '', remarks: '',
   })
   const [errors, setErrors] = useState<Errors>({})
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const viewed = viewId ? logEntries.find((e) => e.id === viewId) || null : null
 
@@ -127,6 +130,9 @@ export default function LogEntryPage() {
           (e.machine || '').toLowerCase().includes(q))
     )
   }, [logEntries, search, dateFrom, dateTo, fyStart, fyEnd, qaFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function openCreate() {
     setForm({
@@ -276,12 +282,12 @@ export default function LogEntryPage() {
           <FilterBar
             searchPlaceholder="Search logs..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v: string) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setQaFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setQaFilter(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
@@ -308,7 +314,7 @@ export default function LogEntryPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium whitespace-nowrap">{item.logNo}</td>
                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{fmtDate(item.date)}</td>
@@ -346,6 +352,7 @@ export default function LogEntryPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

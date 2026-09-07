@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, GripVertical, X } from 'lucide-react'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface PlanItemRow {
   trainingItemId: string
@@ -50,6 +51,10 @@ export default function TrainingPlansPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  useEffect(() => { setPage(1) }, [search])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -60,6 +65,9 @@ export default function TrainingPlansPage() {
       (p.description || '').toLowerCase().includes(q)
     )
   }, [plans, search])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -195,7 +203,7 @@ export default function TrainingPlansPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((plan) => (
+              {paged.map((plan) => (
                 <tr key={plan.id} className="border-b border-border hover:bg-surface-secondary/50 cursor-pointer" onClick={() => openView(plan)}>
                   <td className="px-4 py-3 text-sm font-mono text-text-muted">{plan.planId}</td>
                   <td className="px-4 py-3 text-sm font-medium">{plan.name}</td>
@@ -220,6 +228,8 @@ export default function TrainingPlansPage() {
           </table>
         </CardContent>
       </Card>
+
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
       <SlidePanel open={showForm} onClose={() => setShowForm(false)} title={mode === 'create' ? 'Add Training Plan' : mode === 'edit' ? 'Edit Training Plan' : 'View Training Plan'}>
         <div className="space-y-4">

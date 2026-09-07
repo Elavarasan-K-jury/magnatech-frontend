@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { Pagination } from '@/components/ui/Pagination'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import type { MachineDetail } from '@/types'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -86,6 +87,8 @@ export default function MachineDetailPage() {
   useEffect(() => { fetchMachines(); fetchPlannedMaintenances() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -161,6 +164,9 @@ export default function MachineDetailPage() {
           (m.location || '').toLowerCase().includes(q))
     )
   }, [machines, search, status])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -305,17 +311,17 @@ export default function MachineDetailPage() {
           <FilterBar
             searchPlaceholder="Search machines..."
             searchValue={search}
-            onSearchChange={setSearch}
-            onReset={() => { setSearch(''); setStatus('') }}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
+            onReset={() => { setSearch(''); setStatus(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...statusOpts]} value={status} onChange={(e) => setStatus(e.target.value)} />
+              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...statusOpts]} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} />
             </div>
           </FilterBar>
 
-          {filtered.length === 0 ? (
+          {paged.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching machines found' : 'No records yet. Click "Create New" to add a machine.'}</p>
           ) : (
             <div className="overflow-x-auto">
@@ -331,7 +337,7 @@ export default function MachineDetailPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => {
+                  {paged.map((item) => {
                     const info = maintenanceInfo.get(item.id)
                     const typeKeys = item.maintenanceTypes?.length ? item.maintenanceTypes : (info?.types || [])
                     const schedule = info?.schedule || {}
@@ -423,6 +429,7 @@ export default function MachineDetailPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

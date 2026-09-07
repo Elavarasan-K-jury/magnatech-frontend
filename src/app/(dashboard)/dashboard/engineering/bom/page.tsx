@@ -10,6 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -97,6 +98,8 @@ export default function BOMPage() {
   const [groupEditIds, setGroupEditIds] = useState<string[]>([])
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const productOpts = useMemo(
     () => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` })),
@@ -128,6 +131,9 @@ export default function BOMPage() {
       items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     }))
   }, [filtered])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -313,12 +319,12 @@ export default function BOMPage() {
           <FilterBar
             searchPlaceholder="Search BOM..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -335,7 +341,7 @@ export default function BOMPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {groups.map((group) => {
+                  {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.key)
                     return (
                       <Fragment key={group.key}>
@@ -407,6 +413,7 @@ export default function BOMPage() {
               </table>
             </div>
           )}
+          <Pagination total={groups.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

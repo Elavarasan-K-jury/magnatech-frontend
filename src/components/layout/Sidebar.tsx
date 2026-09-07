@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag,
+  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -99,6 +99,7 @@ const settingsItems = [
   { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },
   { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT', featureKey: '' },
   { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO', featureKey: '' },
+  { href: '/dashboard/settings/notification', label: 'Notifications', icon: Mail, modulePrefix: 'SETTINGS_NOTIFICATION', featureKey: '' },
 ]
 
 export function Sidebar() {

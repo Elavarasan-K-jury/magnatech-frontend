@@ -19,6 +19,7 @@ import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { RouteCard } from '@/types'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface LineForm {
   id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
@@ -69,6 +70,8 @@ export default function RouteCardPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
   const workOrderOpts = workOrders
@@ -153,6 +156,9 @@ export default function RouteCardPage() {
           (r.line?.operationDetail || '').toLowerCase().includes(q))
     )
   }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -315,12 +321,12 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
           <FilterBar
             searchPlaceholder="Search route cards..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v: string) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
@@ -344,7 +350,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((r) => (
+                  {paged.map((r) => (
                     <tr key={`${r.id}-${r.line?.id || 'header'}`} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{r.routeCardNo}</td>
                       <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
@@ -365,6 +371,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

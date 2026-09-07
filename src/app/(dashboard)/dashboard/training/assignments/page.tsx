@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { Pagination } from '@/components/ui/Pagination'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { getUsers } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -92,6 +93,10 @@ export default function TrainingAssignmentsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [assignType, setAssignType] = useState<'plan' | 'item'>('plan')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  useEffect(() => { setPage(1) }, [search, statusFilter])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -106,6 +111,9 @@ export default function TrainingAssignmentsPage() {
       )
     })
   }, [assignments, search, statusFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function openCreate() {
     setForm({ ...emptyForm })
@@ -259,7 +267,7 @@ export default function TrainingAssignmentsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((a) => {
+              {paged.map((a) => {
                 const expanded = expandedId === a.id
                 return (
                   <>
@@ -332,6 +340,8 @@ export default function TrainingAssignmentsPage() {
           </table>
         </CardContent>
       </Card>
+
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
       <SlidePanel open={showForm} onClose={() => setShowForm(false)} title={mode === 'create' ? 'Assign Training' : mode === 'edit' ? 'Edit Assignment' : 'View Assignment'}>
         <div className="space-y-4">

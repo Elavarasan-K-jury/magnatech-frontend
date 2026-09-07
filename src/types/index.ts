@@ -705,6 +705,15 @@ export interface StockRegister {
   updatedAt: string
 }
 
+export interface Location {
+  id: string
+  name: string
+  code: string | null
+  description: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface MaterialIssue {
   id: string
   issueNo: string
@@ -1800,4 +1809,30 @@ export interface ExternalTraining {
   createdAt: string
   updatedAt: string
   deletedAt: string | null
+}
+
+export interface NotificationPreference {
+  id: string
+  eventKey: string
+  label: string
+  category: string
+  isEnabled: boolean
+  recipients: string[]
+  ccRecipients: string[]
+  subjectTemplate: string | null
+  description: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NotificationLog {
+  id: string
+  eventKey: string
+  subject: string
+  recipients: string[]
+  ccRecipients: string[]
+  status: 'pending' | 'sent' | 'failed'
+  error: string | null
+  sentAt: string | null
+  createdAt: string
 }

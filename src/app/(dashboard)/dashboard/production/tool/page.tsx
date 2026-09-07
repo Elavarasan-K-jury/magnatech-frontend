@@ -15,6 +15,7 @@ import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { Tool } from '@/types'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface NewImage {
   file: File
@@ -53,6 +54,8 @@ export default function ToolPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -66,6 +69,9 @@ export default function ToolPage() {
           (t.operation || '').toLowerCase().includes(q))
     )
   }, [tools, search, dateFrom, dateTo, fyStart, fyEnd])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -206,12 +212,12 @@ export default function ToolPage() {
           <FilterBar
             searchPlaceholder="Search tools..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v: string) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -233,7 +239,7 @@ export default function ToolPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium whitespace-nowrap">{item.partNumber}</td>
                       <td className="px-3 py-2 text-text-muted max-w-[200px] truncate" title={item.description || ''}>{item.description || '-'}</td>
@@ -263,6 +269,7 @@ export default function ToolPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

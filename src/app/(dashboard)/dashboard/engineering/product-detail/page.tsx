@@ -9,6 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
@@ -54,6 +55,8 @@ export default function ProductDetailPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [fileError, setFileError] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
 async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     setFileError('')
@@ -90,6 +93,9 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
       items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     }))
   }, [filtered])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -195,17 +201,17 @@ function openView(item: ProductDetail) {
           <FilterBar
             searchPlaceholder="Search products..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setApprovalFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setApprovalFilter(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Approval Status</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...approvalStatusOpts]} value={approvalFilter} onChange={(e) => setApprovalFilter(e.target.value)} />
+              <Select className="w-44" options={[{ value: '', label: 'All Status' }, ...approvalStatusOpts]} value={approvalFilter} onChange={(e) => { setApprovalFilter(e.target.value); setPage(1) }} />
             </div>
           </FilterBar>
 
@@ -222,7 +228,7 @@ function openView(item: ProductDetail) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {groups.map((group) => {
+                  {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.productNo)
                     const hasActive = group.items.some((i) => i.status !== 'Inactive')
                     const latest = group.items[0]
@@ -304,6 +310,7 @@ function openView(item: ProductDetail) {
               </table>
             </div>
           )}
+          <Pagination total={groups.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

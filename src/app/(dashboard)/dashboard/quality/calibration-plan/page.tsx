@@ -7,6 +7,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
 import { statusBadgeClass } from '@/lib/calibration'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { Pagination } from '@/components/ui/Pagination'
 
 const statusOpts = [
   { value: 'Current Calibration', label: 'Current Calibration' },
@@ -48,6 +49,8 @@ export default function CalibrationPlanPage() {
   const { getName } = useFeatureNames()
   const [statuses, setStatuses] = useState<string[]>([])
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const detailInstrument = detailId ? instruments.find((i) => i.id === detailId) || null : null
   const detailPlan = detailId ? calibrationPlans.find((p) => p.instrumentId === detailId) : undefined
@@ -103,6 +106,9 @@ export default function CalibrationPlanPage() {
     )
   }, [calibrationPlans, search, statuses])
 
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -119,7 +125,7 @@ export default function CalibrationPlanPage() {
           <FilterBar
             searchPlaceholder="Search calibration plans..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             onReset={() => { setSearch(''); setStatuses([]) }}
             count={filtered.length}
           >
@@ -150,7 +156,7 @@ export default function CalibrationPlanPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Location</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr
                       key={item.id}
                       onClick={() => setDetailId(item.instrumentId)}
@@ -175,6 +181,7 @@ export default function CalibrationPlanPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

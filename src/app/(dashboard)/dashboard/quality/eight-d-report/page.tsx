@@ -157,7 +157,7 @@ export default function EightDReportPage() {
   }, [filteredReports, page])
 
   const getStatusColor = (s: string) => {
-    if (s === 'closed') return 'bg-green-900/40 text-green-400'
+    if (s === 'closed') return 'bg-success/15 text-success'
     if (s === 'draft') return 'bg-surface-muted text-text-muted border border-border'
     if (s === 'in_progress') return 'bg-secondary/20 text-secondary'
     if (s === 'pending_verification') return 'bg-warning/20 text-warning'
@@ -166,7 +166,7 @@ export default function EightDReportPage() {
   const getCategoryColor = (c: string | null) => {
     if (c === 'dimensional') return 'bg-secondary/20 text-secondary'
     if (c === 'visual') return 'bg-warning/20 text-warning'
-    if (c === 'functional') return 'bg-red-900/40 text-red-400'
+    if (c === 'functional') return 'bg-error/15 text-error'
     return 'bg-surface-muted text-text-muted border border-border'
   }
 

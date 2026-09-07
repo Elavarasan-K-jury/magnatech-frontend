@@ -9,6 +9,7 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { Pagination } from '@/components/ui/Pagination'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -63,6 +64,8 @@ export default function MaintenanceDetailPage() {
   const [dateTo, setDateTo] = useState('')
   const [status, setStatus] = useState('')
   const [machineFilter, setMachineFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -126,6 +129,9 @@ export default function MaintenanceDetailPage() {
           m.status.toLowerCase().includes(q))
     )
   }, [maintenanceDetails, search, dateFrom, dateTo, fyStart, fyEnd, status, machineFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -281,25 +287,25 @@ export default function MaintenanceDetailPage() {
           <FilterBar
             searchPlaceholder="Search maintenance records..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatus(''); setMachineFilter('') }}
+            onDateFromChange={(v) => { setDateFrom(v); setPage(1) }}
+            onDateToChange={(v) => { setDateTo(v); setPage(1) }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatus(''); setMachineFilter(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Machine</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Machines' }, ...machineOpts]} value={machineFilter} onChange={(e) => setMachineFilter(e.target.value)} />
+              <Select className="w-44" options={[{ value: '', label: 'All Machines' }, ...machineOpts]} value={machineFilter} onChange={(e) => { setMachineFilter(e.target.value); setPage(1) }} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
-              <Select className="w-44" options={[{ value: '', label: 'All Status' }, { value: 'In Progress', label: 'In Progress' }, { value: 'Completed', label: 'Completed' }]} value={status} onChange={(e) => setStatus(e.target.value)} />
+              <Select className="w-44" options={[{ value: '', label: 'All Status' }, { value: 'In Progress', label: 'In Progress' }, { value: 'Completed', label: 'Completed' }]} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} />
             </div>
           </FilterBar>
 
-          {filtered.length === 0 ? (
+          {paged.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching records found' : 'No records yet. Click "Create New" to add maintenance detail.'}</p>
           ) : (
             <div className="overflow-x-auto">
@@ -316,7 +322,7 @@ export default function MaintenanceDetailPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => {
+                  {paged.map((item) => {
                     const done = (item.checklist || []).filter((c) => c.isChecked).length
                     return (
                       <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
@@ -350,6 +356,7 @@ export default function MaintenanceDetailPage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

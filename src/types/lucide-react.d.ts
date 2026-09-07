@@ -17,6 +17,8 @@ declare module 'lucide-react' {
   export const ArrowUpRight: Icon
   export const Award: Icon
   export const BarChart3: Icon
+  export const Bell: Icon
+  export const BellOff: Icon
   export const Box: Icon
   export const Boxes: Icon
   export const Building2: Icon
@@ -65,6 +67,7 @@ declare module 'lucide-react' {
   export const LogIn: Icon
   export const LogOut: Icon
   export const Mail: Icon
+  export const MapPin: Icon
   export const MessageSquare: Icon
   export const Minus: Icon
   export const Moon: Icon

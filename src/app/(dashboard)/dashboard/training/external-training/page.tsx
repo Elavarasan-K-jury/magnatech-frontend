@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, GraduationCap, Award, Users, ExternalLink, FileText, X, Calendar, User } from 'lucide-react'
+import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { getUsers } from '@/lib/api'
@@ -103,6 +104,10 @@ export default function ExternalTrainingPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm, faculties: [newFaculty()], attendees: [newAttendee()] })
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  useEffect(() => { setPage(1) }, [search, statusFilter])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -117,6 +122,9 @@ export default function ExternalTrainingPage() {
       )
     })
   }, [externalTrainings, search, statusFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function openCreate() {
     setForm({ ...emptyForm, faculties: [newFaculty()], attendees: [newAttendee()] })
@@ -277,7 +285,7 @@ export default function ExternalTrainingPage() {
                   </td>
                 </tr>
               )}
-              {filtered.map((e) => {
+              {paged.map((e) => {
                 const s = statsFor(e)
                 return (
                   <tr key={e.id} className="border-b border-border hover:bg-sidebar-hover/40">
@@ -315,6 +323,8 @@ export default function ExternalTrainingPage() {
           </table>
         </CardContent>
       </Card>
+
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete External Training" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button onClick={handleDelete} className="bg-error hover:bg-error/90 text-white">Delete</Button></div>}>
         <p className="text-sm text-text-muted">This action cannot be undone.</p>

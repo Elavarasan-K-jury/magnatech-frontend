@@ -15,6 +15,7 @@ import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProductionBatch } from '@/types'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface BatchLine {
   key: string
@@ -81,6 +82,8 @@ export default function BatchesPage() {
   const [form, setForm] = useState<FormData>(emptyForm)
   const [errors, setErrors] = useState<Errors>({})
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const productOpts = products
     .filter((p) => p.status !== 'Inactive')
@@ -117,6 +120,11 @@ export default function BatchesPage() {
     })
     return map
   }, [filtered])
+
+  const groupArr = useMemo(() => Array.from(groups.entries()), [groups])
+  const totalGroups = groupArr.length
+  const safePage = Math.min(page, Math.max(1, Math.ceil(totalGroups / pageSize)))
+  const pagedGroups = groupArr.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function addLine() {
     setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
@@ -297,12 +305,12 @@ export default function BatchesPage() {
           <FilterBar
             searchPlaceholder="Search by batch, product, challan, heat code..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v: string) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -320,7 +328,7 @@ export default function BatchesPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted"></th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {Array.from(groups.entries()).map((entry: [string, ProductionBatch[]]) => {
+                  {pagedGroups.map((entry: [string, ProductionBatch[]]) => {
                     const [key, groupBatches] = entry
                     const wo = groupBatches[0].workOrderId ? workOrders.find((w) => w.id === groupBatches[0].workOrderId) : null
                     const prod = groupBatches[0]
@@ -396,6 +404,7 @@ export default function BatchesPage() {
               </table>
             </div>
           )}
+          <Pagination total={totalGroups} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

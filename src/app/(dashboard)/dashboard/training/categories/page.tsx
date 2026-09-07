@@ -11,6 +11,7 @@ import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, Tag } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { Pagination } from '@/components/ui/Pagination'
 import type { TrainingCategory } from '@/types'
 
 interface FormData {
@@ -40,6 +41,12 @@ export default function TrainingCategoriesPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  const filtered = categories.slice().sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function openCreate() {
     setForm({ ...emptyForm, sortOrder: String(categories.length + 1) })
@@ -140,12 +147,12 @@ export default function TrainingCategoriesPage() {
               </tr>
             </thead>
             <tbody>
-              {categories.length === 0 && (
+              {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No categories yet. Click "New Category" to create one.</td>
                 </tr>
               )}
-              {categories.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map((c) => (
+              {paged.map((c) => (
                 <tr key={c.id} className="border-b border-border hover:bg-sidebar-hover/40">
                   <td className="px-4 py-3">
                     <span className="inline-block w-6 h-6 rounded border border-border" style={{ backgroundColor: c.color || '#3B82F6' }} />
@@ -170,6 +177,8 @@ export default function TrainingCategoriesPage() {
           </table>
         </CardContent>
       </Card>
+
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Category" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button onClick={handleDelete} className="bg-error hover:bg-error/90 text-white">Delete</Button></div>}>
         <p className="text-sm text-text-muted">This action cannot be undone.</p>

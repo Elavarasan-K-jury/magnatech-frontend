@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface FormData {
   name: string
@@ -49,6 +50,10 @@ export default function TrainingItemsPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  useEffect(() => { setPage(1) }, [search])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -59,6 +64,9 @@ export default function TrainingItemsPage() {
       (i.description || '').toLowerCase().includes(q)
     )
   }, [items, search])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -176,7 +184,7 @@ export default function TrainingItemsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((item) => (
+              {paged.map((item) => (
                 <tr key={item.id} className="border-b border-border hover:bg-surface-secondary/50 cursor-pointer" onClick={() => openView(item)}>
                   <td className="px-4 py-3 text-sm font-medium">{item.name}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{item.category?.name || '-'}</td>
@@ -201,6 +209,8 @@ export default function TrainingItemsPage() {
           </table>
         </CardContent>
       </Card>
+
+      <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
       <SlidePanel open={showForm} onClose={() => setShowForm(false)} title={mode === 'create' ? 'Add Training Item' : mode === 'edit' ? 'Edit Training Item' : 'View Training Item'}>
         <div className="space-y-4">

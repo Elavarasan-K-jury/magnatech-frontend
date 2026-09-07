@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, MaterialIssue, RejectionReturn, MaterialReturn, MaterialReturnedNote, Vendor, PurchaseOrder, PurchaseInward } from '@/types'
+import type { SupplierDetail, MaterialPurchaseOrder, MaterialPurchaseOrderLine, MaterialInwardRecord, StockRegister, Location, MaterialIssue, RejectionReturn, MaterialReturn, MaterialReturnedNote, Vendor, PurchaseOrder, PurchaseInward } from '@/types'
 import * as api from '@/lib/api'
 
 function mapPO(po: PurchaseOrder): MaterialPurchaseOrder {
@@ -65,6 +65,7 @@ interface MaterialStore {
   purchaseOrderLines: MaterialPurchaseOrderLine[]
   materialInwards: MaterialInwardRecord[]
   stockRegister: StockRegister[]
+  locations: Location[]
   materialIssues: MaterialIssue[]
   rejectionReturns: RejectionReturn[]
   materialReturns: MaterialReturn[]
@@ -75,6 +76,7 @@ interface MaterialStore {
   fetchPurchaseOrders: (params?: Record<string, string>) => Promise<void>
   fetchMaterialInwards: (params?: Record<string, string>) => Promise<void>
   fetchStockRegister: (params?: Record<string, string>) => Promise<void>
+  fetchLocations: (params?: Record<string, string>) => Promise<void>
   fetchMaterialIssues: (params?: Record<string, string>) => Promise<void>
   fetchRejectionReturns: (params?: Record<string, string>) => Promise<void>
   fetchMaterialReturns: (params?: Record<string, string>) => Promise<void>
@@ -97,6 +99,10 @@ interface MaterialStore {
   updateStockRegister: (id: string, data: Partial<StockRegister>) => Promise<void>
   deleteStockRegister: (id: string) => Promise<void>
 
+  addLocation: (data: Omit<Location, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Location>
+  updateLocation: (id: string, data: Partial<Location>) => Promise<void>
+  deleteLocation: (id: string) => Promise<void>
+
   addMaterialIssue: (data: Omit<MaterialIssue, 'id' | 'createdAt' | 'updatedAt'>) => Promise<MaterialIssue>
   updateMaterialIssue: (id: string, data: Partial<MaterialIssue>) => Promise<void>
   deleteMaterialIssue: (id: string) => Promise<void>
@@ -112,6 +118,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   purchaseOrderLines: [],
   materialInwards: [],
   stockRegister: [],
+  locations: [],
   materialIssues: [],
   rejectionReturns: [],
   materialReturns: [],
@@ -148,6 +155,10 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   fetchStockRegister: async (params) => {
     const res = await api.getStockRegister(params)
     set({ stockRegister: res.data as StockRegister[] })
+  },
+  fetchLocations: async (params) => {
+    const res = await api.getLocations(params)
+    set({ locations: res.data as Location[] })
   },
   fetchMaterialIssues: async (params) => {
     const res = await api.getMaterialIssues(params)
@@ -289,6 +300,20 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   deleteStockRegister: async (id) => {
     await api.deleteStockRegister(id)
     set((s) => ({ stockRegister: s.stockRegister.filter((r) => r.id !== id) }))
+  },
+
+  addLocation: async (data) => {
+    const record = await api.createLocation(data as Partial<Location>)
+    set((s) => ({ locations: [...s.locations, record] }))
+    return record
+  },
+  updateLocation: async (id, data) => {
+    const record = await api.updateLocation(id, data)
+    set((s) => ({ locations: s.locations.map((l) => (l.id === id ? record : l)) }))
+  },
+  deleteLocation: async (id) => {
+    await api.deleteLocation(id)
+    set((s) => ({ locations: s.locations.filter((l) => l.id !== id) }))
   },
 
   addMaterialIssue: async (data) => {

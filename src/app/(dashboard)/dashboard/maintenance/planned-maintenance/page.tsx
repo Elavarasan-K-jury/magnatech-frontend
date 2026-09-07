@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
+import { Pagination } from '@/components/ui/Pagination'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { getUsers } from '@/lib/api'
@@ -75,6 +76,8 @@ export default function PlannedMaintenancePage() {
   }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -123,12 +126,15 @@ export default function PlannedMaintenancePage() {
     )
   }, [plannedMaintenances, search, status])
 
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   const searching = search.trim() !== '' || status !== ''
 
   const machineGroups = useMemo(() => {
     const map = new Map<string, PlannedMaintenance[]>()
     for (const m of machines) map.set(m.id, [])
-    for (const p of filtered) {
+    for (const p of paged) {
       const arr = map.get(p.machineId)
       if (arr) arr.push(p)
       else map.set(p.machineId, [p])
@@ -138,7 +144,7 @@ export default function PlannedMaintenancePage() {
       .sort((a, b) => (machineById.get(a[0])?.machineName || '').localeCompare(machineById.get(b[0])?.machineName || ''))
     for (const [, plans] of groups) plans.sort((a, b) => a.pmId.localeCompare(b.pmId))
     return groups
-  }, [machines, filtered, machineById, searching])
+  }, [machines, paged, machineById, searching])
 
   function validate(): Errors {
     const e: Errors = {}
@@ -260,13 +266,13 @@ export default function PlannedMaintenancePage() {
           <FilterBar
             searchPlaceholder="Search planned maintenance..."
             searchValue={search}
-            onSearchChange={setSearch}
-            onReset={() => { setSearch(''); setStatus(''); setJumpId('') }}
+            onSearchChange={(v) => { setSearch(v); setPage(1) }}
+            onReset={() => { setSearch(''); setStatus(''); setJumpId(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Status</label>
-              <Select className="w-40" options={[{ value: '', label: 'All Status' }, { value: 'Active', label: 'Active' }, { value: 'Completed', label: 'Completed' }]} value={status} onChange={(e) => setStatus(e.target.value)} />
+              <Select className="w-40" options={[{ value: '', label: 'All Status' }, { value: 'Active', label: 'Active' }, { value: 'Completed', label: 'Completed' }]} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} />
             </div>
             {planOpts.length > 0 && (
               <div>
@@ -384,6 +390,7 @@ export default function PlannedMaintenancePage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

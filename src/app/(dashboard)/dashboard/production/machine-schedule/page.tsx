@@ -16,6 +16,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { MachineSchedule, Batch, RouteCard } from '@/types'
+import { Pagination } from '@/components/ui/Pagination'
 
 interface ScheduleRow {
   key: string
@@ -83,6 +84,8 @@ export default function MachineSchedulePage() {
   const [routeCardNo, setRouteCardNo] = useState('')
   const [rows, setRows] = useState<ScheduleRow[]>([])
   const [errors, setErrors] = useState<Errors>({})
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const selectedRouteCard = useMemo(() => routeCards.find((r) => r.routeCardNo === routeCardNo) || null, [routeCards, routeCardNo])
   const selectedBatch = useMemo(
@@ -126,6 +129,9 @@ export default function MachineSchedulePage() {
           (m.scheduleId || '').toLowerCase().includes(q))
     )
   }, [machineSchedules, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function producedFor(item: MachineSchedule) {
     const rcs = routeCards.filter((r) => r.workOrderBatchNumber === item.workOrderBatchNumber)
@@ -286,12 +292,12 @@ export default function MachineSchedulePage() {
           <FilterBar
             searchPlaceholder="Search schedules..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v: string) => { setSearch(v); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter(''); setPage(1) }}
             count={filtered.length}
           >
             <div>
@@ -317,7 +323,7 @@ export default function MachineSchedulePage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map((item) => (
+                  {paged.map((item) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.scheduleId}</td>
                       <td className="px-3 py-2 text-text-muted">{item.workOrderBatchNumber || '-'}</td>
@@ -349,6 +355,7 @@ export default function MachineSchedulePage() {
               </table>
             </div>
           )}
+          <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
         </CardContent>
       </Card>
 

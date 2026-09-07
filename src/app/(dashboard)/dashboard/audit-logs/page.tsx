@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { useAuthStore } from '@/store/authStore'
 import { getLoginLogs, getDepartments } from '@/lib/api'
 import { Filter, CalendarDays, Eye } from 'lucide-react'
@@ -32,6 +33,8 @@ export default function LoginLogsPage() {
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0])
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const fetchLogs = useCallback(async () => {
     setLoading(true)
@@ -85,6 +88,9 @@ export default function LoginLogsPage() {
 
   const employees = Object.entries(grouped)
 
+  const safePage = Math.min(page, Math.max(1, Math.ceil(employees.length / pageSize)))
+  const pagedEmployees = employees.slice((safePage - 1) * pageSize, safePage * pageSize)
+
   return (
     <div className="space-y-6">
       <div>
@@ -99,26 +105,26 @@ export default function LoginLogsPage() {
             type="date"
             value={date}
             max={new Date().toISOString().split('T')[0]}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => { setDate(e.target.value); setPage(1) }}
             className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
         <FilterBar
           searchPlaceholder="Search audit logs..."
           searchValue={search}
-          onSearchChange={setSearch}
+          onSearchChange={(v) => { setSearch(v); setPage(1) }}
           dateFrom={dateFrom}
           dateTo={dateTo}
-          onDateFromChange={setDateFrom}
-          onDateToChange={setDateTo}
-          onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+          onDateFromChange={(v) => { setDateFrom(v); setPage(1) }}
+          onDateToChange={(v) => { setDateTo(v); setPage(1) }}
+          onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
           count={employees.length}
         />
         <div className="relative min-w-[160px]">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
           <select
             value={departmentId}
-            onChange={(e) => setDepartmentId(e.target.value)}
+            onChange={(e) => { setDepartmentId(e.target.value); setPage(1) }}
             className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface border border-border text-sm text-text-primary appearance-none focus:outline-none focus:ring-1 focus:ring-primary"
           >
             <option value="">All Departments</option>
@@ -130,7 +136,7 @@ export default function LoginLogsPage() {
       </div>
 
       <div className="space-y-2">
-        {employees.map(([userId, { user, sessions }]) => {
+        {pagedEmployees.map(([userId, { user, sessions }]) => {
           const isExpanded = expanded[userId]
           const displayed = isExpanded ? sessions : sessions.slice(-1)
           const hasMore = sessions.length > 1 && !isExpanded
@@ -208,6 +214,7 @@ export default function LoginLogsPage() {
           <p className="text-center text-text-muted py-8">Loading...</p>
         )}
       </div>
+      <Pagination total={employees.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
     </div>
   )
 }
