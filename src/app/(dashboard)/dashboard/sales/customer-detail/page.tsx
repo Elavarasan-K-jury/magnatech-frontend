@@ -32,12 +32,6 @@ const emptyForm: FormData = {
   gstinNo: '', panNo: '', isCustomerActive: true, customerSegment: '',
 }
 
-const segments = [
-  { value: 'Aerospace', label: 'Aerospace' },
-  { value: 'General Engineering', label: 'General Engineering' },
-  { value: 'Automotive', label: 'Automotive' },
-]
-
 export default function SalesCustomerDetailPage() {
   const { customers, addCustomer, updateCustomer, deleteCustomer, fetchCustomers } = useSalesStore()
   const { customerSegments, fetchCustomerSegments } = useSettingsStore()
@@ -82,7 +76,6 @@ export default function SalesCustomerDetailPage() {
     if (!form.customerId.trim()) e.customerId = 'Customer ID is required'
     if (!form.contactPerson1.trim()) e.contactPerson1 = 'Contact Person 1 is required'
     if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
-    if (!form.customerSegment.trim()) e.customerSegment = 'Customer Segment is required'
     if (!form.addressLine1.trim()) e.addressLine1 = 'Address Line 1 is required'
     if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
     return e
