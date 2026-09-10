@@ -1,11 +1,12 @@
 import { create } from 'zustand'
-import type { SupplierScope, CustomerSegment, NameConfiguration } from '@/types'
+import type { SupplierScope, CustomerSegment, NameConfiguration, MachineType } from '@/types'
 import * as api from '@/lib/api'
 
 interface SettingsStore {
   supplierScopes: SupplierScope[]
   customerSegments: CustomerSegment[]
   nameConfigurations: NameConfiguration[]
+  machineTypes: MachineType[]
   loading: boolean
 
   fetchSupplierScopes: (params?: Record<string, string>) => Promise<void>
@@ -18,6 +19,11 @@ interface SettingsStore {
   updateCustomerSegment: (id: string, data: Partial<CustomerSegment>) => Promise<void>
   deleteCustomerSegment: (id: string) => Promise<void>
 
+  fetchMachineTypes: (params?: Record<string, string>) => Promise<void>
+  addMachineType: (data: Partial<MachineType>) => Promise<MachineType>
+  updateMachineType: (id: string, data: Partial<MachineType>) => Promise<void>
+  deleteMachineType: (id: string) => Promise<void>
+
   fetchNameConfigurations: () => Promise<void>
   updateNameConfigurations: (configurations: { key: string; displayName: string }[]) => Promise<void>
   resetNameConfigurations: () => Promise<void>
@@ -27,6 +33,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   supplierScopes: [],
   customerSegments: [],
   nameConfigurations: [],
+  machineTypes: [],
   loading: false,
 
   fetchSupplierScopes: async (params) => {
@@ -63,6 +70,24 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   deleteCustomerSegment: async (id) => {
     await api.deleteCustomerSegment(id)
     set((s) => ({ customerSegments: s.customerSegments.filter((x) => x.id !== id) }))
+  },
+
+  fetchMachineTypes: async (params) => {
+    const res = await api.getMachineTypes(params)
+    set({ machineTypes: res.data as MachineType[] })
+  },
+  addMachineType: async (data) => {
+    const record = await api.createMachineType(data)
+    set((s) => ({ machineTypes: [...s.machineTypes, record] }))
+    return record
+  },
+  updateMachineType: async (id, data) => {
+    const record = await api.updateMachineType(id, data)
+    set((s) => ({ machineTypes: s.machineTypes.map((x) => (x.id === id ? record : x)) }))
+  },
+  deleteMachineType: async (id) => {
+    await api.deleteMachineType(id)
+    set((s) => ({ machineTypes: s.machineTypes.filter((x) => x.id !== id) }))
   },
 
   fetchNameConfigurations: async () => {

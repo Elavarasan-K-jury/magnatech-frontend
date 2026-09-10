@@ -24,7 +24,6 @@ interface MakeMfgRow {
 interface FormData {
   partNo: string; name: string; revision: string; drawingNo: string; drawingRevision: string
   rows: MakeMfgRow[]
-  rmWeight: string; finishedGoodsWeight: string; scrapWeight: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -33,7 +32,6 @@ const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toS
 const emptyForm: FormData = {
   partNo: '', name: '', revision: '', drawingNo: '', drawingRevision: '',
   rows: [{ key: genKey(), make: '', manufacturingNo: '' }],
-  rmWeight: '', finishedGoodsWeight: '', scrapWeight: '',
 }
 
 export default function PartDetailPage() {
@@ -91,9 +89,6 @@ export default function PartDetailPage() {
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       rows,
-      rmWeight: item.rmWeight != null ? String(item.rmWeight) : '',
-      finishedGoodsWeight: item.finishedGoodsWeight != null ? String(item.finishedGoodsWeight) : '',
-      scrapWeight: item.scrapWeight != null ? String(item.scrapWeight) : '',
     })
     setErrors({})
     setEditId(item.id)
@@ -113,9 +108,6 @@ export default function PartDetailPage() {
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       rows,
-      rmWeight: item.rmWeight != null ? String(item.rmWeight) : '',
-      finishedGoodsWeight: item.finishedGoodsWeight != null ? String(item.finishedGoodsWeight) : '',
-      scrapWeight: item.scrapWeight != null ? String(item.scrapWeight) : '',
     })
     setErrors({})
     setEditId(item.id)
@@ -134,9 +126,6 @@ export default function PartDetailPage() {
       drawingNo: form.drawingNo || null, drawingRevision: form.drawingRevision || null,
       make: makes.length > 0 ? makes : null,
       manufacturingNo: mfgs.length > 0 ? mfgs : null,
-      rmWeight: form.rmWeight ? parseFloat(form.rmWeight) : null,
-      finishedGoodsWeight: form.finishedGoodsWeight ? parseFloat(form.finishedGoodsWeight) : null,
-      scrapWeight: form.scrapWeight ? parseFloat(form.scrapWeight) : null,
     }
     try {
       if (editId) {
@@ -167,22 +156,6 @@ export default function PartDetailPage() {
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
-  }
-
-  function setWeightField(field: 'rmWeight' | 'finishedGoodsWeight', value: string) {
-    setForm((prev) => {
-      const next = { ...prev, [field]: value }
-      const rm = parseFloat(next.rmWeight)
-      const fg = parseFloat(next.finishedGoodsWeight)
-      if (!isNaN(rm) && !isNaN(fg)) {
-        const diff = rm - fg
-        const scrap = diff - diff * 0.1
-        next.scrapWeight = scrap >= 0 ? scrap.toFixed(3) : '0'
-      } else {
-        next.scrapWeight = ''
-      }
-      return next
-    })
   }
 
   function addRow() {
@@ -324,12 +297,6 @@ export default function PartDetailPage() {
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <Input id="rmWeight" label="RM Weight (kg)" placeholder="e.g. 10.5" type="number" value={form.rmWeight} onChange={(e) => setWeightField('rmWeight', e.target.value)} />
-            <Input id="finishedGoodsWeight" label="Finished Goods Weight (kg)" placeholder="e.g. 8.2" type="number" value={form.finishedGoodsWeight} onChange={(e) => setWeightField('finishedGoodsWeight', e.target.value)} />
-            <Input id="scrapWeight" label="Scrap Weight (kg) — Auto-calculated" placeholder="Auto-calculated" type="number" value={form.scrapWeight} disabled />
           </div>
         </div>
       </SlidePanel>

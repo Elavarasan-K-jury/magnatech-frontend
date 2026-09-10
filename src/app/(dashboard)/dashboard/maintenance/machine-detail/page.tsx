@@ -10,6 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import type { MachineDetail } from '@/types'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye, Plus, Pencil, Trash2, Wrench } from 'lucide-react'
@@ -22,6 +23,7 @@ interface FormData {
   makeModel: string; location: string; installationDate: string; status: string; remarks: string
   lastMaintenanceDate: string
   maintenanceTypes: string[]
+  specification: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -29,6 +31,7 @@ const emptyForm: FormData = {
   machineId: '', machineName: '', machineType: '',
   makeModel: '', location: '', installationDate: '', status: 'Running', remarks: '', lastMaintenanceDate: '',
   maintenanceTypes: [],
+  specification: '',
 }
 
 const maintenanceTypeOpts = [
@@ -38,15 +41,6 @@ const maintenanceTypeOpts = [
   { value: 'Quarterly', label: 'Quarterly' },
   { value: 'Half Year', label: 'Half Year' },
   { value: 'Yearly', label: 'Yearly' },
-]
-
-const typeOpts = [
-  { value: 'CNC', label: 'CNC' },
-  { value: 'Lathe', label: 'Lathe' },
-  { value: 'Milling', label: 'Milling' },
-  { value: 'Grinding', label: 'Grinding' },
-  { value: 'Drilling', label: 'Drilling' },
-  { value: 'Other', label: 'Other' },
 ]
 
 const statusOpts = [
@@ -84,8 +78,9 @@ function statusBadge(status: string): string {
 
 export default function MachineDetailPage() {
   const { machines, plannedMaintenances, addMachine, updateMachine, deleteMachine, fetchMachines, fetchPlannedMaintenances } = useMaintenanceStore()
+  const { machineTypes, fetchMachineTypes } = useSettingsStore()
   const { getName } = useFeatureNames()
-  useEffect(() => { fetchMachines(); fetchPlannedMaintenances() }, [])
+  useEffect(() => { fetchMachines(); fetchPlannedMaintenances(); fetchMachineTypes() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
@@ -97,6 +92,8 @@ export default function MachineDetailPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+
+  const typeOpts = machineTypes.filter((mt) => mt.isActive).map((mt) => ({ value: mt.name, label: mt.name }))
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -190,6 +187,7 @@ export default function MachineDetailPage() {
       location: item.location || '', installationDate: item.installationDate || '',
       status: item.status, remarks: item.remarks || '', lastMaintenanceDate: item.lastMaintenanceDate || '',
       maintenanceTypes: item.maintenanceTypes || [],
+      specification: item.specification || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -205,6 +203,7 @@ export default function MachineDetailPage() {
       location: item.location || '', installationDate: item.installationDate || '',
       status: item.status, remarks: item.remarks || '', lastMaintenanceDate: item.lastMaintenanceDate || '',
       maintenanceTypes: item.maintenanceTypes || [],
+      specification: item.specification || '',
     })
     setErrors({})
     setEditId(item.id)
@@ -460,6 +459,9 @@ export default function MachineDetailPage() {
           <Input id="mdInstallDate" label="Installation Date" type="date" value={form.installationDate} onChange={(e) => setVal('installationDate', e.target.value)} />
           <Select id="mdStatus" label="Status" options={statusOpts} value={form.status} onChange={(e) => setVal('status', e.target.value)} />
           <Input id="mdRemarks" label="Remarks" placeholder="Additional notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} />
+          <div className="col-span-2">
+            <Input id="mdSpecification" label="Specification" placeholder="e.g. Max RPM: 12000, Travel: 800x500x400mm" value={form.specification} onChange={(e) => setVal('specification', e.target.value)} />
+          </div>
         </div>
       </SlidePanel>
 

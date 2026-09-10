@@ -461,6 +461,9 @@ export interface ProductDetail {
   status: string | null
   sourceOrderNumber: string | null
   sourceCustomer: string | null
+  rmWeight: number | null
+  finishedGoodsWeight: number | null
+  scrapWeight: number | null
   createdAt: string
   updatedAt: string
 }
@@ -474,9 +477,6 @@ export interface PartDetail {
   drawingRevision: string | null
   make: string[] | null
   manufacturingNo: string[] | null
-  rmWeight: number | null
-  finishedGoodsWeight: number | null
-  scrapWeight: number | null
   createdAt: string
   updatedAt: string
 }
@@ -1009,6 +1009,7 @@ export interface MachineDetail {
   installationDate: string | null
   lastMaintenanceDate: string | null
   maintenanceTypes: string[]
+  specification: string | null
   remarks: string | null
   createdAt: string
   updatedAt: string
@@ -1354,6 +1355,15 @@ export interface SupplierScope {
 }
 
 export interface CustomerSegment {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MachineType {
   id: string
   name: string
   description: string | null

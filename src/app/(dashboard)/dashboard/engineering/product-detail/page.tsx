@@ -23,6 +23,7 @@ interface FormData {
   drawingRevision: string; processSheet: string; processSheetRevision: string
   approvalStatus: string; sourceOrderNumber: string; sourceCustomer: string
   drawingFileUrl: string; drawingFileName: string; processSheetFileUrl: string; processSheetFileName: string
+  rmWeight: string; finishedGoodsWeight: string; scrapWeight: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -31,6 +32,7 @@ const emptyForm: FormData = {
   drawingRevision: '', processSheet: '', processSheetRevision: '',
   approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
   drawingFileUrl: '', drawingFileName: '', processSheetFileUrl: '', processSheetFileName: '',
+  rmWeight: '', finishedGoodsWeight: '', scrapWeight: '',
 }
 
 const approvalStatusOpts = [
@@ -129,6 +131,9 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
       drawingFileUrl: item.drawingFileUrl || '', drawingFileName: item.drawingFileName || '',
       processSheetFileUrl: item.processSheetFileUrl || '', processSheetFileName: item.processSheetFileName || '',
+      rmWeight: item.rmWeight != null ? String(item.rmWeight) : '',
+      finishedGoodsWeight: item.finishedGoodsWeight != null ? String(item.finishedGoodsWeight) : '',
+      scrapWeight: item.scrapWeight != null ? String(item.scrapWeight) : '',
     })
     setErrors({})
     setEditId(item.id)
@@ -146,6 +151,9 @@ function openView(item: ProductDetail) {
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
       drawingFileUrl: item.drawingFileUrl || '', drawingFileName: item.drawingFileName || '',
       processSheetFileUrl: item.processSheetFileUrl || '', processSheetFileName: item.processSheetFileName || '',
+      rmWeight: item.rmWeight != null ? String(item.rmWeight) : '',
+      finishedGoodsWeight: item.finishedGoodsWeight != null ? String(item.finishedGoodsWeight) : '',
+      scrapWeight: item.scrapWeight != null ? String(item.scrapWeight) : '',
     })
     setErrors({})
     setEditId(item.id)
@@ -198,6 +206,22 @@ function openView(item: ProductDetail) {
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
+  }
+
+  function setWeightField(field: 'rmWeight' | 'finishedGoodsWeight', value: string) {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value }
+      const rm = parseFloat(next.rmWeight)
+      const fg = parseFloat(next.finishedGoodsWeight)
+      if (!isNaN(rm) && !isNaN(fg)) {
+        const diff = rm - fg
+        const scrap = diff - diff * 0.1
+        next.scrapWeight = scrap >= 0 ? scrap.toFixed(3) : '0'
+      } else {
+        next.scrapWeight = ''
+      }
+      return next
+    })
   }
 
   return (
@@ -396,6 +420,12 @@ function openView(item: ProductDetail) {
           <Input id="processSheetRevision" label="Process Sheet Revision" placeholder="e.g. Rev A" value={form.processSheetRevision} onChange={(e) => setVal('processSheetRevision', e.target.value)} />
           <Select id="approvalStatus" label="Approval Status" options={approvalStatusOpts} value={form.approvalStatus} onChange={(e) => setVal('approvalStatus', e.target.value)} />
           <Input id="sourceCustomer" label="Source Customer" disabled value={form.sourceCustomer} placeholder="Auto-filled from customer order" />
+          <div className="col-span-2">
+            <h4 className="text-xs font-semibold text-text-primary mb-2 mt-2">Weight Details</h4>
+          </div>
+          <Input id="rmWeight" label="RM Weight (kg)" placeholder="e.g. 10.5" type="number" value={form.rmWeight} onChange={(e) => setWeightField('rmWeight', e.target.value)} />
+          <Input id="finishedGoodsWeight" label="Finished Goods Weight (kg)" placeholder="e.g. 8.2" type="number" value={form.finishedGoodsWeight} onChange={(e) => setWeightField('finishedGoodsWeight', e.target.value)} />
+          <Input id="scrapWeight" label="Scrap Weight (kg) — Auto-calculated" placeholder="Auto-calculated" type="number" value={form.scrapWeight} disabled />
         </div>
         {fileError && <p className="mt-2 text-xs text-error">{fileError}</p>}
       </SlidePanel>
