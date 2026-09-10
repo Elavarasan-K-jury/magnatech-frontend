@@ -192,8 +192,8 @@ export default function PurchaseOrderPage() {
       supplierReference: form.supplierReference || null,
       supplierReferenceDate: form.supplierReferenceDate || null,
       currency: form.currency || null, notes: null,
-      cgst: form.cgst || 0, sgst: form.sgst || 0, igst: form.igst || 0,
-      totalPayableAmount: form.totalPayableAmount || 0,
+      cgst: form.cgst ?? 0, sgst: form.sgst ?? 0, igst: form.igst ?? 0,
+      totalPayableAmount: form.totalPayableAmount ?? 0,
       selectedTermIds: form.selectedTermIds,
       ...(status ? { status } : {}),
     }
@@ -578,9 +578,9 @@ export default function PurchaseOrderPage() {
           <div>
             <h3 className="text-xs font-semibold text-text-primary mb-3">GST & Total</h3>
             <div className="grid grid-cols-3 gap-x-4 gap-y-3">
-              <Input id="poCgst" label="CGST %" type="number" placeholder="e.g. 9" value={form.cgst ?? ''} onChange={(e) => { setVal('cgst', e.target.value ? parseFloat(e.target.value) : null); setTimeout(recalcTotal, 0) }} />
-              <Input id="poSgst" label="SGST %" type="number" placeholder="e.g. 9" value={form.sgst ?? ''} onChange={(e) => { setVal('sgst', e.target.value ? parseFloat(e.target.value) : null); setTimeout(recalcTotal, 0) }} />
-              <Input id="poIgst" label="IGST %" type="number" placeholder="e.g. 18" value={form.igst ?? ''} onChange={(e) => { setVal('igst', e.target.value ? parseFloat(e.target.value) : null); setTimeout(recalcTotal, 0) }} />
+              <Input id="poCgst" label="CGST %" type="number" placeholder="e.g. 9" value={form.cgst ?? ''} onChange={(e) => { setVal('cgst', e.target.value ? parseFloat(e.target.value) : 0); setTimeout(recalcTotal, 0) }} />
+              <Input id="poSgst" label="SGST %" type="number" placeholder="e.g. 9" value={form.sgst ?? ''} onChange={(e) => { setVal('sgst', e.target.value ? parseFloat(e.target.value) : 0); setTimeout(recalcTotal, 0) }} />
+              <Input id="poIgst" label="IGST %" type="number" placeholder="e.g. 18" value={form.igst ?? ''} onChange={(e) => { setVal('igst', e.target.value ? parseFloat(e.target.value) : 0); setTimeout(recalcTotal, 0) }} />
             </div>
             <div className="mt-3 p-3 rounded-lg border border-border bg-surface-muted">
               <div className="flex items-center justify-between">

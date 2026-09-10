@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -12,28 +12,30 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Badge } from '@/components/ui/Badge'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Minus, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
-import type { Quotation, QuotationLineInput } from '@/types'
+import type { Quotation, QuotationLineInput, QuotationLine } from '@/types'
 
 interface LineRow extends QuotationLineInput {
   _key: number
+  leadTime: string
+  orderReceived: boolean
 }
 
 interface FormData {
-  quotationReference: string; date: string; customerName: string; leadTime: string; orderReceived: boolean
+  quotationReference: string; date: string; customerName: string
   lines: LineRow[]
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 let lineKey = 0
-const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', revision: '', quantity: null, price: null })
+const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', revision: '', quantity: null, price: null, leadTime: '', orderReceived: false })
 
 const emptyForm: FormData = {
-  quotationReference: '', date: '', customerName: '', leadTime: '', orderReceived: false, lines: [newLine()],
+  quotationReference: '', date: '', customerName: '', lines: [newLine()],
 }
 
 function todayStr() {
@@ -49,7 +51,6 @@ export default function QuotationPage() {
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [orderReceivedFilter, setOrderReceivedFilter] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -57,7 +58,7 @@ export default function QuotationPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState('')
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
 
@@ -66,14 +67,30 @@ export default function QuotationPage() {
     return quotations.filter(
       (r) =>
         inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
-        (orderReceivedFilter === '' || r.orderReceived === (orderReceivedFilter === 'yes')) &&
         (!q ||
           r.quotationReference.toLowerCase().includes(q) ||
-          r.customerName.toLowerCase().includes(q) ||
-          (r.partNumberName || '').toLowerCase().includes(q) ||
-          (r.leadTime || '').toLowerCase().includes(q))
+          r.customerName.toLowerCase().includes(q))
     )
-  }, [quotations, search, dateFrom, dateTo, fyStart, fyEnd, orderReceivedFilter])
+  }, [quotations, search, dateFrom, dateTo, fyStart, fyEnd])
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Quotation[]>()
+    for (const q of filtered) {
+      map.set(q.quotationReference, [...(map.get(q.quotationReference) || []), q])
+    }
+    return [...map.entries()].map(([ref, items]) => ({
+      ref,
+      items: items.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()),
+    }))
+  }, [filtered])
+
+  function toggleGroup(key: string) {
+    setExpandedKeys((prev) => {
+      const n = new Set(prev)
+      if (n.has(key)) n.delete(key); else n.add(key)
+      return n
+    })
+  }
 
   function validate(): Errors {
     const e: Errors = {}
@@ -87,7 +104,6 @@ export default function QuotationPage() {
   function openCreate() {
     setForm({ ...emptyForm, date: todayStr(), lines: [newLine()] })
     setErrors({})
-    setFormError('')
     setEditId(null)
     setMode('create')
     setShowForm(true)
@@ -95,11 +111,11 @@ export default function QuotationPage() {
 
   function openEdit(item: Quotation) {
     const lines: LineRow[] = item.lines && item.lines.length
-      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price }))
-      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price }]
+      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price, leadTime: (l as QuotationLine).leadTime || '', orderReceived: (l as QuotationLine).orderReceived || false }))
+      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price, leadTime: item.leadTime || '', orderReceived: item.orderReceived || false }]
     setForm({
       quotationReference: item.quotationReference, date: item.date || '',
-      customerName: item.customerName, leadTime: item.leadTime || '', orderReceived: item.orderReceived, lines,
+      customerName: item.customerName, lines,
     })
     setErrors({})
     setEditId(item.id)
@@ -115,7 +131,6 @@ export default function QuotationPage() {
   function setLine(key: number, patch: Partial<LineRow>) {
     setForm((prev) => ({ ...prev, lines: prev.lines.map((l) => (l._key === key ? { ...l, ...patch } : l)) }))
     if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
-    if (formError) setFormError('')
   }
 
   function addLine() {
@@ -132,16 +147,13 @@ export default function QuotationPage() {
     setErrors(e)
     if (Object.keys(e).length > 0) return
     setSaving(true)
-    setFormError('')
     const payload = {
       header: {
         quotationReference: form.quotationReference,
         date: form.date,
         customerName: form.customerName,
-        leadTime: form.leadTime || undefined,
-        orderReceived: form.orderReceived,
       },
-      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price })),
+      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price, leadTime: l.leadTime || undefined, orderReceived: l.orderReceived })),
     }
     try {
       if (editId) {
@@ -151,10 +163,7 @@ export default function QuotationPage() {
       }
       setShowForm(false)
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        (err as Error)?.message ||
-        'Failed to save. Please check the form and try again.'
+      const msg = (err as any)?.response?.data?.message || (err as Error)?.message || 'Failed to save'
       toast.error(msg)
     } finally {
       setSaving(false)
@@ -174,15 +183,12 @@ export default function QuotationPage() {
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => ({ ...prev, [k]: v }))
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
-    if (formError) setFormError('')
   }
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
-
-  const firstProduct = (item: Quotation) => item.partNumberName || item.lines?.[0]?.productNoName || '-'
+  const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
+  const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   return (
     <div className="space-y-4">
@@ -206,50 +212,87 @@ export default function QuotationPage() {
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setOrderReceivedFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
             count={filtered.length}
-          >
-            <div>
-              <label className="block text-[11px] font-medium text-text-muted mb-1">Order Received</label>
-              <Select className="w-44" options={[{ value: '', label: 'All' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={orderReceivedFilter} onChange={(e) => setOrderReceivedFilter(e.target.value)} />
-            </div>
-          </FilterBar>
+          />
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching quotations found' : 'No records yet. Click "Create New" to add a quotation.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Quotation Reference</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted w-8"></th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Quotation Ref</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number/Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Lead Time</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Order Received</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Products</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
-                    <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.quotationReference}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
-                      <td className="px-3 py-2 text-text-muted">{firstProduct(item)}{item.lines && item.lines.length > 1 ? ` (+${item.lines.length - 1} more)` : ''}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.quantity != null ? item.quantity : '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.leadTime || '-'}</td>
-                      <td className="px-3 py-2"><Badge variant={item.orderReceived ? 'success' : 'warning'}>{item.orderReceived ? 'Yes' : 'No'}</Badge></td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {pagedGroups.map((group) => {
+                    const open = expandedKeys.has(group.ref)
+                    const latest = group.items[0]
+                    const allLines = group.items.flatMap((q) => (q.lines || []).map((l) => ({ ...l, _quotation: q })))
+                    const anyOrderReceived = allLines.some((l) => l.orderReceived)
+                    return (
+                      <Fragment key={group.ref}>
+                        <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(group.ref)}>
+                          <td className="px-3 py-2">
+                            <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.ref) }} className="p-1 text-text-muted hover:text-primary rounded">
+                              <ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} />
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{group.ref}</td>
+                          <td className="px-3 py-2 text-text-muted">{latest.date || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{latest.customerName}</td>
+                          <td className="px-3 py-2">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{allLines.length} product{allLines.length !== 1 ? 's' : ''}</span>
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                              <button onClick={() => openView(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => setDeleteId(latest.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr>
+                            <td colSpan={6} className="px-6 py-3 bg-surface-muted">
+                              {allLines.length > 0 ? (
+                                <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                  <thead><tr className="border-b border-border bg-surface">
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Price</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Lead Time</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Order Received</th>
+                                  </tr></thead>
+                                  <tbody className="divide-y divide-border">
+                                    {allLines.map((line, i) => (
+                                      <tr key={`${(line as any)._quotation?.id}-${i}`} className="hover:bg-sidebar-hover transition-colors">
+                                        <td className="px-3 py-2 text-text-primary font-medium">{line.productNoName}</td>
+                                        <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{line.quantity ?? '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{line.price != null ? Number(line.price).toFixed(2) : '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{line.leadTime || '-'}</td>
+                                        <td className="px-3 py-2">
+                                          <Badge variant={line.orderReceived ? 'success' : 'warning'}>{line.orderReceived ? 'Yes' : 'No'}</Badge>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              ) : (
+                                <p className="text-xs text-text-muted py-2 text-center">No line items</p>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -270,9 +313,6 @@ export default function QuotationPage() {
         }
       >
         <div className="space-y-4">
-          {formError && (
-            <p className="px-3 py-2 rounded-lg bg-error/10 border border-error/30 text-xs text-error">{formError}</p>
-          )}
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Input id="quoRef" label="Quotation Reference *" placeholder="e.g. QTN-001" value={form.quotationReference} onChange={(e) => setVal('quotationReference', e.target.value)} error={errors.quotationReference} />
             <Input id="quoDate" label="Date" type="date" value={form.date || todayStr()} onChange={(e) => setVal('date', e.target.value)} disabled />
@@ -310,15 +350,12 @@ export default function QuotationPage() {
                     <Input id={`quoLineRev-${line._key}`} label="Revision" placeholder="e.g. Rev A" value={line.revision || ''} onChange={(e) => setLine(line._key, { revision: e.target.value })} />
                     <Input id={`quoLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} />
+                    <Input id={`quoLineLead-${line._key}`} label="Lead Time" placeholder="e.g. 4 weeks" value={line.leadTime} onChange={(e) => setLine(line._key, { leadTime: e.target.value })} />
+                    <Select id={`quoLineOrder-${line._key}`} label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={line.orderReceived ? 'true' : 'false'} onChange={(e) => setLine(line._key, { orderReceived: e.target.value === 'true' })} />
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-4">
-            <Input id="quoLead" label="Lead Time" placeholder="e.g. 4 weeks" value={form.leadTime} onChange={(e) => setVal('leadTime', e.target.value)} />
-            <Select id="quoOrderReceived" label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={form.orderReceived ? 'true' : 'false'} onChange={(e) => setVal('orderReceived', e.target.value === 'true')} />
           </div>
         </div>
       </SlidePanel>

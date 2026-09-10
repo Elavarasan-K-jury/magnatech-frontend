@@ -319,6 +319,8 @@ export interface QuotationLine {
   revision: string | null
   quantity: number | null
   price: number | null
+  leadTime: string | null
+  orderReceived: boolean
   createdAt: string
   updatedAt: string
 }
@@ -376,6 +378,8 @@ export interface QuotationLineInput {
   revision?: string | null
   quantity?: number | null
   price?: number | null
+  leadTime?: string | null
+  orderReceived?: boolean
 }
 
 export interface SaveQuotationPayload {
@@ -383,8 +387,6 @@ export interface SaveQuotationPayload {
     quotationReference: string
     date?: string | null
     customerName: string
-    leadTime?: string | null
-    orderReceived?: boolean
   }
   lines?: QuotationLineInput[]
 }
