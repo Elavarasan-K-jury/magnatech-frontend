@@ -35,11 +35,11 @@ const salesItems = [
 
 const engineeringItems = [
   { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENG_PRODUCT', featureKey: 'product_detail' },
+  { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS', featureKey: 'process_detail' },
   { href: '/dashboard/engineering/part-detail', label: 'Raw Material Details', icon: Cog, modulePrefix: 'ENG_PART', featureKey: 'raw_material' },
   { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENG_BOM', featureKey: 'bom' },
   { href: '/dashboard/engineering/engineering-change-note', label: 'Engineering Change Note', icon: FileText, modulePrefix: 'ENG_ECN', featureKey: 'ecn' },
   { href: '/dashboard/engineering/engineering-change-note-review', label: 'Engineering Change Note Review', icon: CheckCircle2, modulePrefix: 'ENG_ECN', featureKey: 'ecn_review' },
-  { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENG_PROCESS', featureKey: 'process_detail' },
   { href: '/dashboard/engineering/process-machine-mapping', label: 'Process & Machine Mapping', icon: Settings, modulePrefix: 'ENG_MACHINE_MAP', featureKey: 'process_machine_mapping' },
 ]
 
@@ -248,6 +248,46 @@ export function Sidebar() {
           </>
         )}
 
+        {visibleEngineering.length > 0 && (
+          <>
+            <button
+              onClick={() => setEngineeringOpen(!engineeringOpen)}
+              className={cn(
+                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
+                inEngineering ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Cpu className="w-4 h-4" />
+                {getName('section_engineering')}
+              </div>
+              {engineeringOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {engineeringOpen && (
+              <div className="ml-1 space-y-0.5">
+                {visibleEngineering.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
+                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.featureKey ? getName(item.featureKey) : item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
         {visibleMaterial.length > 0 && (
           <>
             <button
@@ -427,46 +467,6 @@ export function Sidebar() {
             {trainingOpen && (
               <div className="ml-1 space-y-0.5">
                 {visibleTraining.map((item) => {
-                  const Icon = item.icon
-                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {item.featureKey ? getName(item.featureKey) : item.label}
-                    </Link>
-                  )
-                })}
-              </div>
-            )}
-          </>
-        )}
-
-        {visibleEngineering.length > 0 && (
-          <>
-            <button
-              onClick={() => setEngineeringOpen(!engineeringOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inEngineering ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
-            >
-              <div className="flex items-center gap-2.5">
-                <Cpu className="w-4 h-4" />
-                {getName('section_engineering')}
-              </div>
-              {engineeringOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            {engineeringOpen && (
-              <div className="ml-1 space-y-0.5">
-                {visibleEngineering.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
                   return (

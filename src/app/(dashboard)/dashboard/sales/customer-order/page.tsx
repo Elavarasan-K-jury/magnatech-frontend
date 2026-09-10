@@ -15,6 +15,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { CustomerOrder, CustomerOrderLineInput, Quotation } from '@/types'
 
@@ -164,7 +165,7 @@ export default function CustomerOrderPage() {
     setMode('view')
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -184,12 +185,16 @@ export default function CustomerOrderPage() {
       },
       lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, quantity: l.quantity })),
     }
-    if (editId) {
-      updateCustomerOrder(editId, payload)
-    } else {
-      addCustomerOrder(payload)
+    try {
+      if (editId) {
+        await updateCustomerOrder(editId, payload)
+      } else {
+        await addCustomerOrder(payload)
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

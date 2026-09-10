@@ -17,6 +17,7 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { MachineSchedule, Batch, RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
+import { toast } from '@/components/ui/Toast'
 
 interface ScheduleRow {
   key: string
@@ -227,38 +228,46 @@ export default function MachineSchedulePage() {
     return e
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      const row = rows[0]
-      updateMachineSchedule(editId, {
-        machineName: row.machine,
-        operationDetail: row.operationDetail,
-        scheduledDate: row.scheduledDate,
-        shift: row.shift,
-        setupTime: row.setupTime,
-        machineTime: row.machineTime,
-        status: row.status,
-      }).then(() => { setShowForm(false); fetchMachineSchedules() })
-      return
+    try {
+      if (editId) {
+        const row = rows[0]
+        await updateMachineSchedule(editId, {
+          machineName: row.machine,
+          operationDetail: row.operationDetail,
+          scheduledDate: row.scheduledDate,
+          shift: row.shift,
+          setupTime: row.setupTime,
+          machineTime: row.machineTime,
+          status: row.status,
+        })
+        await fetchMachineSchedules()
+        setShowForm(false)
+        return
+      }
+      const scheduleId = `SCH-${Date.now()}`
+      const batchNumber = selectedBatch?.batchNumber || selectedRouteCard?.workOrderBatchNumber || ''
+      await Promise.all(rows.map((r) =>
+        addMachineSchedule({
+          scheduleId,
+          machineName: r.machine,
+          workOrderBatchNumber: batchNumber,
+          operationDetail: r.operationDetail,
+          scheduledDate: r.scheduledDate,
+          shift: r.shift,
+          setupTime: r.setupTime,
+          machineTime: r.machineTime,
+          status: r.status,
+        })
+      ))
+      await fetchMachineSchedules()
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    const scheduleId = `SCH-${Date.now()}`
-    const batchNumber = selectedBatch?.batchNumber || selectedRouteCard?.workOrderBatchNumber || ''
-    Promise.all(rows.map((r) =>
-      addMachineSchedule({
-        scheduleId,
-        machineName: r.machine,
-        workOrderBatchNumber: batchNumber,
-        operationDetail: r.operationDetail,
-        scheduledDate: r.scheduledDate,
-        shift: r.shift,
-        setupTime: r.setupTime,
-        machineTime: r.machineTime,
-        status: r.status,
-      })
-    )).then(() => { setShowForm(false); fetchMachineSchedules() })
   }
 
   function handleDelete() {

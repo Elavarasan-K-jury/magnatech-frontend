@@ -18,6 +18,7 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { LogEntry, Batch, RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   logNo: string; date: string; routeCardNo: string; operationDetail: string
@@ -215,41 +216,53 @@ export default function LogEntryPage() {
     return e
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (mode === 'qa') {
       const e = validateQA()
       setErrors(e)
       if (Object.keys(e).length > 0 || !viewId) return
-      updateLogEntry(viewId, {
-        acceptedQty: form.acceptableQty ?? null,
-        quantityRejected: form.rejectedQty ?? null,
-        rejectionReason: form.rejectionReason.trim() || null,
-        remarks: form.remarks.trim() || null,
-        qaBy: userName,
-        qaAt: new Date().toISOString(),
-      }).then(() => { setShowForm(false); fetchLogEntries() })
+      try {
+        await updateLogEntry(viewId, {
+          acceptedQty: form.acceptableQty ?? null,
+          quantityRejected: form.rejectedQty ?? null,
+          rejectionReason: form.rejectionReason.trim() || null,
+          remarks: form.remarks.trim() || null,
+          qaBy: userName,
+          qaAt: new Date().toISOString(),
+        })
+        await fetchLogEntries()
+        setShowForm(false)
+      } catch (err: any) {
+        toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+      }
       return
     }
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    addLogEntry({
-      logNo: form.logNo,
-      date: form.date,
-      routeCardNo: form.routeCardNo,
-      operationDetail: form.operationDetail,
-      machine: form.machine || null,
-      operatorName: userName || form.operatorName,
-      startTime: form.startTime || null,
-      endTime: form.endTime || null,
-      quantityProduced: form.quantityProduced!,
-      quantityRejected: null,
-      rejectionReason: null,
-      remarks: null,
-      acceptedQty: null,
-      qaBy: null,
-      qaAt: null,
-    }).then(() => { setShowForm(false); fetchLogEntries() })
+    try {
+      await addLogEntry({
+        logNo: form.logNo,
+        date: form.date,
+        routeCardNo: form.routeCardNo,
+        operationDetail: form.operationDetail,
+        machine: form.machine || null,
+        operatorName: userName || form.operatorName,
+        startTime: form.startTime || null,
+        endTime: form.endTime || null,
+        quantityProduced: form.quantityProduced!,
+        quantityRejected: null,
+        rejectionReason: null,
+        remarks: null,
+        acceptedQty: null,
+        qaBy: null,
+        qaAt: null,
+      })
+      await fetchLogEntries()
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   function handleDelete() {

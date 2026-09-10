@@ -12,6 +12,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -50,9 +51,7 @@ export default function SalesCustomerDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const activeSegments = customerSegments.filter((s) => s.isActive)
-  const segmentOpts = activeSegments.length > 0
-    ? activeSegments.map((s) => ({ value: s.name, label: s.name }))
-    : segments
+  const segmentOpts = activeSegments.map((s) => ({ value: s.name, label: s.name }))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -78,6 +77,9 @@ export default function SalesCustomerDetailPage() {
     if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
     if (!form.addressLine1.trim()) e.addressLine1 = 'Address Line 1 is required'
     if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
+    if (form.email1.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email1)) e.email1 = 'Enter a valid email address'
+    if (form.email2.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email2)) e.email2 = 'Enter a valid email address'
+    if (!form.customerSegment.trim()) e.customerSegment = 'Customer Segment is required'
     return e
   }
 
@@ -123,16 +125,21 @@ function openView(item: SalesCustomer) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateCustomer(editId, form)
-    } else {
-      addCustomer(form)
+    try {
+      if (editId) {
+        await updateCustomer(editId, form)
+      } else {
+        await addCustomer(form)
+      }
+      toast.success(editId ? 'Customer updated' : 'Customer created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save customer')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {
@@ -242,8 +249,8 @@ function openView(item: SalesCustomer) {
             <Input id="contactPerson2" label="Contact Person 2" placeholder="e.g. Jane Doe" value={form.contactPerson2} onChange={(e) => setVal('contactPerson2', e.target.value)} />
             <Input id="phone1" label="Phone 1 *" placeholder="e.g. +91-9876543210" value={form.phone1} onChange={(e) => setVal('phone1', e.target.value)} error={errors.phone1} />
             <Input id="phone2" label="Phone 2" placeholder="e.g. +91-9876543211" value={form.phone2} onChange={(e) => setVal('phone2', e.target.value)} />
-            <Input id="email1" label="e-Mail 1" type="email" placeholder="e.g. john@acme.com" value={form.email1} onChange={(e) => setVal('email1', e.target.value)} />
-            <Input id="email2" label="e-Mail 2" type="email" placeholder="e.g. jane@acme.com" value={form.email2} onChange={(e) => setVal('email2', e.target.value)} />
+            <Input id="email1" label="e-Mail 1" type="email" placeholder="e.g. john@acme.com" value={form.email1} onChange={(e) => setVal('email1', e.target.value)} error={errors.email1} />
+            <Input id="email2" label="e-Mail 2" type="email" placeholder="e.g. jane@acme.com" value={form.email2} onChange={(e) => setVal('email2', e.target.value)} error={errors.email2} />
             <Input id="addressLine1" label="Address Line 1 *" placeholder="e.g. 123 Main Street" value={form.addressLine1} onChange={(e) => setVal('addressLine1', e.target.value)} error={errors.addressLine1} />
             <Input id="addressLine2" label="Address Line 2 *" placeholder="e.g. Andheri East" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} error={errors.addressLine2} />
             <Input id="addressLine3" label="Address Line 3" placeholder="e.g. Mumbai" value={form.addressLine3} onChange={(e) => setVal('addressLine3', e.target.value)} />

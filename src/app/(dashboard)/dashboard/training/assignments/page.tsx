@@ -79,7 +79,7 @@ export default function TrainingAssignmentsPage() {
           const label = `${name}${code}  [${dept}${dept && role ? ' · ' : ''}${role}]`
           return { value: u.id, label, meta: u }
         }))
-      } catch (err) { console.error('Failed to load users', err) }
+      } catch (err: any) { console.error('Failed to load users', err) }
     })()
   }, [])
   const [search, setSearch] = useState('')

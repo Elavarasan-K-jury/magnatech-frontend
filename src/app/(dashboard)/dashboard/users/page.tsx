@@ -14,6 +14,7 @@ import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartments, get
 import { useAuthStore } from '@/store/authStore'
 import type { User, Permission, PermissionAction } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 
@@ -160,13 +161,17 @@ export default function UsersPage() {
     if (!roleHasAll && Object.keys(actionSelections).length > 0) {
       payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
     }
-    await createUser(payload as Parameters<typeof createUser>[0])
-    setShowCreate(false)
-    setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
-    setRolePerms([])
-    setRoleHasAll(false)
-    setActionSelections({})
-    load()
+    try {
+      await createUser(payload as Parameters<typeof createUser>[0])
+      setShowCreate(false)
+      setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
+      setRolePerms([])
+      setRoleHasAll(false)
+      setActionSelections({})
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   async function handleToggle() {
@@ -195,9 +200,13 @@ export default function UsersPage() {
   async function handleEditSave() {
     if (!editUser) return
     const { employeeCode, ...rest } = editForm
-    await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined })
-    setEditUser(null)
-    load()
+    try {
+      await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined })
+      setEditUser(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   return (

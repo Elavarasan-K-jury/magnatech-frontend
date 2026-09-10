@@ -16,6 +16,7 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProductionBatch } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
+import { toast } from '@/components/ui/Toast'
 
 interface BatchLine {
   key: string
@@ -241,12 +242,12 @@ export default function BatchesPage() {
     })
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
 
-    const doSave = async () => {
+    try {
       for (const line of form.lines) {
         const payload = {
           workOrderId: form.workOrderId || null,
@@ -271,10 +272,10 @@ export default function BatchesPage() {
           await addBatch(payload)
         }
       }
-    }
-    doSave().then(() => {
       setShowForm(false)
-    })
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   function seriesLabel(b: ProductionBatch) {

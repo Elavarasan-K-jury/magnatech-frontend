@@ -281,7 +281,7 @@ export default function MaterialRequisitionPage() {
       setItems((prev) => [...created, ...prev])
       setShowForm(false)
       setPreview(buildPreview(payload.map((p, i) => ({ ...created[i], ...p })), true))
-    } catch (err) {
+    } catch (err: any) {
       setErrors((prev) => ({ ...prev, rows: (err as Error)?.message || 'Failed to create material requisition' }))
     } finally {
       setSaving(false)
@@ -321,7 +321,7 @@ export default function MaterialRequisitionPage() {
       const res = await getMaterialRequirements()
       setItems(res.data)
       setShowForm(false)
-    } catch (err) {
+    } catch (err: any) {
       setErrors((prev) => ({ ...prev, rows: (err as Error)?.message || 'Failed to update material requisition' }))
     } finally {
       setSaving(false)

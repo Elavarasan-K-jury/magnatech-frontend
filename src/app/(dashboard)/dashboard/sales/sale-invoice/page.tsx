@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -98,16 +99,21 @@ function openView(item: SaleInvoice) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateSaleInvoice(editId, form)
-    } else {
-      addSaleInvoice(form)
+    try {
+      if (editId) {
+        await updateSaleInvoice(editId, form)
+      } else {
+        await addSaleInvoice(form)
+      }
+      toast.success(editId ? 'Invoice updated' : 'Invoice created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save invoice')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

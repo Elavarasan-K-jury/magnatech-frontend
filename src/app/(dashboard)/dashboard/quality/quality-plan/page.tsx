@@ -15,6 +15,7 @@ import type { CascadingFilters } from '@/components/ui/CascadingSearch'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -406,12 +407,16 @@ export default function QualityPlanPage() {
         characteristic: l.characteristic, basicDimn: l.basicDimn,
         tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
       }))
-    if (editId && mode === 'edit') {
-      await updateQualityPlan(editId, { header, lines })
-    } else {
-      await addQualityPlan({ header, lines })
+    try {
+      if (editId && mode === 'edit') {
+        await updateQualityPlan(editId, { header, lines })
+      } else {
+        await addQualityPlan({ header, lines })
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

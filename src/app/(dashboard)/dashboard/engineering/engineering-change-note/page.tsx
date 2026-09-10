@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { getUsers } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -143,23 +144,28 @@ export default function EngineeringChangeNotePage() {
     }
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0 || !validateBoxes()) return
-    const payload: EngineeringChangeNoteInput = {
-      ecnNo: form.ecnNo, date: form.date || null,
-      productId: form.productId, productNo: form.productNo,
-      name: form.name || null, revision: form.revision || null,
-      ecnDetails: form.ecnDetails || null,
-      actions: form.actions.map((a) => ({ action: a.action, employeeId: a.employeeId, targetDate: a.targetDate || null, status: a.status || 'Pending', ...resolveNames(a) })),
+    try {
+      const payload: EngineeringChangeNoteInput = {
+        ecnNo: form.ecnNo, date: form.date || null,
+        productId: form.productId, productNo: form.productNo,
+        name: form.name || null, revision: form.revision || null,
+        ecnDetails: form.ecnDetails || null,
+        actions: form.actions.map((a) => ({ action: a.action, employeeId: a.employeeId, targetDate: a.targetDate || null, status: a.status || 'Pending', ...resolveNames(a) })),
+      }
+      if (editId) {
+        await updateECN(editId, payload)
+      } else {
+        await addECN(payload)
+      }
+      toast.success(editId ? 'ECN updated' : 'ECN created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save ECN')
     }
-    if (editId) {
-      updateECN(editId, payload)
-    } else {
-      addECN(payload)
-    }
-    setShowForm(false)
   }
 
   function openCreate() {

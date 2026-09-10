@@ -20,6 +20,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { Pagination } from '@/components/ui/Pagination'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
 interface FormData {
@@ -232,7 +233,7 @@ function openView(item: typeof incomingInspections[0]) {
     })
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -253,12 +254,16 @@ function openView(item: typeof incomingInspections[0]) {
       rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
       result: form.result, lines,
     }
-    if (editId) {
-      updateIncomingInspection(editId, payload)
-    } else {
-      addIncomingInspection(payload)
+    try {
+      if (editId) {
+        await updateIncomingInspection(editId, payload)
+      } else {
+        await addIncomingInspection(payload)
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

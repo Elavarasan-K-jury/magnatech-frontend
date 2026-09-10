@@ -13,6 +13,7 @@ import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { getUsers } from '@/lib/api'
 import { ChevronDown, ChevronUp, Plus, X, Eye, Pencil, Trash2, ClipboardList, Wrench } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import type { User, PlannedMaintenance } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
@@ -185,32 +186,37 @@ export default function PlannedMaintenancePage() {
     setMode('view')
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const checkpoints = form.checkpoints
-      .filter((c) => c.text.trim())
-      .map((c) => ({ id: c.key, text: c.text.trim() }))
-    const payload = {
-      pmId: form.pmId, machineId: form.machineId, machineName: form.machineName,
-      maintenanceType: 'Planned',
-      frequency: form.frequency,
-      frequencyValue: form.frequencyValue ? parseInt(form.frequencyValue) : 1,
-      checkpoints,
-      lastDoneDate: editId ? (form.lastDoneDate || null) : null,
-      nextDueDate: editId
-        ? (form.nextDueDate || null)
-        : (calcNextDue(todayStr(), form.frequency, form.frequencyValue ? parseInt(form.frequencyValue) : 1) || null),
-      responsiblePerson: form.responsiblePerson || null,
-      status: 'Active',
+    try {
+      const checkpoints = form.checkpoints
+        .filter((c) => c.text.trim())
+        .map((c) => ({ id: c.key, text: c.text.trim() }))
+      const payload = {
+        pmId: form.pmId, machineId: form.machineId, machineName: form.machineName,
+        maintenanceType: 'Planned',
+        frequency: form.frequency,
+        frequencyValue: form.frequencyValue ? parseInt(form.frequencyValue) : 1,
+        checkpoints,
+        lastDoneDate: editId ? (form.lastDoneDate || null) : null,
+        nextDueDate: editId
+          ? (form.nextDueDate || null)
+          : (calcNextDue(todayStr(), form.frequency, form.frequencyValue ? parseInt(form.frequencyValue) : 1) || null),
+        responsiblePerson: form.responsiblePerson || null,
+        status: 'Active',
+      }
+      if (editId) {
+        await updatePlannedMaintenance(editId, payload)
+      } else {
+        await addPlannedMaintenance(payload)
+      }
+      toast.success(editId ? 'Plan updated' : 'Plan created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save planned maintenance')
     }
-    if (editId) {
-      updatePlannedMaintenance(editId, payload)
-    } else {
-      addPlannedMaintenance(payload)
-    }
-    setShowForm(false)
   }
 
   function handleDelete() {

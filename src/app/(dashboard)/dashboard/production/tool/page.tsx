@@ -140,7 +140,7 @@ export default function ToolPage() {
         await addTool(payload)
       }
       setShowForm(false)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save tool:', err)
     } finally {
       setUploading(false)

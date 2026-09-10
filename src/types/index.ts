@@ -472,8 +472,11 @@ export interface PartDetail {
   revision: string | null
   drawingNo: string | null
   drawingRevision: string | null
-  make: string | null
-  manufacturing: string | null
+  make: string[] | null
+  manufacturingNo: string[] | null
+  rmWeight: number | null
+  finishedGoodsWeight: number | null
+  scrapWeight: number | null
   createdAt: string
   updatedAt: string
 }
@@ -579,6 +582,7 @@ export interface ProcessMachineMapping {
   processDetailId: string | null
   machineName: string
   machineId: string | null
+  alternativeMachines: { name: string; id?: string }[] | null
   revision: string | null
   createdAt: string
   updatedAt: string

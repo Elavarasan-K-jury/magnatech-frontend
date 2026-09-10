@@ -18,6 +18,7 @@ import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import type { ChecklistItem, MaintenanceDetail } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   maintenanceNo: string; date: string; machineId: string; machineName: string
@@ -189,7 +190,7 @@ export default function MaintenanceDetailPage() {
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -210,11 +211,16 @@ export default function MaintenanceDetailPage() {
       downtimeDuration: form.downtimeDuration || null,
       technicianName: form.technicianName,
     }
-    const done = () => { setShowForm(false); fetchMaintenanceDetails() }
-    if (editId) {
-      updateMaintenanceDetail(editId, payload).then(done)
-    } else {
-      addMaintenanceDetail(payload as Omit<MaintenanceDetail, 'id' | 'createdAt' | 'updatedAt'>).then(done)
+    try {
+      if (editId) {
+        await updateMaintenanceDetail(editId, payload)
+      } else {
+        await addMaintenanceDetail(payload as Omit<MaintenanceDetail, 'id' | 'createdAt' | 'updatedAt'>)
+      }
+      await fetchMaintenanceDetails()
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 

@@ -12,6 +12,7 @@ import { getRoles, createRole, updateRole, deleteRole, toggleRoleStatus, getDepa
 import { useAuthStore } from '@/store/authStore'
 import type { Role, Permission } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 
 const BUILT_MODULES = ['Users', 'Departments', 'Roles', 'Login Logs', 'AuditLogs', 'Administration', 'All']
 
@@ -208,11 +209,15 @@ export default function RolesPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     const permissionIds = actionsToPermIds(createActions, modGroups)
-    await createRole({ ...createForm, description: createForm.description || null, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
-    setShowCreate(false)
-    setCreateForm({ name: '', slug: '', description: '', departmentId: '' })
-    setCreateActions({})
-    load()
+    try {
+      await createRole({ ...createForm, description: createForm.description || null, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
+      setShowCreate(false)
+      setCreateForm({ name: '', slug: '', description: '', departmentId: '' })
+      setCreateActions({})
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   function openEdit(r: Role) {
@@ -228,9 +233,13 @@ export default function RolesPage() {
   async function handleEditSave() {
     if (!editRole) return
     const permissionIds = actionsToPermIds(editActions, modGroups)
-    await updateRole(editRole.id, { ...editForm, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
-    setEditRole(null)
-    load()
+    try {
+      await updateRole(editRole.id, { ...editForm, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
+      setEditRole(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   async function handleDelete() {

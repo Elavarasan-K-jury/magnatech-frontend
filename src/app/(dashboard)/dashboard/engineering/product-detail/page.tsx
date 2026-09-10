@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -161,16 +162,21 @@ function openView(item: ProductDetail) {
     setForm((prev) => ({ ...prev, approvalStatus: 'Approved' }))
     setViewItem((prev) => (prev ? { ...prev, approvalStatus: 'Approved' } : prev))
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateProduct(editId, form)
-    } else {
-      addProduct({ ...form, status: 'Active' })
+    try {
+      if (editId) {
+        await updateProduct(editId, form)
+      } else {
+        await addProduct({ ...form, status: 'Active' })
+      }
+      toast.success(editId ? 'Product updated' : 'Product created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save product')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

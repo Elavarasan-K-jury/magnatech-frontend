@@ -15,6 +15,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye, Plus, Pencil, Trash2, Wrench } from 'lucide-react'
 import Link from 'next/link'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   machineId: string; machineName: string; machineType: string
@@ -211,15 +212,20 @@ export default function MachineDetailPage() {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const done = () => { setShowForm(false); fetchPlannedMaintenances() }
-    if (editId) {
-      updateMachine(editId, { ...form, lastMaintenanceDate: form.lastMaintenanceDate || null } as Partial<MachineDetail>).then(done)
-    } else {
-      addMachine({ ...form, lastMaintenanceDate: form.lastMaintenanceDate || null } as Omit<MachineDetail, 'id' | 'createdAt' | 'updatedAt'>).then(done)
+    try {
+      if (editId) {
+        await updateMachine(editId, { ...form, lastMaintenanceDate: form.lastMaintenanceDate || null } as Partial<MachineDetail>)
+      } else {
+        await addMachine({ ...form, lastMaintenanceDate: form.lastMaintenanceDate || null } as Omit<MachineDetail, 'id' | 'createdAt' | 'updatedAt'>)
+      }
+      await fetchPlannedMaintenances()
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 

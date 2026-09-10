@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -158,16 +159,21 @@ function openView(item: WorkOrder) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateWorkOrder(editId, form)
-    } else {
-      addWorkOrder(form)
+    try {
+      if (editId) {
+        await updateWorkOrder(editId, form)
+      } else {
+        await addWorkOrder(form)
+      }
+      toast.success(editId ? 'Work order updated' : 'Work order created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save work order')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

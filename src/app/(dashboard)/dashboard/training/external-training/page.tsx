@@ -92,7 +92,7 @@ export default function ExternalTrainingPage() {
           label: `${u.firstName || ''} ${u.lastName || ''}${u.employeeCode ? ' (' + u.employeeCode + ')' : ''}${u.email ? ' — ' + u.email : ''}`.trim(),
           meta: u,
         })))
-      } catch (err) { console.error('Failed to load employees', err) }
+      } catch (err: any) { console.error('Failed to load employees', err) }
     })()
   }, [])
   const [search, setSearch] = useState('')

@@ -20,6 +20,7 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
+import { toast } from '@/components/ui/Toast'
 
 interface LineForm {
   id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
@@ -241,7 +242,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -278,12 +279,16 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       nonConformingQty: l.nonConformingQty || null,
       nonConformingRemarks: l.nonConformingRemarks || null,
     }))
-    if (editId) {
-      updateRouteCard(editId, { header, lines })
-    } else {
-      addRouteCard({ header, lines })
+    try {
+      if (editId) {
+        await updateRouteCard(editId, { header, lines })
+      } else {
+        await addRouteCard({ header, lines })
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

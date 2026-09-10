@@ -15,9 +15,10 @@ interface Props {
   maxResults?: number
   className?: string
   error?: string
+  allowCustom?: boolean
 }
 
-export function MultiSearchSelect({ id, label, options, value, onChange, placeholder = 'Select...', searchPlaceholder = 'Search...', disabled, maxResults = 50, className = '', error }: Props) {
+export function MultiSearchSelect({ id, label, options, value, onChange, placeholder = 'Select...', searchPlaceholder = 'Search...', disabled, maxResults = 50, className = '', error, allowCustom }: Props) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -38,10 +39,18 @@ export function MultiSearchSelect({ id, label, options, value, onChange, placeho
     .filter((o) => !query || o.label.toLowerCase().includes(query))
     .slice(0, maxResults)
 
-  const selected = options.filter((o) => value.includes(o.value))
+  const selected = value.map((v) => options.find((o) => o.value === v) || { value: v, label: v })
 
   function toggle(val: string) {
     onChange(value.includes(val) ? value.filter((v) => v !== val) : [...value, val])
+  }
+
+  function addCustom() {
+    const trimmed = q.trim()
+    if (trimmed && !value.includes(trimmed)) {
+      onChange([...value, trimmed])
+    }
+    setQ('')
   }
 
   return (
@@ -83,27 +92,40 @@ export function MultiSearchSelect({ id, label, options, value, onChange, placeho
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={searchPlaceholder}
+              onKeyDown={(e) => { if (allowCustom && e.key === 'Enter') { e.preventDefault(); addCustom() } }}
+              placeholder={allowCustom ? (searchPlaceholder || 'Type and press Enter to add...') : searchPlaceholder}
               className="w-full bg-transparent px-1 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted"
             />
           </div>
           <div className="max-h-48 overflow-y-auto">
-            {available.length === 0 ? (
+            {available.length === 0 && !allowCustom ? (
               <p className="px-3 py-2 text-xs text-text-muted">No options found</p>
             ) : (
-              available.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => toggle(o.value)}
-                  className="w-full text-left px-3 py-1.5 text-sm text-text-primary hover:bg-sidebar-hover flex items-center gap-2"
-                >
-                  <span className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[10px] ${value.includes(o.value) ? 'bg-primary border-primary text-white' : 'border-border'}`}>
-                    {value.includes(o.value) ? '✓' : ''}
-                  </span>
-                  {o.label}
-                </button>
-              ))
+              <>
+                {available.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => toggle(o.value)}
+                    className="w-full text-left px-3 py-1.5 text-sm text-text-primary hover:bg-sidebar-hover flex items-center gap-2"
+                  >
+                    <span className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center text-[10px] ${value.includes(o.value) ? 'bg-primary border-primary text-white' : 'border-border'}`}>
+                      {value.includes(o.value) ? '✓' : ''}
+                    </span>
+                    {o.label}
+                  </button>
+                ))}
+                {allowCustom && query && !options.some((o) => o.value.toLowerCase() === query) && !value.includes(query) && (
+                  <button
+                    type="button"
+                    onClick={addCustom}
+                    className="w-full text-left px-3 py-1.5 text-sm text-primary hover:bg-sidebar-hover flex items-center gap-2"
+                  >
+                    <span className="w-3.5 h-3.5 rounded border border-primary shrink-0 flex items-center justify-center text-[10px]">+</span>
+                    Add &quot;{q.trim()}&quot;
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

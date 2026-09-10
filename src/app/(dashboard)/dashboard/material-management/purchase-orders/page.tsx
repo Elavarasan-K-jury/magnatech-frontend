@@ -16,6 +16,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import * as api from '@/lib/api'
 import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine, POTerm } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface LineForm {
   key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string; note: string
@@ -157,7 +158,7 @@ export default function PurchaseOrderPage() {
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -174,12 +175,16 @@ export default function PurchaseOrderPage() {
       revision: l.revision || null, quantity: l.quantity!, requiredDate: l.requiredDate || null,
       note: l.note || null,
     }))
-    if (editId) {
-      updatePurchaseOrder(editId, { header, lines, termIds: form.selectedTermIds })
-    } else {
-      addPurchaseOrder({ header, lines, termIds: form.selectedTermIds })
+    try {
+      if (editId) {
+        await updatePurchaseOrder(editId, { header, lines, termIds: form.selectedTermIds })
+      } else {
+        await addPurchaseOrder({ header, lines, termIds: form.selectedTermIds })
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

@@ -14,6 +14,7 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { StockRegister, Location } from '@/types'
 import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 
 type Tab = 'stock' | 'locations'
 
@@ -118,20 +119,24 @@ export default function StockRegisterPage() {
 
   async function handleLocationSave() {
     if (!locationForm.name.trim()) return
-    if (editLocationId) {
-      await updateLocation(editLocationId, {
-        name: locationForm.name,
-        code: locationForm.code || null,
-        description: locationForm.description || null,
-      })
-    } else {
-      await addLocation({
-        name: locationForm.name,
-        code: locationForm.code || null,
-        description: locationForm.description || null,
-      })
+    try {
+      if (editLocationId) {
+        await updateLocation(editLocationId, {
+          name: locationForm.name,
+          code: locationForm.code || null,
+          description: locationForm.description || null,
+        })
+      } else {
+        await addLocation({
+          name: locationForm.name,
+          code: locationForm.code || null,
+          description: locationForm.description || null,
+        })
+      }
+      setShowLocationForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowLocationForm(false)
   }
 
   async function handleLocationDelete(id: string) {

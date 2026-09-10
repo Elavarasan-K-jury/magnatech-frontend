@@ -12,10 +12,16 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Cpu } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProcessMachineMapping } from '@/types'
+
+interface AltMachine {
+  name: string
+  id?: string
+}
 
 interface MapBox {
   id?: string
@@ -24,6 +30,7 @@ interface MapBox {
   operationDetail: string
   machineName: string
   machineId: string
+  alternativeMachines: AltMachine[]
 }
 
 interface FormData {
@@ -38,7 +45,7 @@ type Errors = Record<string, string>
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 const emptyBox = (): MapBox => ({
-  key: genKey(), processDetailId: '', operationDetail: '', machineName: '', machineId: '',
+  key: genKey(), processDetailId: '', operationDetail: '', machineName: '', machineId: '', alternativeMachines: [],
 })
 
 const emptyForm = (): FormData => ({ productId: '', productNumber: '', revision: '', boxes: [] })
@@ -155,6 +162,7 @@ export default function ProcessMachineMappingPage() {
         processDetailId: item.processDetailId || '',
         operationDetail: item.operationDetail,
         machineName: item.machineName, machineId: item.machineId || '',
+        alternativeMachines: Array.isArray(item.alternativeMachines) ? item.alternativeMachines : [],
       }],
     })
     setErrors({})
@@ -173,25 +181,31 @@ export default function ProcessMachineMappingPage() {
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const mapped = form.boxes.filter((b) => b.machineName.trim())
-    for (const box of mapped) {
-      const payload = {
-        productId: form.productId, productNumber: form.productNumber,
-        operationDetail: box.operationDetail, processDetailId: box.processDetailId || null,
-        machineName: box.machineName, machineId: box.machineId || null,
-        revision: form.revision || null,
+    try {
+      const mapped = form.boxes.filter((b) => b.machineName.trim())
+      for (const box of mapped) {
+        const payload = {
+          productId: form.productId, productNumber: form.productNumber,
+          operationDetail: box.operationDetail, processDetailId: box.processDetailId || null,
+          machineName: box.machineName, machineId: box.machineId || null,
+          alternativeMachines: box.alternativeMachines.length > 0 ? box.alternativeMachines : null,
+          revision: form.revision || null,
+        }
+        if (box.id) {
+          await updateProcessMachineMapping(box.id, payload)
+        } else {
+          await addProcessMachineMapping(payload)
+        }
       }
-      if (box.id) {
-        updateProcessMachineMapping(box.id, payload)
-      } else {
-        addProcessMachineMapping(payload)
-      }
+      toast.success(editId ? 'Mapping updated' : 'Mapping created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save mapping')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {
@@ -213,6 +227,7 @@ export default function ProcessMachineMappingPage() {
             key: genKey(), processDetailId: pd.id,
             operationDetail: pd.operationDetail,
             machineName: '', machineId: '',
+            alternativeMachines: [],
           }))
         : [],
     }))
@@ -233,7 +248,43 @@ export default function ProcessMachineMappingPage() {
       ...prev,
       boxes: prev.boxes.map((b) =>
         b.key === key
-          ? { ...b, machineName: m ? m.machineName : value, machineId: m ? m.machineId : '' }
+          ? { ...b, machineName: m ? m.machineName : value, machineId: m ? m.machineId : value, alternativeMachines: b.alternativeMachines.filter((a) => a.id !== value) }
+          : b
+      ),
+    }))
+  }
+
+  function addAltMachine(key: string) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) =>
+        b.key === key && b.alternativeMachines.length < 3
+          ? { ...b, alternativeMachines: [...b.alternativeMachines, { name: '', id: '' }] }
+          : b
+      ),
+    }))
+  }
+
+  function removeAltMachine(key: string, idx: number) {
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) =>
+        b.key === key
+          ? { ...b, alternativeMachines: b.alternativeMachines.filter((_, i) => i !== idx) }
+          : b
+      ),
+    }))
+  }
+
+  function handleAltMachineChange(key: string, idx: number, value: string) {
+    const m = machines.find((x) => x.machineId === value)
+    setForm((prev) => ({
+      ...prev,
+      boxes: prev.boxes.map((b) =>
+        b.key === key
+          ? { ...b, alternativeMachines: b.alternativeMachines.map((a, i) =>
+              i === idx ? { name: m ? m.machineName : value, id: m ? m.machineId : value } : a
+            ) }
           : b
       ),
     }))
@@ -249,6 +300,13 @@ export default function ProcessMachineMappingPage() {
           : b
       ),
     }))
+  }
+
+  function getAltMachineOpts(box: MapBox, excludeIdx?: number) {
+    const usedIds = new Set<string>()
+    if (box.machineId) usedIds.add(box.machineId)
+    box.alternativeMachines.forEach((a, i) => { if (i !== excludeIdx && a.id) usedIds.add(a.id) })
+    return machineOpts.filter((o) => !usedIds.has(o.value))
   }
 
   return (
@@ -283,12 +341,13 @@ export default function ProcessMachineMappingPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 w-8"></th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Processes</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machines</th>
-                </tr></thead>
+                   <th className="px-3 py-2 w-8"></th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Processes</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Machines</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Alt Machines</th>
+                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.key)
@@ -312,15 +371,28 @@ export default function ProcessMachineMappingPage() {
                               ))}
                             </div>
                           </td>
+                          <td className="px-3 py-2">
+                            <div className="flex flex-wrap gap-1">
+                              {group.items.flatMap((m) => (m.alternativeMachines || []).map((a, i) => (
+                                <span key={`${m.id}-${i}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20 text-[10px]">
+                                  <Cpu className="w-3 h-3" />{a.name}
+                                </span>
+                              )))}
+                              {group.items.every((m) => !m.alternativeMachines || m.alternativeMachines.length === 0) && (
+                                <span className="text-[10px] text-text-muted">None</span>
+                              )}
+                            </div>
+                          </td>
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={5} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={6} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
-                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine Name</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Machine ID</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Alt Machines</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Created On</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                                 </tr></thead>
@@ -330,6 +402,16 @@ export default function ProcessMachineMappingPage() {
                                       <td className="px-3 py-2 text-text-primary font-medium">{item.operationDetail}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.machineName}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.machineId || '-'}</td>
+                                      <td className="px-3 py-2">
+                                        <div className="flex flex-wrap gap-1">
+                                          {(item.alternativeMachines || []).map((a, i) => (
+                                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20 text-[10px]">
+                                              <Cpu className="w-3 h-3" />{a.name} {a.id ? `(${a.id})` : ''}
+                                            </span>
+                                          ))}
+                                          {(!item.alternativeMachines || item.alternativeMachines.length === 0) && <span className="text-text-muted">-</span>}
+                                        </div>
+                                      </td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
@@ -396,25 +478,54 @@ export default function ProcessMachineMappingPage() {
             )}
             {errors.boxes && <p className="text-sm text-error mb-2">{errors.boxes}</p>}
             <div className="space-y-3">
-              {form.boxes.map((box, idx) => (
-                <div key={box.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
-                  {form.boxes.length > 1 && mode !== 'view' && (
-                    <button onClick={() => removeBox(box.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
-                  )}
-                  <div className="text-xs text-text-muted mb-2 font-medium">Process #{idx + 1}</div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <div className="col-span-2">
-                      {form.productId && productProcessOpts.length > 0 ? (
-                        <Select id={`box-op-${box.key}`} label="Process Details" options={productProcessOpts} placeholder="Select process..." value={box.processDetailId} onChange={(e) => handleBoxProcessChange(box.key, e.target.value)} disabled={!!box.processDetailId} />
-                      ) : (
-                        <Input id={`box-op-${box.key}`} label="Process Details" placeholder="e.g. CNC Turning" value={box.operationDetail} onChange={(e) => setForm((prev) => ({ ...prev, boxes: prev.boxes.map((b) => (b.key === box.key ? { ...b, operationDetail: e.target.value } : b)) }))} />
-                      )}
+              {form.boxes.map((box, idx) => {
+                const selectedProcessIds = form.boxes.filter((b) => b.key !== box.key && b.processDetailId).map((b) => b.processDetailId)
+                const availProcessOpts = productProcessOpts.filter((o) => !selectedProcessIds.includes(o.value) || o.value === box.processDetailId)
+                return (
+                  <div key={box.key} className="p-3 rounded-lg border border-border bg-background/50 relative">
+                    {form.boxes.length > 1 && mode !== 'view' && (
+                      <button onClick={() => removeBox(box.key)} className="absolute top-2 right-2 p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
+                    )}
+                    <div className="text-xs text-text-muted mb-2 font-medium">Process #{idx + 1}</div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                      <div className="col-span-2">
+                        {form.productId && availProcessOpts.length > 0 ? (
+                          <Select id={`box-op-${box.key}`} label="Process Details" options={availProcessOpts} placeholder="Select process..." value={box.processDetailId} onChange={(e) => handleBoxProcessChange(box.key, e.target.value)} disabled={!!box.processDetailId} />
+                        ) : (
+                          <Input id={`box-op-${box.key}`} label="Process Details" placeholder="e.g. CNC Turning" value={box.operationDetail} onChange={(e) => setForm((prev) => ({ ...prev, boxes: prev.boxes.map((b) => (b.key === box.key ? { ...b, operationDetail: e.target.value } : b)) }))} />
+                        )}
+                      </div>
+                      <Select id={`box-machine-${box.key}`} label="Machine *" options={getAltMachineOpts(box)} placeholder="Select machine..." value={box.machineId || box.machineName} onChange={(e) => handleMachineChange(box.key, e.target.value)} />
+                      <Input id={`box-machid-${box.key}`} label="Machine ID" placeholder="Auto-filled" value={box.machineId} disabled />
+
+                      <div className="col-span-2">
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-sm font-medium text-text-primary">Alternative Machines (up to 3)</label>
+                          {mode !== 'view' && box.alternativeMachines.length < 3 && (
+                            <button type="button" onClick={() => addAltMachine(box.key)} className="text-xs text-primary hover:text-primary/80 flex items-center gap-1">
+                              <Plus className="w-3 h-3" />Add Alt Machine
+                            </button>
+                          )}
+                        </div>
+                        {box.alternativeMachines.length === 0 && (
+                          <p className="text-xs text-text-muted">No alternative machines added.</p>
+                        )}
+                        <div className="space-y-2">
+                          {box.alternativeMachines.map((alt, altIdx) => (
+                            <div key={altIdx} className="flex items-center gap-2">
+                              <Select className="flex-1" options={getAltMachineOpts(box, altIdx)} placeholder={`Select alt machine ${altIdx + 1}...`} value={alt.id} onChange={(e) => handleAltMachineChange(box.key, altIdx, e.target.value)} />
+                              <Input className="w-32" placeholder="ID" value={alt.id} disabled />
+                              {mode !== 'view' && (
+                                <button type="button" onClick={() => removeAltMachine(box.key, altIdx)} className="shrink-0 p-1 text-text-muted hover:text-error rounded" title="Remove"><X className="w-3.5 h-3.5" /></button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <Select id={`box-machine-${box.key}`} label="Machine *" options={machineOpts} placeholder="Select machine..." value={box.machineId || box.machineName} onChange={(e) => handleMachineChange(box.key, e.target.value)} />
-                    <Input id={`box-machid-${box.key}`} label="Machine ID" placeholder="Auto-filled from machine" value={box.machineId} disabled />
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </div>

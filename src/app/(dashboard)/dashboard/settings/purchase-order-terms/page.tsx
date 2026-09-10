@@ -82,7 +82,7 @@ export default function PurchaseOrderTermsPage() {
       else await createPOTerm(payload)
       setShowForm(false)
       await load()
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save term:', err)
     }
   }

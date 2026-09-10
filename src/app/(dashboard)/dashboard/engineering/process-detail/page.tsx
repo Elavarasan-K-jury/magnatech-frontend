@@ -11,7 +11,6 @@ import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useProductionStore } from '@/store/productionStore'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { uploadFile } from '@/lib/api'
@@ -67,10 +66,9 @@ interface Group {
 export default function ProcessDetailPage() {
   const { getName } = useFeatureNames()
   const { products, processDetails, addProcessDetail, updateProcessDetail, deleteProcessDetail, fetchProducts, fetchProcessDetails } = useEngineeringStore()
-  const { machines, fetchMachines } = useMaintenanceStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
-  useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchMachines(); fetchTools(); fetchFixtureDetails() }, [])
+  useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchTools(); fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -88,11 +86,6 @@ export default function ProcessDetailPage() {
   const [pageSize, setPageSize] = useState(10)
 
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
-
-  const UNAVAILABLE_STATUSES = ['Breakdown', 'Under Maintenance', 'Under Repair']
-  const machineOpts = machines
-    .filter((m) => !UNAVAILABLE_STATUSES.includes(m.status) || form.boxes.some((b) => b.machine === m.machineName || b.alternateMachines.includes(m.machineName)))
-    .map((m) => ({ value: m.machineName, label: `${m.machineName}${m.machineType ? ` | ${m.machineType}` : ''}${m.makeModel ? ` | ${m.makeModel}` : ''}` }))
 
   const toolOpts = tools.map((t) => ({ value: t.id, label: `${t.partNumber}${t.description ? ` - ${t.description}` : ''}` }))
 
@@ -216,7 +209,7 @@ export default function ProcessDetailPage() {
         }
       }
       setShowForm(false)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save process details:', err)
     } finally {
       setUploading(false)
@@ -260,27 +253,6 @@ export default function ProcessDetailPage() {
     setForm((prev) => ({
       ...prev,
       boxes: prev.boxes.map((b) => (b.key === key ? { ...b, [field]: value } : b)),
-    }))
-  }
-
-  function addAlternateMachine(key: string) {
-    setForm((prev) => ({
-      ...prev,
-      boxes: prev.boxes.map((b) => (b.key === key && b.alternateMachines.length < 2 ? { ...b, alternateMachines: [...b.alternateMachines, ''] } : b)),
-    }))
-  }
-
-  function setAlternateMachine(key: string, idx: number, value: string) {
-    setForm((prev) => ({
-      ...prev,
-      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, alternateMachines: b.alternateMachines.map((m, i) => (i === idx ? value : m)) } : b)),
-    }))
-  }
-
-  function removeAlternateMachine(key: string, idx: number) {
-    setForm((prev) => ({
-      ...prev,
-      boxes: prev.boxes.map((b) => (b.key === key ? { ...b, alternateMachines: b.alternateMachines.filter((_, i) => i !== idx) } : b)),
     }))
   }
 
@@ -497,7 +469,7 @@ export default function ProcessDetailPage() {
                     <div className="col-span-2">
                       <MultiSearchSelect
                         id={`box-fixtures-${box.key}`}
-                        label="Fixtures (select from Fixture Details)"
+                        label="Fixtures (Optional)"
                         options={fixtureOpts}
                         value={box.fixtureIds}
                         onChange={(ids) => updateBox(box.key, 'fixtureIds', ids)}
@@ -509,7 +481,7 @@ export default function ProcessDetailPage() {
                     <div className="col-span-2">
                       <MultiSearchSelect
                         id={`box-tools-${box.key}`}
-                        label="Tools (select from Tool master)"
+                        label="Tools (Optional)"
                         options={toolOpts}
                         value={box.toolIds}
                         onChange={(ids) => updateBox(box.key, 'toolIds', ids)}
@@ -517,33 +489,6 @@ export default function ProcessDetailPage() {
                         searchPlaceholder="Search by tool part number / description..."
                         disabled={mode === 'view'}
                       />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-sm font-medium text-text-primary mb-1">Machine <span className="text-text-muted font-normal">(main + up to 2 alternates · machines under maintenance/breakdown hidden)</span></label>
-                      {mode === 'view' ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {(box.machine ? [box.machine, ...box.alternateMachines.filter(Boolean)] : box.alternateMachines.filter(Boolean)).length === 0 ? (
-                            <span className="text-sm text-text-muted">-</span>
-                          ) : (
-                            [box.machine, ...box.alternateMachines.filter(Boolean)].filter(Boolean).map((m, i) => (
-                              <span key={m + i} className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${i === 0 ? 'bg-primary/10 text-primary font-medium' : 'bg-text-muted/10 text-text-muted'}`}>{i === 0 ? 'Main: ' : `Alt ${i}: `}{m}</span>
-                            ))
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <Select id={`box-machine-${box.key}`} placeholder="Select main machine..." options={machineOpts} value={box.machine} onChange={(e) => updateBox(box.key, 'machine', e.target.value)} />
-                          {box.alternateMachines.map((m, altIdx) => (
-                            <div key={altIdx} className="flex items-center gap-2">
-                              <Select className="flex-1" placeholder={`Select alternate ${altIdx + 1}...`} options={machineOpts} value={m} onChange={(e) => setAlternateMachine(box.key, altIdx, e.target.value)} />
-                              <button onClick={() => removeAlternateMachine(box.key, altIdx)} className="shrink-0 p-1 text-text-muted hover:text-error rounded" title="Remove alternate machine"><X className="w-3.5 h-3.5" /></button>
-                            </div>
-                          ))}
-                          {box.alternateMachines.length < 2 && (
-                            <Button variant="secondary" size="sm" type="button" onClick={() => addAlternateMachine(box.key)}><Plus className="w-3.5 h-3.5 mr-1" />Add Alternate Machine</Button>
-                          )}
-                        </div>
-                      )}
                     </div>
                     <Input id={`box-setup-${box.key}`} label="Setup Time" placeholder="e.g. 30 min" value={box.setupTime} onChange={(e) => updateBox(box.key, 'setupTime', e.target.value)} />
                     <Input id={`box-machtime-${box.key}`} label="Machine Time" placeholder="e.g. 15 min" value={box.machineTime} onChange={(e) => updateBox(box.key, 'machineTime', e.target.value)} />

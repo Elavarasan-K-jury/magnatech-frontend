@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -111,16 +112,21 @@ function openView(item: FixtureDetail) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    if (editId) {
-      updateFixtureDetail(editId, form)
-    } else {
-      addFixtureDetail(form)
+    try {
+      if (editId) {
+        await updateFixtureDetail(editId, form)
+      } else {
+        await addFixtureDetail(form)
+      }
+      toast.success(editId ? 'Fixture updated' : 'Fixture created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save fixture')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

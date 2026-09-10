@@ -11,6 +11,7 @@ import { getDepartments, createDepartment, updateDepartment, deleteDepartment, t
 import { useAuthStore } from '@/store/authStore'
 import type { Department } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 
 export default function DepartmentsPage() {
   const [depts, setDepts] = useState<Department[]>([])
@@ -34,10 +35,14 @@ export default function DepartmentsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
-    await createDepartment({ ...createForm, description: createForm.description || null })
-    setShowCreate(false)
-    setCreateForm({ name: '', slug: '', description: '' })
-    load()
+    try {
+      await createDepartment({ ...createForm, description: createForm.description || null })
+      setShowCreate(false)
+      setCreateForm({ name: '', slug: '', description: '' })
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   function openEdit(d: Department) {
@@ -51,9 +56,13 @@ export default function DepartmentsPage() {
 
   async function handleEditSave() {
     if (!editDept) return
-    await updateDepartment(editDept.id, editForm)
-    setEditDept(null)
-    load()
+    try {
+      await updateDepartment(editDept.id, editForm)
+      setEditDept(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   async function handleDelete() {

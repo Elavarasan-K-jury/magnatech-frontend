@@ -15,6 +15,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, FileText } from 'lucide-react'
 import type { SupplierDetail } from '@/types'
+import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
@@ -173,13 +174,15 @@ function openView(item: SupplierDetail) {
       }
       const payload = { ...form, gstDocUrl, panDocUrl, registrationFormUrl }
       if (editId) {
-        updateSupplier(editId, payload)
+        await updateSupplier(editId, payload)
       } else {
-        addSupplier(payload)
+        await addSupplier(payload)
       }
+      toast.success(editId ? 'Supplier updated successfully' : 'Supplier created successfully')
       setShowForm(false)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save supplier:', err)
+      toast.error('Failed to save supplier. Please try again.')
     } finally {
       setUploading(false)
     }

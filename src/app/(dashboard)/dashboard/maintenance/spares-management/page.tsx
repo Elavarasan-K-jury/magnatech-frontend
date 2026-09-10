@@ -14,6 +14,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface FormData {
@@ -115,7 +116,7 @@ function openView(item: typeof spares[0]) {
     setShowForm(true)
 
   }
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -128,12 +129,16 @@ function openView(item: typeof spares[0]) {
       supplierName: form.supplierName || null, lastPurchaseDate: form.lastPurchaseDate || null,
       storageLocation: form.storageLocation || null, remarks: form.remarks || null,
     }
-    if (editId) {
-      updateSpare(editId, payload)
-    } else {
-      addSpare(payload)
+    try {
+      if (editId) {
+        await updateSpare(editId, payload)
+      } else {
+        await addSpare(payload)
+      }
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
-    setShowForm(false)
   }
 
   function handleDelete() {

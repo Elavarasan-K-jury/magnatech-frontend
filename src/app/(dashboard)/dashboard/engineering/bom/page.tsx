@@ -12,6 +12,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -220,36 +221,41 @@ export default function BOMPage() {
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const presentIds: string[] = []
-    for (const line of form.lines) {
-      if (!line.componentPartId || line.quantityRequired == null) continue
-      const payload = {
-        productPartId: form.productPartId,
-        productPartNo: form.productPartNo,
-        productPartType: form.productPartType,
-        componentPartId: line.componentPartId,
-        componentPartNo: line.componentPartNo,
-        componentPartName: line.componentPartName,
-        quantityRequired: line.quantityRequired,
-        unit: line.unit || null,
-        revision: form.revision || null,
-        componentRevision: line.revision || null,
+    try {
+      const presentIds: string[] = []
+      for (const line of form.lines) {
+        if (!line.componentPartId || line.quantityRequired == null) continue
+        const payload = {
+          productPartId: form.productPartId,
+          productPartNo: form.productPartNo,
+          productPartType: form.productPartType,
+          componentPartId: line.componentPartId,
+          componentPartNo: line.componentPartNo,
+          componentPartName: line.componentPartName,
+          quantityRequired: line.quantityRequired,
+          unit: line.unit || null,
+          revision: form.revision || null,
+          componentRevision: line.revision || null,
+        }
+        if (line.id) {
+          presentIds.push(line.id)
+          await updateBOM(line.id, payload)
+        } else {
+          await addBOM(payload)
+        }
       }
-      if (line.id) {
-        presentIds.push(line.id)
-        updateBOM(line.id, payload)
-      } else {
-        addBOM(payload)
+      for (const id of groupEditIds) {
+        if (!presentIds.includes(id)) await deleteBOM(id)
       }
+      toast.success(editId ? 'BOM updated' : 'BOM created')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save BOM')
     }
-    for (const id of groupEditIds) {
-      if (!presentIds.includes(id)) deleteBOM(id)
-    }
-    setShowForm(false)
   }
 
   function handleDelete() {

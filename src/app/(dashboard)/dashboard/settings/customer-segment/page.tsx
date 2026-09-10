@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   name: string
@@ -84,14 +85,18 @@ export default function CustomerSegmentPage() {
     setShowForm(true)
   }
 
-  function handleSave() {
+  async function handleSave() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
     const payload = { name: form.name.trim(), description: form.description.trim() || null, isActive: form.isActive }
-    if (editId) updateCustomerSegment(editId, payload)
-    else addCustomerSegment(payload)
-    setShowForm(false)
+    try {
+      if (editId) await updateCustomerSegment(editId, payload)
+      else await addCustomerSegment(payload)
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    }
   }
 
   function handleDelete() {
