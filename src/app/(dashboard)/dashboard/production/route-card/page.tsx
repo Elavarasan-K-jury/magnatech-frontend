@@ -76,7 +76,6 @@ export default function RouteCardPage() {
 
   const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
   const workOrderOpts = workOrders
-    .filter((w) => form.productId && w.productId === form.productId)
     .filter((w) => !routeCardWoIds.has(w.id) || (editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id))
     .map((w) => ({
       value: w.id,
@@ -96,6 +95,7 @@ export default function RouteCardPage() {
     const linkedBatches = batches.filter((b) => b.workOrderId === id)
     setForm((prev) => ({
       ...prev, workOrderId: id,
+      productId: wo?.productId || prev.productId,
       batchId: linkedBatches.length === 1 ? linkedBatches[0].id : '',
       workOrderBatchNumber: wo?.workOrderBatchNumber || '',
       partNumberName: wo?.partNumberName || '',
@@ -405,7 +405,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               <Input id="rcNo" label="Route Card No *" placeholder="e.g. RC-001" value={form.routeCardNo} onChange={(e) => setVal('routeCardNo', e.target.value)} error={errors.routeCardNo} />
               <Input id="rcDate" label="Date Created" type="date" value={form.dateCreated} onChange={(e) => setVal('dateCreated', e.target.value)} />
               <SearchableSelect id="rcProduct" label="Product No (load processes)" entity="product" options={productOpts} placeholder="Search product to fetch its processes..." value={form.productId} onChange={handleProductChange} disabled={mode === 'view'} />
-              <SearchableSelect id="rcWorkOrder" label="Work Order (product filters it)" entity="work order" options={workOrderOpts} placeholder={!form.productId ? 'Select a product first...' : workOrderOpts.length > 0 ? 'Search work order for this product...' : 'No work orders for this product'} value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
+              <SearchableSelect id="rcWorkOrder" label="Work Order" entity="work order" options={workOrderOpts} placeholder={workOrderOpts.length > 0 ? 'Search and select work order...' : 'No work orders available'} value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
               {woBatches.length === 0 ? (
                 <Input id="rcBatch" label="Batch" placeholder="No batch linked to this work order" disabled />
               ) : woBatches.length === 1 ? (
