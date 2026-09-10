@@ -12,7 +12,6 @@ import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
-import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
@@ -55,12 +54,11 @@ const statusOpts = [
 export default function RouteCardPage() {
   const { getName } = useFeatureNames()
   const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
-  const { products, processDetails, fetchProducts, fetchProcessDetails } = useEngineeringStore()
+  const { products, processDetails, processMachineMappings, fetchProducts, fetchProcessDetails, fetchProcessMachineMappings } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
-  const { machines, fetchMachines } = useMaintenanceStore()
-  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails(); fetchMachines() }, [])
+  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -92,20 +90,18 @@ export default function RouteCardPage() {
     .filter((p) => p.productId === form.productId && !form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail))
     .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
 
-  const machineOpts = machines
-    .filter((m) => m.status !== 'Inactive')
-    .map((m) => ({ value: m.machineId, label: `${m.machineId} - ${m.machineName}` }))
-
   function handleWorkOrderChange(id: string) {
     const wo = workOrders.find((w) => w.id === id)
     const linkedBatches = batches.filter((b) => b.workOrderId === id)
+    const woProductId = (wo && wo.productId && wo.productId.trim()) ? wo.productId : ''
     setForm((prev) => ({
-      ...prev, workOrderId: id,
-      productId: (wo?.productId && wo.productId.trim()) ? wo.productId : prev.productId,
-      batchId: linkedBatches.length === 1 ? linkedBatches[0].id : '',
-      workOrderBatchNumber: wo?.workOrderBatchNumber || '',
-      partNumberName: wo?.partNumberName || '',
-      revision: wo?.revision || '',
+      ...prev,
+      workOrderId: id,
+      productId: woProductId || prev.productId,
+      batchId: linkedBatches.length === 1 ? linkedBatches[0].id : (linkedBatches.length > 1 ? '' : prev.batchId),
+      workOrderBatchNumber: wo?.workOrderBatchNumber || prev.workOrderBatchNumber,
+      partNumberName: wo?.partNumberName || prev.partNumberName,
+      revision: wo?.revision || prev.revision,
       dateCreated: wo?.workOrderDate || prev.dateCreated,
     }))
   }
@@ -118,6 +114,7 @@ export default function RouteCardPage() {
     if (!processId) return
     const p = processDetails.find((x) => x.id === processId)
     if (!p) return
+    const mapping = processMachineMappings.find((m) => m.processDetailId === processId || (m.operationDetail === p.operationDetail && m.productId === form.productId))
     const line: LineForm = {
       ...emptyLine(),
       sequenceNo: form.lines.length + 1,
@@ -126,8 +123,8 @@ export default function RouteCardPage() {
       description: p.description || '',
       fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
       toolList: p.toolList || '', toolIds: p.toolIds || [],
-      machineAssigned: p.machine || '',
-      alternateMachines: p.alternateMachines || [],
+      machineAssigned: mapping?.machineName || p.machine || '',
+      alternateMachines: (mapping?.alternativeMachines || []).map((a) => a.name),
       setupTime: p.setupTime || '',
       machineTime: p.machineTime || '',
       ncProgram: p.ncProgram || '',
@@ -312,13 +309,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
   function updateLine(key: string, field: keyof LineForm, value: string) {
     setForm((prev) => ({
       ...prev,
-      lines: prev.lines.map((l) => {
-        if (l.key !== key) return l
-        if (field === 'alternateMachines') {
-          return { ...l, alternateMachines: JSON.parse(value || '[]') }
-        }
-        return { ...l, [field]: value }
-      }),
+      lines: prev.lines.map((l) => (l.key === key ? { ...l, [field]: value } : l)),
     }))
   }
 
@@ -454,43 +445,18 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                     <Input id={`line-op-${line.key}`} label="Operation Detail" placeholder="e.g. CNC Turning" value={line.operationDetail} disabled />
-                    <Select id={`line-machine-${line.key}`} label="Main Machine" options={[{ value: '', label: 'Select machine...' }, ...machineOpts]} value={line.machineAssigned} onChange={(e) => updateLine(line.key, 'machineAssigned', e.target.value)} disabled={mode === 'view'} />
                     <div className="col-span-2">
-                      <label className="block text-sm font-medium text-text-primary mb-1">Alternate Machines</label>
-                      {mode === 'view' ? (
-                        line.alternateMachines.filter(Boolean).length === 0 ? (
-                          <p className="text-sm text-text-muted">-</p>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5">
-                            {line.alternateMachines.filter(Boolean).map((m, i) => (
-                              <span key={m + i} className="inline-flex items-center px-2 py-0.5 rounded bg-text-muted/10 text-text-muted text-xs">Alt {i + 1}: {m}</span>
-                            ))}
-                          </div>
-                        )
+                      <label className="block text-sm font-medium text-text-primary mb-1">Machine Assigned</label>
+                      {[line.machineAssigned, ...line.alternateMachines].filter(Boolean).length === 0 ? (
+                        <p className="text-sm text-text-muted">No machine mapped for this process</p>
                       ) : (
-                        <div className="space-y-1.5">
-                          {line.alternateMachines.map((alt, altIdx) => (
-                            <div key={altIdx} className="flex items-center gap-2">
-                              <Select
-                                id={`line-alt-${line.key}-${altIdx}`}
-                                className="flex-1"
-                                options={[{ value: '', label: 'Select alternate machine...' }, ...machineOpts.filter((m) => m.value !== line.machineAssigned && !line.alternateMachines.filter((a, ai) => ai !== altIdx).includes(m.value))]}
-                                value={alt}
-                                onChange={(e) => {
-                                  const updated = [...line.alternateMachines]
-                                  updated[altIdx] = e.target.value
-                                  updateLine(line.key, 'alternateMachines', JSON.stringify(updated))
-                                }}
-                              />
-                              <button type="button" onClick={() => {
-                                const updated = line.alternateMachines.filter((_, i) => i !== altIdx)
-                                updateLine(line.key, 'alternateMachines', JSON.stringify(updated))
-                              }} className="p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
-                            </div>
-                          ))}
-                          {line.alternateMachines.length < 3 && (
-                            <button type="button" onClick={() => updateLine(line.key, 'alternateMachines', JSON.stringify([...line.alternateMachines, '']))} className="text-[11px] text-primary hover:underline flex items-center gap-1"><Plus className="w-3 h-3" />Add Alternate</button>
+                        <div className="flex flex-wrap gap-1.5">
+                          {line.machineAssigned && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-primary/10 text-primary font-medium">Main: {line.machineAssigned}</span>
                           )}
+                          {line.alternateMachines.filter(Boolean).map((m, i) => (
+                            <span key={m + i} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-text-muted/10 text-text-muted">Alt {i + 1}: {m}</span>
+                          ))}
                         </div>
                       )}
                     </div>
