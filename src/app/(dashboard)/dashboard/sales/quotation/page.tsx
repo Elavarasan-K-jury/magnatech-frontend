@@ -111,8 +111,8 @@ export default function QuotationPage() {
 
   function openEdit(item: Quotation) {
     const lines: LineRow[] = item.lines && item.lines.length
-      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price, leadTime: (l as QuotationLine).leadTime || '', orderReceived: (l as QuotationLine).orderReceived || false }))
-      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price, leadTime: item.leadTime || '', orderReceived: item.orderReceived || false }]
+      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: (l as QuotationLine).leadTime || '', orderReceived: (l as QuotationLine).orderReceived || false }))
+      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price != null ? Number(item.price) : null, leadTime: item.leadTime || '', orderReceived: item.orderReceived || false }]
     setForm({
       quotationReference: item.quotationReference, date: item.date || '',
       customerName: item.customerName, lines,
@@ -153,7 +153,7 @@ export default function QuotationPage() {
         date: form.date,
         customerName: form.customerName,
       },
-      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price, leadTime: l.leadTime || undefined, orderReceived: l.orderReceived })),
+      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: l.leadTime || undefined, orderReceived: l.orderReceived })),
     }
     try {
       if (editId) {
