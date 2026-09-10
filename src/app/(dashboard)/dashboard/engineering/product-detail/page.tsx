@@ -179,11 +179,17 @@ function openView(item: ProductDetail) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    const payload = {
+      ...form,
+      rmWeight: form.rmWeight ? parseFloat(form.rmWeight) : null,
+      finishedGoodsWeight: form.finishedGoodsWeight ? parseFloat(form.finishedGoodsWeight) : null,
+      scrapWeight: form.scrapWeight ? parseFloat(form.scrapWeight) : null,
+    }
     try {
       if (editId) {
-        await updateProduct(editId, form)
+        await updateProduct(editId, payload)
       } else {
-        await addProduct({ ...form, status: 'Active' })
+        await addProduct({ ...payload, status: 'Active' })
       }
       toast.success(editId ? 'Product updated' : 'Product created')
       setShowForm(false)
