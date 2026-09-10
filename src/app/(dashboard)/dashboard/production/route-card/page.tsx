@@ -86,24 +86,36 @@ export default function RouteCardPage() {
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
+  const currentProduct = products.find((p) => p.id === form.productId)
   const processOpts = processDetails
-    .filter((p) => p.productId === form.productId && !form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail))
+    .filter((p) => {
+      if (form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail)) return false
+      if (p.productId === form.productId) return true
+      if (currentProduct && p.productId === currentProduct.productNo) return true
+      return false
+    })
     .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
 
   function handleWorkOrderChange(id: string) {
     const wo = workOrders.find((w) => w.id === id)
     const linkedBatches = batches.filter((b) => b.workOrderId === id)
-    const woProductId = (wo && wo.productId && wo.productId.trim()) ? wo.productId : ''
-    setForm((prev) => ({
-      ...prev,
-      workOrderId: id,
-      productId: woProductId || prev.productId,
-      batchId: linkedBatches.length === 1 ? linkedBatches[0].id : (linkedBatches.length > 1 ? '' : prev.batchId),
-      workOrderBatchNumber: wo?.workOrderBatchNumber || prev.workOrderBatchNumber,
-      partNumberName: wo?.partNumberName || prev.partNumberName,
-      revision: wo?.revision || prev.revision,
-      dateCreated: wo?.workOrderDate || prev.dateCreated,
-    }))
+    setForm((prev) => {
+      let matchedProductId = prev.productId
+      if (wo?.productId && wo.productId.trim()) {
+        const found = products.find((p) => p.id === wo.productId || p.productNo === wo.productId)
+        if (found) matchedProductId = found.id
+      }
+      return {
+        ...prev,
+        workOrderId: id,
+        productId: matchedProductId,
+        batchId: linkedBatches.length === 1 ? linkedBatches[0].id : (linkedBatches.length > 1 ? '' : prev.batchId),
+        workOrderBatchNumber: wo?.workOrderBatchNumber || prev.workOrderBatchNumber,
+        partNumberName: wo?.partNumberName || prev.partNumberName,
+        revision: wo?.revision || prev.revision,
+        dateCreated: wo?.workOrderDate || prev.dateCreated,
+      }
+    })
   }
 
   function handleProductChange(id: string) {
@@ -114,7 +126,14 @@ export default function RouteCardPage() {
     if (!processId) return
     const p = processDetails.find((x) => x.id === processId)
     if (!p) return
-    const mapping = processMachineMappings.find((m) => m.processDetailId === processId || (m.operationDetail === p.operationDetail && m.productId === form.productId))
+    const curProduct = products.find((p) => p.id === form.productId)
+    const mapping = processMachineMappings.find((m) => {
+      if (m.processDetailId === processId) return true
+      if (m.operationDetail !== p.operationDetail) return false
+      if (m.productId === form.productId) return true
+      if (curProduct && m.productId === curProduct.productNo) return true
+      return false
+    })
     const line: LineForm = {
       ...emptyLine(),
       sequenceNo: form.lines.length + 1,
