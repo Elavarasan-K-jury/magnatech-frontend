@@ -55,6 +55,7 @@ export default function QuotationPage() {
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [confirmReceive, setConfirmReceive] = useState<number | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
@@ -95,6 +96,9 @@ export default function QuotationPage() {
   function validate(): Errors {
     const e: Errors = {}
     if (!form.quotationReference.trim()) e.quotationReference = 'Quotation Reference is required'
+    else if (!editId && quotations.some((q) => q.quotationReference === form.quotationReference.trim())) {
+      e.quotationReference = 'Quotation Reference already exists'
+    }
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
     if (form.lines.length === 0) e.lines = 'Add at least one product'
     else if (!form.lines.some((l) => l.productNoName.trim())) e.lines = 'Product Number / Name is required for each product'
@@ -351,7 +355,7 @@ export default function QuotationPage() {
                     <Input id={`quoLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLineLead-${line._key}`} label="Lead Time" placeholder="e.g. 4 weeks" value={line.leadTime} onChange={(e) => setLine(line._key, { leadTime: e.target.value })} />
-                    <Select id={`quoLineOrder-${line._key}`} label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={line.orderReceived ? 'true' : 'false'} onChange={(e) => setLine(line._key, { orderReceived: e.target.value === 'true' })} />
+                    <Select id={`quoLineOrder-${line._key}`} label="Order Received" options={[{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes' }]} value={line.orderReceived ? 'true' : 'false'} onChange={(e) => { if (e.target.value === 'true' && !line.orderReceived) { setConfirmReceive(line._key) } else { setLine(line._key, { orderReceived: e.target.value === 'true' }) } }} disabled={line.orderReceived} />
                   </div>
                 </div>
               ))}
@@ -359,6 +363,10 @@ export default function QuotationPage() {
           </div>
         </div>
       </SlidePanel>
+
+      <Modal open={confirmReceive !== null} onClose={() => setConfirmReceive(null)} title="Confirm Order Received" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setConfirmReceive(null)}>Cancel</Button><Button onClick={() => { if (confirmReceive !== null) { setLine(confirmReceive, { orderReceived: true }); setConfirmReceive(null) } }}>Confirm</Button></div>}>
+        <p className="text-xs text-text-muted">Are you sure you want to mark this as order received? This cannot be changed back.</p>
+      </Modal>
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Quotation" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this quotation? This action cannot be undone.</p>

@@ -346,7 +346,14 @@ export interface CustomerOrderLine {
   customerOrderId: string
   productId: string | null
   productNoName: string
+  revision: string | null
   quantity: number | null
+  price: number | null
+  orderQuantity: number | null
+  agreedQuantity: number | null
+  agreedDate: string | null
+  deliveryDate: string | null
+  requiredDate: string | null
   createdAt: string
   updatedAt: string
 }
@@ -395,6 +402,12 @@ export interface CustomerOrderLineInput {
   productId?: string
   productNoName: string
   quantity?: number | null
+  price?: number | null
+  orderQuantity?: number | null
+  agreedQuantity?: number | null
+  agreedDate?: string | null
+  deliveryDate?: string | null
+  requiredDate?: string | null
 }
 
 export interface SaveCustomerOrderPayload {
@@ -403,16 +416,6 @@ export interface SaveCustomerOrderPayload {
     date?: string | null
     customerName: string
     quotationReference?: string | null
-    productId?: string | null
-    partNumberName?: string | null
-    revision?: string | null
-    quantity?: number | null
-    price?: number | null
-    orderQuantity?: number | null
-    agreedQuantity?: number | null
-    agreedDate?: string | null
-    deliveryDate?: string | null
-    requiredDate?: string | null
   }
   lines?: CustomerOrderLineInput[]
 }

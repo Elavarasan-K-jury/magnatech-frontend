@@ -12,32 +12,37 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import type { CustomerOrder, CustomerOrderLineInput, Quotation } from '@/types'
+import type { CustomerOrder, Quotation } from '@/types'
 
-interface LineRow extends CustomerOrderLineInput {
+interface LineRow {
   _key: number
+  orderNumber: string; date: string
+  productId: string; productNoName: string; revision: string
+  quantity: number | null; price: number | null
+  orderQuantity: number | null; agreedQuantity: number | null
+  agreedDate: string; deliveryDate: string; requiredDate: string
 }
 
 interface FormData {
-  orderNumber: string; date: string; customerName: string; quotationReference: string
-  price: number | null; orderQuantity: number | null; agreedQuantity: number | null
-  agreedDate: string; deliveryDate: string; requiredDate: string
+  customerName: string; quotationReference: string
   lines: LineRow[]
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 let lineKey = 0
-const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', quantity: null })
+const newLine = (): LineRow => ({
+  _key: ++lineKey, orderNumber: '', date: '', productId: '', productNoName: '', revision: '',
+  quantity: null, price: null, orderQuantity: null, agreedQuantity: null,
+  agreedDate: '', deliveryDate: '', requiredDate: '',
+})
 
 const emptyForm: FormData = {
-  orderNumber: '', date: '', customerName: '', quotationReference: '',
-  price: null, orderQuantity: null, agreedQuantity: null,
-  agreedDate: '', deliveryDate: '', requiredDate: '',
+  customerName: '', quotationReference: '',
   lines: [newLine()],
 }
 
@@ -63,15 +68,35 @@ export default function CustomerOrderPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
+
+  const alreadyOrderedProducts = useMemo(() => {
+    if (!form.quotationReference) return new Set<string>()
+    const ordered = new Set<string>()
+    customerOrders.forEach((co) => {
+      if (co.quotationReference === form.quotationReference) {
+        (co.lines || []).forEach((l) => ordered.add(l.productNoName))
+      }
+    })
+    return ordered
+  }, [form.quotationReference, customerOrders])
+
   const quotationOpts = form.customerName
     ? quotations
-        .filter((q) => q.orderReceived && q.customerName === form.customerName)
-        .map((q) => ({ value: q.quotationReference, label: `${q.quotationReference} - ${q.customerName} - ${q.partNumberName || ''}` }))
+        .filter((q) => {
+          if (q.customerName !== form.customerName) return false
+          const received = (q.lines || []).filter((l) => (l as any).orderReceived === true)
+          if (received.length === 0) return false
+          const ordered = new Set<string>()
+          customerOrders.forEach((co) => {
+            if (co.quotationReference === q.quotationReference) {
+              (co.lines || []).forEach((l) => ordered.add(l.productNoName))
+            }
+          })
+          const remaining = received.filter((l) => !ordered.has(l.productNoName))
+          return remaining.length > 0
+        })
+        .map((q) => ({ value: q.quotationReference, label: `${q.quotationReference} - ${q.customerName}` }))
     : []
-  const productOpts = products
-    .filter((p) => p.status !== 'Inactive')
-    .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
-
   const fromQuotation = form.quotationReference !== ''
 
   const filtered = useMemo(() => {
@@ -82,25 +107,43 @@ export default function CustomerOrderPage() {
         (!q ||
           r.orderNumber.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q) ||
-          (r.quotationReference || '').toLowerCase().includes(q) ||
-          (r.partNumberName || '').toLowerCase().includes(q))
+          (r.quotationReference || '').toLowerCase().includes(q))
     )
   }, [customerOrders, search, dateFrom, dateTo, fyStart, fyEnd])
 
-  function quotationLines(quo: Quotation): LineRow[] {
-    if (quo.lines && quo.lines.length) {
-      return quo.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, quantity: l.quantity }))
-    }
-    return [{ _key: ++lineKey, productNoName: quo.partNumberName || '', quantity: quo.quantity }]
-  }
-
   function handleQuotationChange(ref: string) {
     setVal('quotationReference', ref)
-    const quo = quotations.find((q) => q.quotationReference === ref)
+    if (!ref) return
+    const matchingQuos = quotations.filter((q) => q.quotationReference === ref && q.customerName === form.customerName)
+    const quo = matchingQuos.find((q) => (q.lines || []).some((l) => (l as any).orderReceived === true)) || matchingQuos[0]
     if (quo) {
       setVal('customerName', quo.customerName)
-      setVal('price', quo.price ?? quo.lines?.[0]?.price ?? null)
-      setForm((prev) => ({ ...prev, lines: quotationLines(quo) }))
+      const orderedNow = new Set<string>()
+      customerOrders.forEach((co) => {
+        if (co.quotationReference === ref) {
+          (co.lines || []).forEach((l) => orderedNow.add(l.productNoName))
+        }
+      })
+      const remaining = (quo.lines || [])
+        .filter((l) => (l as any).orderReceived === true && !orderedNow.has(l.productNoName))
+      if (remaining.length > 0) {
+        setForm((prev) => ({
+          ...prev,
+          lines: remaining.map((l) => ({
+            _key: ++lineKey,
+            orderNumber: '', date: todayStr(),
+            productId: l.productId || l.productNoName,
+            productNoName: l.productNoName,
+            revision: (l as any).revision || '',
+            quantity: l.quantity,
+            price: l.price != null ? Number(l.price) : null,
+            orderQuantity: l.quantity,
+            agreedQuantity: null, agreedDate: '', deliveryDate: '', requiredDate: '',
+          })),
+        }))
+      } else {
+        setForm((prev) => ({ ...prev, lines: [] }))
+      }
     }
   }
 
@@ -109,34 +152,32 @@ export default function CustomerOrderPage() {
     if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
   }
 
-  function handleProductChange(key: number, id: string) {
-    const p = products.find((x) => x.id === id)
-    setLine(key, { productId: id, productNoName: p ? `${p.productNo} / ${p.name}` : '' })
-  }
-
   function addLine() {
     setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }))
-    if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
   }
 
   function removeLine(key: number) {
     setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l._key !== key) }))
   }
 
-  const totalQty = form.lines.reduce((s, l) => s + (l.quantity || 0), 0)
-  const totalValue = totalQty * (form.price ?? 0)
+  const totalValue = form.lines.reduce((s, l) => s + ((l.orderQuantity || l.quantity || 0) * (l.price || 0)), 0)
 
   function validate(): Errors {
     const e: Errors = {}
-    if (!form.orderNumber.trim()) e.orderNumber = 'Order Number is required'
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
-    if (form.lines.length === 0) e.lines = 'Add at least one product'
-    else if (!form.lines.some((l) => l.productNoName.trim())) e.lines = 'Product Number / Name is required for each product'
+    if (form.lines.length > 0) {
+      const missingOrder = form.lines.some((l) => !l.orderNumber.trim())
+      if (missingOrder) e.lines = 'Order Number is required for each product'
+      const missingProduct = form.lines.some((l) => !l.productNoName.trim())
+      if (missingProduct) e.lines = 'Product is required for each product'
+      const qtyMismatch = form.lines.some((l) => l.orderQuantity != null && l.agreedQuantity != null && l.orderQuantity !== l.agreedQuantity)
+      if (qtyMismatch) e.lines = 'Order Quantity and Agreed Quantity must be equal'
+    }
     return e
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, date: todayStr(), lines: [newLine()] })
+    setForm({ ...emptyForm, lines: [{ ...newLine(), date: todayStr() }] })
     setErrors({})
     setEditId(null)
     setMode('create')
@@ -145,13 +186,28 @@ export default function CustomerOrderPage() {
 
   function openEdit(item: CustomerOrder) {
     const lines: LineRow[] = item.lines && item.lines.length
-      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, quantity: l.quantity }))
-      : [{ _key: ++lineKey, productId: item.productId || undefined, productNoName: item.partNumberName || '', quantity: item.orderQuantity ?? item.quantity }]
+      ? item.lines.map((l) => ({
+          _key: ++lineKey,
+          orderNumber: item.orderNumber, date: item.date || '',
+          productId: l.productId || '',
+          productNoName: l.productNoName,
+          revision: (l as any).revision || '',
+          quantity: l.quantity,
+          price: l.price != null ? Number(l.price) : null,
+          orderQuantity: l.orderQuantity,
+          agreedQuantity: l.agreedQuantity,
+          agreedDate: l.agreedDate || '',
+          deliveryDate: l.deliveryDate || '',
+          requiredDate: l.requiredDate || '',
+        }))
+      : [{ _key: ++lineKey, orderNumber: item.orderNumber, date: item.date || '',
+          productId: item.productId || '', productNoName: item.partNumberName || '',
+          revision: (item as any).revision || '',
+          quantity: item.quantity, price: item.price != null ? Number(item.price) : null,
+          orderQuantity: item.orderQuantity, agreedQuantity: item.agreedQuantity,
+          agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '' }]
     setForm({
-      orderNumber: item.orderNumber, date: item.date || '',
       customerName: item.customerName, quotationReference: item.quotationReference || '',
-      price: item.price, orderQuantity: item.orderQuantity, agreedQuantity: item.agreedQuantity,
-      agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '',
       lines,
     })
     setErrors({})
@@ -169,27 +225,33 @@ export default function CustomerOrderPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      header: {
-        orderNumber: form.orderNumber,
-        date: form.date,
-        customerName: form.customerName,
-        quotationReference: form.quotationReference || undefined,
-        price: form.price ?? undefined,
-        orderQuantity: form.orderQuantity ?? undefined,
-        agreedQuantity: form.agreedQuantity ?? undefined,
-        agreedDate: form.agreedDate || undefined,
-        deliveryDate: form.deliveryDate || undefined,
-        requiredDate: form.requiredDate || undefined,
-        quantity: totalQty || undefined,
-      },
-      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, quantity: l.quantity })),
-    }
     try {
-      if (editId) {
-        await updateCustomerOrder(editId, payload)
-      } else {
-        await addCustomerOrder(payload)
+      for (const line of form.lines) {
+        const payload = {
+          header: {
+            orderNumber: line.orderNumber,
+            date: line.date,
+            customerName: form.customerName,
+            quotationReference: form.quotationReference || undefined,
+          },
+          lines: [{
+            productId: line.productId || undefined,
+            productNoName: line.productNoName,
+            revision: line.revision || undefined,
+            quantity: line.quantity,
+            price: line.price != null ? Number(line.price) : null,
+            orderQuantity: line.orderQuantity,
+            agreedQuantity: line.agreedQuantity,
+            agreedDate: line.agreedDate || undefined,
+            deliveryDate: line.deliveryDate || undefined,
+            requiredDate: line.requiredDate || undefined,
+          }],
+        }
+        if (editId) {
+          await updateCustomerOrder(editId, payload)
+        } else {
+          await addCustomerOrder(payload)
+        }
       }
       setShowForm(false)
     } catch (err: any) {
@@ -216,8 +278,6 @@ export default function CustomerOrderPage() {
   const [pageSize, setPageSize] = useState(10)
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
-
-  const firstProduct = (item: CustomerOrder) => item.partNumberName || item.lines?.[0]?.productNoName || '-'
 
   return (
     <div className="space-y-4">
@@ -255,25 +315,22 @@ export default function CustomerOrderPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Quotation Ref</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number/Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Order Qty</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Agreed Qty</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Required Date</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Total Value</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
+                  {paged.map((item) => {
+                    const line = item.lines?.[0]
+                    const lineVal = ((line?.orderQuantity ?? line?.quantity ?? 0) * (line?.price ?? 0))
+                    return (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.orderNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quotationReference || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{firstProduct(item)}{item.lines && item.lines.length > 1 ? ` (+${item.lines.length - 1} more)` : ''}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.orderQuantity != null ? item.orderQuantity : '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.agreedQuantity != null ? item.agreedQuantity : '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.requiredDate || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.price != null ? ((item.orderQuantity ?? item.quantity ?? 0) * item.price).toLocaleString(undefined, { maximumFractionDigits: 2 }) : '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{line?.productNoName || item.partNumberName || '-'}{line?.revision ? ` (Rev ${line.revision})` : ''}</td>
+                      <td className="px-3 py-2 text-text-muted">{lineVal > 0 ? lineVal.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -282,7 +339,7 @@ export default function CustomerOrderPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  )})}
                 </tbody>
               </table>
             </div>
@@ -308,7 +365,7 @@ export default function CustomerOrderPage() {
               <SearchableSelect
                 id="coCustomer"
                 label="Customer Name *"
-                placeholder={customers.length > 0 ? 'Type at least 1 letter to search customers...' : 'No customers yet'}
+                placeholder={customers.length > 0 ? 'Type at least 1 letter to search...' : 'No customers yet'}
                 options={customerOpts}
                 value={form.customerName}
                 onChange={(v) => {
@@ -317,65 +374,88 @@ export default function CustomerOrderPage() {
                     const quo = quotations.find((q) => q.quotationReference === form.quotationReference)
                     if (quo && quo.customerName !== v) {
                       setVal('quotationReference', '')
-                      setVal('price', null)
                       setForm((prev) => ({ ...prev, lines: [newLine()] }))
                     }
                   }
                 }}
                 error={errors.customerName}
                 maxResults={20}
-                disabled={fromQuotation}
+                disabled={mode === 'view' || fromQuotation}
               />
             </div>
             <div className="col-span-2">
-              <Select id="coQuotation" label="Quotation Reference" options={quotationOpts} placeholder={!form.customerName ? 'Select a customer first...' : quotationOpts.length > 0 ? 'Select quotation (order received)...' : 'No quotations with order received for this customer'} value={form.quotationReference} onChange={(e) => handleQuotationChange(e.target.value)} />
+              <Select
+                id="coQuotation"
+                label="Quotation Reference"
+                options={quotationOpts}
+                placeholder={!form.customerName ? 'Select a customer first...' : quotationOpts.length > 0 ? 'Select quotation (order received)...' : 'No quotations with order received for this customer'}
+                value={form.quotationReference}
+                onChange={(e) => handleQuotationChange(e.target.value)}
+                disabled={mode === 'view'}
+              />
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-[11px] font-medium text-text-muted">Products</label>
-              {mode !== 'view' && <button type="button" onClick={addLine} className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1"><Plus className="w-3 h-3" />Add Product</button>}
-            </div>
-            {errors.lines && <p className="text-xs text-error mb-2">{errors.lines}</p>}
-            <div className="space-y-2">
-              {form.lines.map((line, idx) => (
-                <div key={line._key} className="rounded-lg border border-border p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-text-muted">Product {idx + 1}</span>
-                    {mode !== 'view' && (
-                      <button type="button" onClick={() => removeLine(line._key)} className="p-1 text-text-muted hover:text-error rounded"><Minus className="w-3.5 h-3.5" /></button>
-                    )}
+          {form.lines.length > 0 ? (
+            <div>
+              <div className="mb-2">
+                <label className="text-[11px] font-medium text-text-muted">Products</label>
+              </div>
+              {errors.lines && <p className="text-xs text-error mb-2">{errors.lines}</p>}
+              <div className="space-y-3">
+                {form.lines.map((line, idx) => (
+                  <div key={line._key} className="rounded-lg border border-border p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-text-muted">Product {idx + 1}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                      <Input
+                        id={`coLineOrderNo-${line._key}`}
+                        label="Order Number *"
+                        placeholder="e.g. CO-001"
+                        value={line.orderNumber}
+                        onChange={(e) => setLine(line._key, { orderNumber: e.target.value })}
+                        disabled={mode === 'view'}
+                      />
+                      <Input
+                        id={`coLineDate-${line._key}`}
+                        label="Date"
+                        type="date"
+                        value={line.date || todayStr()}
+                        onChange={(e) => setLine(line._key, { date: e.target.value })}
+                        disabled={mode === 'view'}
+                      />
+                      <div className="col-span-2">
+                        <label className="text-[11px] font-medium text-text-muted block mb-1">Product *</label>
+                        <div className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-text-primary">
+                          {line.productNoName || <span className="text-text-muted">Auto-filled from quotation</span>}
+                          {line.revision && <span className="ml-2 text-text-muted">(Rev {line.revision})</span>}
+                        </div>
+                      </div>
+                      <Input id={`coLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 50" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} disabled={mode === 'view'} />
+                      <Input id={`coLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 25.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} disabled={mode === 'view'} />
+                      <Input id={`coLineOrderQty-${line._key}`} label="Order Quantity" type="number" placeholder="e.g. 50" value={line.orderQuantity ?? ''} onChange={(e) => { const v = e.target.value ? parseFloat(e.target.value) : null; setLine(line._key, { orderQuantity: v, agreedQuantity: v }) }} disabled={mode === 'view'} />
+                      <Input id={`coLineAgreedQty-${line._key}`} label="Agreed Quantity" type="number" placeholder="e.g. 50" value={line.agreedQuantity ?? ''} onChange={(e) => { const v = e.target.value ? parseFloat(e.target.value) : null; setLine(line._key, { agreedQuantity: v, orderQuantity: v }) }} disabled={mode === 'view'} />
+                      <Input id={`coLineAgreedDate-${line._key}`} label="Agreed Date" type="date" value={line.agreedDate || ''} onChange={(e) => setLine(line._key, { agreedDate: e.target.value })} disabled={mode === 'view'} />
+                      <Input id={`coLineDeliveryDate-${line._key}`} label="Delivery Date" type="date" value={line.deliveryDate || ''} onChange={(e) => setLine(line._key, { deliveryDate: e.target.value })} disabled={mode === 'view'} />
+                      <Input id={`coLineRequiredDate-${line._key}`} label="Required Date" type="date" value={line.requiredDate || ''} onChange={(e) => setLine(line._key, { requiredDate: e.target.value })} disabled={mode === 'view'} />
+                      <div className="flex items-end pb-1">
+                        <span className="text-xs text-text-muted">Total: <span className="font-semibold text-text-primary">{((line.orderQuantity || line.quantity || 0) * (line.price || 0)).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-[1fr_8rem] gap-x-3 gap-y-2">
-                    <SearchableSelect
-                      id={`coLineProduct-${line._key}`}
-                      label="Product Number / Name *"
-                      entity="product"
-                      placeholder={products.length > 0 ? 'Search product (e.g. iPhone)...' : 'No products yet'}
-                      options={productOpts}
-                      value={line.productId || ''}
-                      onChange={(v) => handleProductChange(line._key, v)}
-                      maxResults={20}
-                    />
-                    <Input id={`coLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 50" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          ) : form.quotationReference ? (
+            <div className="p-4 rounded-lg border border-border bg-surface-muted text-center">
+              <p className="text-xs text-text-muted">All products from this quotation have already been ordered.</p>
+            </div>
+          ) : null}
 
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <Input id="coOrderNo" label="Order Number *" placeholder="e.g. CO-001" value={form.orderNumber} onChange={(e) => setVal('orderNumber', e.target.value)} error={errors.orderNumber} />
-            <Input id="coDate" label="Date" type="date" value={form.date || todayStr()} onChange={(e) => setVal('date', e.target.value)} disabled />
-            <Input id="coPrice" label="Price" type="number" step="0.01" placeholder="e.g. 2500" value={form.price ?? ''} onChange={(e) => setVal('price', e.target.value ? parseFloat(e.target.value) : null)} />
-            <Input id="coTotalQty" label="Total Quantity" disabled value={totalQty ? String(totalQty) : ''} placeholder="Sum of product quantities" />
-            <Input id="coOrderQty" label="Order Quantity" type="number" placeholder="e.g. 50" value={form.orderQuantity ?? ''} onChange={(e) => setVal('orderQuantity', e.target.value ? parseFloat(e.target.value) : null)} />
-            <Input id="coAgreedQty" label="Agreed Quantity" type="number" placeholder="e.g. 45" value={form.agreedQuantity ?? ''} onChange={(e) => setVal('agreedQuantity', e.target.value ? parseFloat(e.target.value) : null)} />
-            <Input id="coAgreedDate" label="Agreed Date" type="date" value={form.agreedDate} onChange={(e) => setVal('agreedDate', e.target.value)} />
-            <Input id="coDeliveryDate" label="Delivery Date" type="date" value={form.deliveryDate} onChange={(e) => setVal('deliveryDate', e.target.value)} />
-            <Input id="coRequiredDate" label="Required Date" type="date" value={form.requiredDate} onChange={(e) => setVal('requiredDate', e.target.value)} />
-            <Input id="coTotal" label="Total Value" disabled value={totalValue ? totalValue.toLocaleString(undefined, { maximumFractionDigits: 2 }) : ''} placeholder="Total Qty x Price" />
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 rounded-lg border border-border bg-surface-muted">
+            <div className="text-xs text-text-muted">Total Value</div>
+            <div className="text-xs font-bold text-text-primary text-right">{totalValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
           </div>
         </div>
       </SlidePanel>
