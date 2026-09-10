@@ -231,6 +231,7 @@ export default function LogEntryPage() {
           qaAt: new Date().toISOString(),
         })
         await fetchLogEntries()
+        toast.success('QA details saved')
         setShowForm(false)
       } catch (err: any) {
         toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
@@ -259,16 +260,22 @@ export default function LogEntryPage() {
         qaAt: null,
       })
       await fetchLogEntries()
+      toast.success('Log entry created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteLogEntry(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteLogEntry(deleteId)
+      toast.success('Log entry deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete log entry')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

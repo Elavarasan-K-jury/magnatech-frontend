@@ -16,6 +16,7 @@ import { normalizeFrequency } from '@/lib/frequencyOptions'
 import { calibrationStatusOf, statusBadgeClass } from '@/lib/calibration'
 import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   instrumentId: string; instrumentName: string; makeModel: string; range: string
@@ -121,14 +122,18 @@ export default function InstrumentPage() {
       }
       setShowForm(false)
     } catch (err: any) {
-      setErrors({ instrumentId: err?.message || 'Failed to save instrument' })
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save instrument')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteInstrument(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteInstrument(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

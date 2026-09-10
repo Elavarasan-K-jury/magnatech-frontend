@@ -188,10 +188,16 @@ function openView(item: SupplierDetail) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteSupplier(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteSupplier(deleteId)
+      toast.success('Supplier deleted successfully')
+      setDeleteId(null)
+    } catch (err: any) {
+      console.error('Failed to delete supplier:', err)
+      toast.error('Failed to delete supplier. Please try again.')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

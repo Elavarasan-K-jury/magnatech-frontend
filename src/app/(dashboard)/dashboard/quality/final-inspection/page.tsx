@@ -18,6 +18,7 @@ import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMa
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
@@ -306,14 +307,18 @@ export default function FinalInspectionPage() {
       }
       setShowForm(false)
     } catch (e: any) {
-      setFormError(e?.message || 'Failed to save inspection. Please try again.')
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection. Please try again.')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteFinalInspection(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteFinalInspection(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

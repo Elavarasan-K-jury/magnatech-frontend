@@ -100,8 +100,13 @@ export default function StockRegisterPage() {
 
   async function handleStockSave() {
     if (!editStockId) return
-    await updateStockRegister(editStockId, { locationBin: stockForm.locationBin || null })
-    setShowStockForm(false)
+    try {
+      await updateStockRegister(editStockId, { locationBin: stockForm.locationBin || null })
+      toast.success('Stock entry updated')
+      setShowStockForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update stock')
+    }
   }
 
   /* ─── Location handlers ─── */
@@ -133,6 +138,7 @@ export default function StockRegisterPage() {
           description: locationForm.description || null,
         })
       }
+      toast.success(editLocationId ? 'Location updated' : 'Location created')
       setShowLocationForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
@@ -141,7 +147,12 @@ export default function StockRegisterPage() {
 
   async function handleLocationDelete(id: string) {
     if (!confirm('Delete this location?')) return
-    await deleteLocation(id)
+    try {
+      await deleteLocation(id)
+      toast.success('Location deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete location')
+    }
   }
 
   /* ─── Pagination ─── */

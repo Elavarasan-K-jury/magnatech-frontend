@@ -202,10 +202,15 @@ export default function EngineeringChangeNotePage() {
     setMode('view')
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteECN(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteECN(deleteId)
+      setDeleteId(null)
+      toast.success('ECN deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete ECN')
+    }
   }
 
   function handleProductChange(id: string) {

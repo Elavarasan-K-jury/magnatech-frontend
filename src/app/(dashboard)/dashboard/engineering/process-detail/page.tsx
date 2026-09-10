@@ -14,6 +14,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useProductionStore } from '@/store/productionStore'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { uploadFile } from '@/lib/api'
+import { toast } from '@/components/ui/Toast'
 import { Eye, Plus, Pencil, Trash2, X, FileText, ChevronDown } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -209,17 +210,23 @@ export default function ProcessDetailPage() {
         }
       }
       setShowForm(false)
+      toast.success(editId ? 'Process detail updated' : 'Process detail created')
     } catch (err: any) {
-      console.error('Failed to save process details:', err)
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save process detail')
     } finally {
       setUploading(false)
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteProcessDetail(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteProcessDetail(deleteId)
+      setDeleteId(null)
+      toast.success('Process detail deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete process detail')
+    }
   }
 
   function toggleGroup(key: string) {

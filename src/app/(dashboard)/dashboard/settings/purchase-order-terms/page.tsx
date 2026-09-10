@@ -10,6 +10,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
 import { getPOTerms, createPOTerm, updatePOTerm } from '@/lib/api'
+import { toast } from '@/components/ui/Toast'
 import type { POTerm } from '@/types'
 
 interface FormData {
@@ -82,8 +83,9 @@ export default function PurchaseOrderTermsPage() {
       else await createPOTerm(payload)
       setShowForm(false)
       await load()
+      toast.success(editId ? 'Term updated' : 'Term created')
     } catch (err: any) {
-      console.error('Failed to save term:', err)
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save term')
     }
   }
 
@@ -91,12 +93,16 @@ export default function PurchaseOrderTermsPage() {
     updatePOTerm(term.id, { isActive: !term.isActive }).then(load).catch(() => {})
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    updatePOTerm(deleteId, { isActive: false }).then(() => {
+    try {
+      await updatePOTerm(deleteId, { isActive: false })
       setDeleteId(null)
-      load()
-    }).catch(() => {})
+      await load()
+      toast.success('Term deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete term')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

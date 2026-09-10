@@ -285,16 +285,22 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       } else {
         await addRouteCard({ header, lines })
       }
+      toast.success(editId ? 'Route card updated' : 'Route card created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteRouteCard(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteRouteCard(deleteId)
+      toast.success('Route card deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete route card')
+    }
   }
 
   function updateLine(key: string, field: keyof LineForm, value: string) {

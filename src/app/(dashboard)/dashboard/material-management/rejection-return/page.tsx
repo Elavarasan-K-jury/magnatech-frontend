@@ -15,6 +15,7 @@ import { useAuthStore } from '@/store/authStore'
 import { returnPurchaseInwardLines } from '@/lib/api'
 import type { PurchaseInward, PurchaseInwardLine, RejectionReturn } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 
 interface RejectedRow {
   inwardId: string
@@ -221,8 +222,14 @@ export default function RejectionReturnPage() {
   async function doSubmit() {
     const v = validateEntries()
     if (!v || !panel) return
-    await executeReturns(panel, v.entries)
-    setPanel(null)
+    try {
+      await executeReturns(panel, v.entries)
+      toast.success('Rejection return submitted successfully')
+      setPanel(null)
+    } catch (err: any) {
+      console.error('Failed to submit rejection return:', err)
+      toast.error('Failed to submit rejection return. Please try again.')
+    }
   }
 
   function openPreview() {
@@ -263,10 +270,16 @@ export default function RejectionReturnPage() {
 
   async function previewSubmit() {
     if (!preview) return
-    await executeReturns(preview.group, preview.entries)
-    handlePrintPdf(preview.group, preview.denote, preview.entries, new Date().toLocaleDateString())
-    setPreview(null)
-    setPanel(null)
+    try {
+      await executeReturns(preview.group, preview.entries)
+      handlePrintPdf(preview.group, preview.denote, preview.entries, new Date().toLocaleDateString())
+      toast.success('Rejection return processed successfully')
+      setPreview(null)
+      setPanel(null)
+    } catch (err: any) {
+      console.error('Failed to process rejection return:', err)
+      toast.error('Failed to process rejection return. Please try again.')
+    }
   }
 
   function reprintPdf(g: GroupRow) {

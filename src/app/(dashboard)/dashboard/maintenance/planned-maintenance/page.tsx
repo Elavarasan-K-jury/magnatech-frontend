@@ -219,10 +219,15 @@ export default function PlannedMaintenancePage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deletePlannedMaintenance(deleteId)
-    setDeleteId(null)
+    try {
+      await deletePlannedMaintenance(deleteId)
+      toast.success('Planned maintenance deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete planned maintenance')
+    }
   }
 
   function handleMachineChange(id: string) {

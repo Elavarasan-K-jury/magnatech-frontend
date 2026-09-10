@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { createMaterialReturn, updateMaterialReturn, deleteMaterialReturn } from '@/lib/api'
 import type { MaterialReturn, MaterialReturnedNote } from '@/types'
@@ -235,7 +236,10 @@ export default function MaterialReturnedPage() {
         partNumber: row.partNumber, description: row.description || null,
         quantityIssued: row.quantityIssued, quantityReturned: Number(row.returnedQty),
         reason: form.reason || null, remarks: form.remarks || null,
-      }).then(() => { refreshReturns(); fetchMaterialReturnedNotes(); fetchStockRegister() })
+      }).then(() => {
+        refreshReturns(); fetchMaterialReturnedNotes(); fetchStockRegister()
+        toast.success('Material return updated')
+      }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -252,7 +256,8 @@ export default function MaterialReturnedPage() {
       refreshReturns()
       fetchMaterialReturnedNotes()
       fetchStockRegister()
-    })
+      toast.success('Material return created')
+    }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
     return true
   }
 
@@ -343,11 +348,16 @@ export default function MaterialReturnedPage() {
 
   async function confirmDelete() {
     if (!deleteGroup) return
-    await Promise.all(deleteGroup.records.map((r) => deleteMaterialReturn(r.id)))
-    setDeleteGroup(null)
-    refreshReturns()
-    fetchMaterialReturnedNotes()
-    fetchStockRegister()
+    try {
+      await Promise.all(deleteGroup.records.map((r) => deleteMaterialReturn(r.id)))
+      setDeleteGroup(null)
+      refreshReturns()
+      fetchMaterialReturnedNotes()
+      fetchStockRegister()
+      toast.success('Material return deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete material return')
+    }
   }
 
   return (

@@ -16,6 +16,7 @@ import { Eye, Plus, Pencil, Trash2, Minus } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 import type { Quotation, QuotationLineInput } from '@/types'
 
 interface LineRow extends QuotationLineInput {
@@ -154,16 +155,20 @@ export default function QuotationPage() {
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         (err as Error)?.message ||
         'Failed to save. Please check the form and try again.'
-      setFormError(msg)
+      toast.error(msg)
     } finally {
       setSaving(false)
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteQuotation(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteQuotation(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

@@ -172,7 +172,7 @@ export default function CustomerComplaintPage() {
         }
       }
     } catch (err: any) {
-      setErrors({ submit: err?.message || 'Failed to save' })
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
@@ -248,8 +248,12 @@ export default function CustomerComplaintPage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    await deleteCustomerComplaint(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteCustomerComplaint(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   async function handleApprove() {

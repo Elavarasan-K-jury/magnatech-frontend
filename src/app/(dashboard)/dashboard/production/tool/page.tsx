@@ -12,6 +12,7 @@ import { useProductionStore } from '@/store/productionStore'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { Tool } from '@/types'
@@ -140,17 +141,23 @@ export default function ToolPage() {
         await addTool(payload)
       }
       setShowForm(false)
+      toast.success(editId ? 'Tool updated' : 'Tool created')
     } catch (err: any) {
-      console.error('Failed to save tool:', err)
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save tool')
     } finally {
       setUploading(false)
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteTool(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteTool(deleteId)
+      setDeleteId(null)
+      toast.success('Tool deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete tool')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

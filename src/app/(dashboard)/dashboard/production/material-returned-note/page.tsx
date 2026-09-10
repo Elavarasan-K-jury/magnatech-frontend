@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialReturnedNote, updateMaterialReturnedNote, deleteMaterialReturnedNote } from '@/lib/api'
@@ -227,7 +228,10 @@ export default function MaterialReturnedNotePage() {
         unit: row.unit || null, quantityRequired: row.quantityRequired, quantityIssued: row.quantityIssued,
         quantityReturned: Number(row.returnedQty),
         reason: form.reason || null, remarks: form.remarks || null,
-      }).then(() => fetchMaterialReturnedNotes())
+      }).then(() => {
+        fetchMaterialReturnedNotes()
+        toast.success('Material returned note updated')
+      }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material returned note') })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -240,7 +244,10 @@ export default function MaterialReturnedNotePage() {
         quantityReturned: Number(r.returnedQty),
         reason: form.reason || null, remarks: form.remarks || null,
       })
-    )).then(() => fetchMaterialReturnedNotes())
+    )).then(() => {
+      fetchMaterialReturnedNotes()
+      toast.success('Material returned note created')
+    }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material returned note') })
     return true
   }
 
@@ -335,9 +342,14 @@ export default function MaterialReturnedNotePage() {
 
   async function confirmDelete() {
     if (!deleteGroup) return
-    await Promise.all(deleteGroup.records.map((r) => deleteMaterialReturnedNote(r.id)))
-    setDeleteGroup(null)
-    fetchMaterialReturnedNotes()
+    try {
+      await Promise.all(deleteGroup.records.map((r) => deleteMaterialReturnedNote(r.id)))
+      setDeleteGroup(null)
+      fetchMaterialReturnedNotes()
+      toast.success('Material returned note deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete material returned note')
+    }
   }
 
   return (

@@ -189,7 +189,7 @@ export default function NonConformancePage() {
         }
       }
     } catch (err: any) {
-      setErrors({ submit: err?.message || 'Failed to save' })
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
@@ -276,8 +276,12 @@ export default function NonConformancePage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    await deleteNonConformanceReport(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteNonConformanceReport(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   async function handleApprove() {
@@ -286,46 +290,56 @@ export default function NonConformancePage() {
       toast.error('All preventive actions must be completed before approval.')
       return
     }
-    await updateNonConformanceReport(approveId, {
-      status: 'closed',
-      dispositionRemarks: approveRemarks.trim(),
-      dispositionApprovedBy: authName,
-      dispositionDate: new Date().toISOString().slice(0, 10),
-    })
-    setApproveId(null)
-    setApproveRemarks('')
-    fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+    try {
+      await updateNonConformanceReport(approveId, {
+        status: 'closed',
+        dispositionRemarks: approveRemarks.trim(),
+        dispositionApprovedBy: authName,
+        dispositionDate: new Date().toISOString().slice(0, 10),
+      })
+      setApproveId(null)
+      setApproveRemarks('')
+      fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to approve')
+    }
   }
 
   async function handleAddPA() {
     if (!editId || !paForm.teamMember.trim() || !paForm.whatToChange.trim()) return
-    await addNcrPreventiveAction(editId, paForm)
-    setPaForm({ teamMember: '', whatToChange: '', targetDate: '' })
     try {
+      await addNcrPreventiveAction(editId, paForm)
+      setPaForm({ teamMember: '', whatToChange: '', targetDate: '' })
       const fresh = await getNonConformanceReport(editId)
       if (fresh) setCurrentItem(fresh)
-    } catch {}
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to add preventive action')
+    }
   }
 
   async function handleUpdatePA(actionId: string) {
     if (!editId || !paRemarks.trim()) return
-    await updateNcrPreventiveAction(editId, actionId, { remarks: paRemarks.trim() })
-    setPaEditId(null)
-    setPaRemarks('')
     try {
+      await updateNcrPreventiveAction(editId, actionId, { remarks: paRemarks.trim() })
+      setPaEditId(null)
+      setPaRemarks('')
       const fresh = await getNonConformanceReport(editId)
       if (fresh) setCurrentItem(fresh)
-    } catch {}
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update preventive action')
+    }
   }
 
   async function handleDeletePA(actionId: string) {
     if (!editId) return
-    await deleteNcrPreventiveAction(editId, actionId)
-    setPaDeleteId(null)
     try {
+      await deleteNcrPreventiveAction(editId, actionId)
+      setPaDeleteId(null)
       const fresh = await getNonConformanceReport(editId)
       if (fresh) setCurrentItem(fresh)
-    } catch {}
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete preventive action')
+    }
   }
 
   async function handleRootCausePdfUpload(e: React.ChangeEvent<HTMLInputElement>) {

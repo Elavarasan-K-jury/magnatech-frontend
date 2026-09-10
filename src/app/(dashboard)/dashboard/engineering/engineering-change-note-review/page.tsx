@@ -11,6 +11,7 @@ import { Eye, ChevronDown, ChevronRight, CheckCircle2, Check } from 'lucide-reac
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 import type { EngineeringChangeNote, EngineeringChangeAction } from '@/types'
 
 const actionStatusStyles: Record<string, string> = {
@@ -178,9 +179,16 @@ export default function EngineeringChangeNoteReviewPage() {
                                   size="sm"
                                   disabled={approving === item.id || !allCompleted}
                                   title={allCompleted ? 'Approve this ECN' : 'Approve once all actions are completed'}
-                                  onClick={() => {
+                                  onClick={async () => {
                                     setApproving(item.id)
-                                    approveECN(item.id).finally(() => setApproving(null))
+                                    try {
+                                      await approveECN(item.id)
+                                      toast.success('ECN approved')
+                                    } catch (err: any) {
+                                      toast.error(err?.response?.data?.message || err?.message || 'Failed to approve ECN')
+                                    } finally {
+                                      setApproving(null)
+                                    }
                                   }}
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />{approving === item.id ? 'Approving...' : 'Approve'}
@@ -252,9 +260,16 @@ export default function EngineeringChangeNoteReviewPage() {
                                                   size="sm"
                                                   disabled={busyActionId === a.id || !canComplete}
                                                   title={!isAssigned ? 'Only the assigned employee can complete this action' : previousIncomplete ? 'Complete previous actions first' : 'Mark this action as completed'}
-                                                  onClick={() => {
+                                                  onClick={async () => {
                                                     setBusyActionId(a.id)
-                                                    updateECNActionStatus(item.id, a.id, 'Completed').finally(() => setBusyActionId(null))
+                                                    try {
+                                                      await updateECNActionStatus(item.id, a.id, 'Completed')
+                                                      toast.success('Action completed')
+                                                    } catch (err: any) {
+                                                      toast.error(err?.response?.data?.message || err?.message || 'Failed to complete action')
+                                                    } finally {
+                                                      setBusyActionId(null)
+                                                    }
                                                   }}
                                                 >
                                                   <Check className="w-3.5 h-3.5 mr-1" />{busyActionId === a.id ? 'Completing...' : 'Complete'}
@@ -381,9 +396,16 @@ export default function EngineeringChangeNoteReviewPage() {
                               size="sm"
                               disabled={busyActionId === a.id || !canComplete}
                               title={!isAssigned ? 'Only the assigned employee can complete this action' : previousIncomplete ? 'Complete previous actions first' : 'Mark this action as completed'}
-                              onClick={() => {
+                              onClick={async () => {
                                 setBusyActionId(a.id)
-                                updateECNActionStatus(liveReviewItem.id, a.id, 'Completed').finally(() => setBusyActionId(null))
+                                try {
+                                  await updateECNActionStatus(liveReviewItem.id, a.id, 'Completed')
+                                  toast.success('Action completed')
+                                } catch (err: any) {
+                                  toast.error(err?.response?.data?.message || err?.message || 'Failed to complete action')
+                                } finally {
+                                  setBusyActionId(null)
+                                }
                               }}
                             >
                               <Check className="w-3.5 h-3.5 mr-1" />{busyActionId === a.id ? 'Completing...' : 'Complete'}

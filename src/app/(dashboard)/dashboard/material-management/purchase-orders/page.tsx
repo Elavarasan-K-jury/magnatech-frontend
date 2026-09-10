@@ -187,10 +187,14 @@ export default function PurchaseOrderPage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deletePurchaseOrder(deleteId)
-    setDeleteId(null)
+    try {
+      await deletePurchaseOrder(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function handleSupplierChange(id: string) {

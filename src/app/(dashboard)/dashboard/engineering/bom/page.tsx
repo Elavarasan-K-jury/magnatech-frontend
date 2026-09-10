@@ -258,10 +258,15 @@ export default function BOMPage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteBOM(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteBOM(deleteId)
+      setDeleteId(null)
+      toast.success('BOM deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete BOM')
+    }
   }
 
   function handleProductChange(id: string) {

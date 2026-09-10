@@ -9,6 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 import { Plus, Pencil, Trash2, GripVertical, X } from 'lucide-react'
 import { Pagination } from '@/components/ui/Pagination'
 
@@ -160,9 +161,9 @@ export default function TrainingPlansPage() {
       }
       setShowForm(false)
       setEditId(null)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Save failed'
-      setErrors({ name: msg })
+      toast.success(editId ? 'Training plan updated' : 'Training plan created')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save training plan')
     } finally {
       setSaving(false)
     }
@@ -170,8 +171,13 @@ export default function TrainingPlansPage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    try { await deletePlan(deleteId) } catch {}
-    setDeleteId(null)
+    try {
+      await deletePlan(deleteId)
+      setDeleteId(null)
+      toast.success('Training plan deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete training plan')
+    }
   }
 
   const catOpts = categories.map((c) => ({ value: c.id, label: c.name }))

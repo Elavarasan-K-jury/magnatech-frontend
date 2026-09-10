@@ -266,10 +266,14 @@ function openView(item: typeof incomingInspections[0]) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteIncomingInspection(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteIncomingInspection(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function nextInspectionNo() {

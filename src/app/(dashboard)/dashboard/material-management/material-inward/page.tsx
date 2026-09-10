@@ -13,6 +13,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useMaterialStore } from '@/store/materialStore'
 import { Eye, Plus, Pencil, Printer, ChevronDown, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import type { MaterialInwardRecord } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
@@ -414,11 +415,12 @@ export default function MaterialInwardPage() {
         requiredDate: l.requiredDate || undefined,
       })),
     }
-    if (editId) {
-      updateMaterialInward(editId, payload as any)
-    } else {
-      addMaterialInward(payload as any)
-    }
+    const promise = editId
+      ? updateMaterialInward(editId, payload as any)
+      : addMaterialInward(payload as any)
+    promise
+      .then(() => { toast.success(editId ? 'Material inward updated' : 'Material inward created') })
+      .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material inward') })
     return true
   }
 

@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { getMaterialRequirements } from '@/lib/api'
 import type { MaterialIssue, MaterialRequirement } from '@/types'
@@ -224,6 +225,8 @@ export default function MaterialIssuePage() {
         quantityIssued: Number(row.issuedQty), remarks: form.remarks || null,
         mrNumber: row.mrNumber || null, mrRequirementId: row.mrRequirementId,
       })
+        .then(() => { toast.success('Material issue updated') })
+        .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -234,10 +237,11 @@ export default function MaterialIssuePage() {
         mrNumber: r.mrNumber, mrRequirementId: r.mrRequirementId,
       })
     )).then(() => {
+      toast.success('Material issue created')
       getMaterialRequirements()
         .then((res) => setRequisitions(res.data))
         .catch(() => {})
-    })
+    }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
     return true
   }
 

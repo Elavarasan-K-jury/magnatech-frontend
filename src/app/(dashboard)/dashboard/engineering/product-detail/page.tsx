@@ -157,10 +157,15 @@ function openView(item: ProductDetail) {
 
   async function handleApprove() {
     if (!viewItem) return
-    await updateProduct(viewItem.id, { approvalStatus: 'Approved' })
-    await fetchProducts()
-    setForm((prev) => ({ ...prev, approvalStatus: 'Approved' }))
-    setViewItem((prev) => (prev ? { ...prev, approvalStatus: 'Approved' } : prev))
+    try {
+      await updateProduct(viewItem.id, { approvalStatus: 'Approved' })
+      await fetchProducts()
+      setForm((prev) => ({ ...prev, approvalStatus: 'Approved' }))
+      setViewItem((prev) => (prev ? { ...prev, approvalStatus: 'Approved' } : prev))
+      toast.success('Product approved')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to approve product')
+    }
   }
   async function handleSave() {
     const e = validate()
@@ -179,10 +184,15 @@ function openView(item: ProductDetail) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteProduct(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteProduct(deleteId)
+      setDeleteId(null)
+      toast.success('Product deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete product')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

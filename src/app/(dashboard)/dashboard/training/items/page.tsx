@@ -9,6 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { toast } from '@/components/ui/Toast'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { Pagination } from '@/components/ui/Pagination'
 
@@ -142,9 +143,9 @@ export default function TrainingItemsPage() {
       }
       setShowForm(false)
       setEditId(null)
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Save failed'
-      setErrors({ name: msg })
+      toast.success(editId ? 'Training item updated' : 'Training item created')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save training item')
     } finally {
       setSaving(false)
     }
@@ -152,8 +153,13 @@ export default function TrainingItemsPage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    try { await deleteItem(deleteId) } catch {}
-    setDeleteId(null)
+    try {
+      await deleteItem(deleteId)
+      setDeleteId(null)
+      toast.success('Training item deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete training item')
+    }
   }
 
   const catOpts = categories.map((c) => ({ value: c.id, label: c.name }))

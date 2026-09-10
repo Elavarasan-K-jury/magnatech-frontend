@@ -11,6 +11,7 @@ import { AvatarCropModal } from '@/components/ui/AvatarCropModal'
 import { useAuthStore } from '@/store/authStore'
 import { getMe, updateMe, uploadAvatar, api } from '@/lib/api'
 import type { User } from '@/types'
+import { toast } from '@/components/ui/Toast'
 import { Camera, Save } from 'lucide-react'
 
 export default function ProfilePage() {
@@ -21,8 +22,6 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [cropModal, setCropModal] = useState<{ open: boolean; imageUrl: string }>({ open: false, imageUrl: '' })
   const pendingFileRef = useRef<File | null>(null)
@@ -58,8 +57,6 @@ export default function ProfilePage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setError('')
-    setSuccess('')
     setSaving(true)
     try {
       const payload: Record<string, string | undefined> = {}
@@ -70,7 +67,7 @@ export default function ProfilePage() {
       if ((form.aboutMe || null) !== (profile?.aboutMe || null)) payload.aboutMe = form.aboutMe || undefined
 
       if (Object.keys(payload).length === 0) {
-        setSuccess('No changes to save')
+        toast.success('No changes to save')
         setSaving(false)
         return
       }
@@ -82,10 +79,10 @@ export default function ProfilePage() {
         refreshToken: useAuthStore.getState().refreshToken!,
         user: updated,
       })
-      setSuccess('Profile updated successfully')
+      toast.success('Profile updated successfully')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to update profile'
-      setError(msg)
+      toast.error(msg)
     } finally {
       setSaving(false)
     }
@@ -101,7 +98,6 @@ export default function ProfilePage() {
 
   async function handleCropConfirm(blob: Blob) {
     setAvatarUploading(true)
-    setError('')
     try {
       const ext = pendingFileRef.current?.name.split('.').pop() || 'jpg'
       const result = await uploadAvatar(blob, `avatar.${ext}`)
@@ -114,8 +110,9 @@ export default function ProfilePage() {
         user: updated,
       })
       setCropModal({ open: false, imageUrl: '' })
+      toast.success('Avatar updated')
     } catch {
-      setError('Failed to upload avatar')
+      toast.error('Failed to upload avatar')
     } finally {
       setAvatarUploading(false)
     }
@@ -129,13 +126,6 @@ export default function ProfilePage() {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <h2 className="text-base font-bold text-text-primary">My Profile</h2>
-
-      {error && (
-        <div className="p-3 text-xs text-error bg-error/10 rounded-lg border border-error/30">{error}</div>
-      )}
-      {success && (
-        <div className="p-3 text-xs text-success bg-success/15 rounded-lg border border-success/30">{success}</div>
-      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="md:col-span-1">

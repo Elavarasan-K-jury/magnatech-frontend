@@ -176,16 +176,24 @@ export default function UsersPage() {
 
   async function handleToggle() {
     if (!toggleId) return
-    await toggleUserStatus(toggleId)
-    setToggleId(null)
-    load()
+    try {
+      await toggleUserStatus(toggleId)
+      setToggleId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to toggle status')
+    }
   }
 
   async function handleDelete() {
     if (!deleteId) return
-    await deleteUser(deleteId)
-    setDeleteId(null)
-    load()
+    try {
+      await deleteUser(deleteId)
+      setDeleteId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function openEdit(u: User) {

@@ -129,10 +129,15 @@ function openView(item: FixtureDetail) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteFixtureDetail(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteFixtureDetail(deleteId)
+      toast.success('Fixture deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete fixture')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

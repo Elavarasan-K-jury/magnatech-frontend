@@ -244,16 +244,24 @@ export default function RolesPage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    await deleteRole(deleteId)
-    setDeleteId(null)
-    load()
+    try {
+      await deleteRole(deleteId)
+      setDeleteId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   async function handleToggle() {
     if (!toggleId) return
-    await toggleRoleStatus(toggleId)
-    setToggleId(null)
-    load()
+    try {
+      await toggleRoleStatus(toggleId)
+      setToggleId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to toggle status')
+    }
   }
 
   return (

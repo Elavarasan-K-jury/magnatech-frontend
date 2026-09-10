@@ -176,10 +176,14 @@ function openView(item: WorkOrder) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteWorkOrder(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteWorkOrder(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

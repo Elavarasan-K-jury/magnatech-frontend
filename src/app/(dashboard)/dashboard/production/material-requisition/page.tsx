@@ -11,6 +11,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders } from '@/lib/api'
@@ -281,8 +282,9 @@ export default function MaterialRequisitionPage() {
       setItems((prev) => [...created, ...prev])
       setShowForm(false)
       setPreview(buildPreview(payload.map((p, i) => ({ ...created[i], ...p })), true))
+      toast.success('Material requisition created')
     } catch (err: any) {
-      setErrors((prev) => ({ ...prev, rows: (err as Error)?.message || 'Failed to create material requisition' }))
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create material requisition')
     } finally {
       setSaving(false)
     }
@@ -321,20 +323,24 @@ export default function MaterialRequisitionPage() {
       const res = await getMaterialRequirements()
       setItems(res.data)
       setShowForm(false)
+      toast.success('Material requisition updated')
     } catch (err: any) {
-      setErrors((prev) => ({ ...prev, rows: (err as Error)?.message || 'Failed to update material requisition' }))
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update material requisition')
     } finally {
       setSaving(false)
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteGroup) return
-    Promise.all(deleteGroup.records.map((r) => deleteMaterialRequirement(r.id)))
-      .then(() => {
-        setItems((prev) => prev.filter((r) => !deleteGroup.records.some((d) => d.id === r.id)))
-        setDeleteGroup(null)
-      })
+    try {
+      await Promise.all(deleteGroup.records.map((r) => deleteMaterialRequirement(r.id)))
+      setItems((prev) => prev.filter((r) => !deleteGroup.records.some((d) => d.id === r.id)))
+      setDeleteGroup(null)
+      toast.success('Material requisition deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete material requisition')
+    }
   }
 
   function buildPreview(records: MaterialRequirement[], created = false): PreviewRecord {

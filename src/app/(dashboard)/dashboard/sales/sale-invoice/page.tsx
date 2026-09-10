@@ -116,10 +116,14 @@ function openView(item: SaleInvoice) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteSaleInvoice(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteSaleInvoice(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

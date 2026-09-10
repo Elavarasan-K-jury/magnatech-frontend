@@ -419,10 +419,14 @@ export default function QualityPlanPage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteQualityPlan(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteQualityPlan(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   const [page, setPage] = useState(1)

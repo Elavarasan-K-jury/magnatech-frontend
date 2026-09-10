@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { getStorageConfigs, createStorageConfig, toggleStorageConfig, deleteStorageConfig, testStorageConfig } from '@/lib/api'
 import { HardDrive, CheckCircle, XCircle, Loader2, Trash2, Power, PowerOff } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 
 const PROVIDERS = [
   {
@@ -112,9 +113,9 @@ export default function StorageSettingsPage() {
       setActivate(false)
       load()
       setTimeout(() => setSaved(false), 3000)
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to save'
-      setTestResult({ ok: false, message: msg })
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to save'
+      toast.error(msg)
     } finally { setSaving(false) }
   }
 
@@ -125,8 +126,12 @@ export default function StorageSettingsPage() {
       setToggleConfirm({ id, provider: target.provider, willDeactivate: LABELS[activeConfig.provider] || activeConfig.provider })
       return
     }
-    await toggleStorageConfig(id)
-    load()
+    try {
+      await toggleStorageConfig(id)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to toggle status')
+    }
   }
 
   if (loading) {
@@ -309,7 +314,15 @@ export default function StorageSettingsPage() {
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button>
           <Button variant="danger" onClick={async () => {
-            if (deleteId) { await deleteStorageConfig(deleteId); setDeleteId(null); load() }
+            if (deleteId) {
+              try {
+                await deleteStorageConfig(deleteId)
+                setDeleteId(null)
+                load()
+              } catch (err: any) {
+                toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+              }
+            }
           }}>Delete</Button>
         </div>
       </Modal>

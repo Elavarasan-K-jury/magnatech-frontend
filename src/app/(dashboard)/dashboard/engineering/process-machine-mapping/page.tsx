@@ -208,10 +208,15 @@ export default function ProcessMachineMappingPage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteProcessMachineMapping(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteProcessMachineMapping(deleteId)
+      setDeleteId(null)
+      toast.success('Mapping deleted')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete mapping')
+    }
   }
 
   function handleProductChange(id: string) {

@@ -197,10 +197,14 @@ export default function CustomerOrderPage() {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteCustomerOrder(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteCustomerOrder(deleteId)
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {

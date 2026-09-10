@@ -67,16 +67,24 @@ export default function DepartmentsPage() {
 
   async function handleDelete() {
     if (!deleteId) return
-    await deleteDepartment(deleteId)
-    setDeleteId(null)
-    load()
+    try {
+      await deleteDepartment(deleteId)
+      setDeleteId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    }
   }
 
   async function handleToggle() {
     if (!toggleId) return
-    await toggleDepartmentStatus(toggleId)
-    setToggleId(null)
-    load()
+    try {
+      await toggleDepartmentStatus(toggleId)
+      setToggleId(null)
+      load()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to toggle status')
+    }
   }
 
   return (

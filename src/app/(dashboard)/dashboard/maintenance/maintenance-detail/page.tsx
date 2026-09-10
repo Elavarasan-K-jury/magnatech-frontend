@@ -218,16 +218,22 @@ export default function MaintenanceDetailPage() {
         await addMaintenanceDetail(payload as Omit<MaintenanceDetail, 'id' | 'createdAt' | 'updatedAt'>)
       }
       await fetchMaintenanceDetails()
+      toast.success(editId ? 'Maintenance record updated' : 'Maintenance record created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteMaintenanceDetail(deleteId)
-    setDeleteId(null)
+    try {
+      await deleteMaintenanceDetail(deleteId)
+      toast.success('Maintenance record deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete maintenance record')
+    }
   }
 
   function handleMachineChange(id: string) {

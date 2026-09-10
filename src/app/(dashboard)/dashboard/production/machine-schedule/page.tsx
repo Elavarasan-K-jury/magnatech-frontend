@@ -245,6 +245,7 @@ export default function MachineSchedulePage() {
           status: row.status,
         })
         await fetchMachineSchedules()
+        toast.success('Schedule updated')
         setShowForm(false)
         return
       }
@@ -264,15 +265,22 @@ export default function MachineSchedulePage() {
         })
       ))
       await fetchMachineSchedules()
+      toast.success('Schedules created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteId) return
-    deleteMachineSchedule(deleteId).then(() => setDeleteId(null))
+    try {
+      await deleteMachineSchedule(deleteId)
+      toast.success('Schedule deleted')
+      setDeleteId(null)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete schedule')
+    }
   }
 
   function setRow<K extends keyof ScheduleRow>(key: string, k: K, v: ScheduleRow[K]) {
