@@ -98,6 +98,7 @@ const settingsItems = [
   { href: '/dashboard/settings/theme-configuration', label: 'Theme Configuration', icon: Settings, modulePrefix: 'SETTINGS_THEME', featureKey: '' },
   { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },
   { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT', featureKey: '' },
+  { href: '/dashboard/settings/machine-type', label: 'Machine Types', icon: Settings, modulePrefix: 'SETTINGS_MACHINE_TYPE', featureKey: '' },
   { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO', featureKey: '' },
   { href: '/dashboard/settings/notification', label: 'Notifications', icon: Mail, modulePrefix: 'SETTINGS_NOTIFICATION', featureKey: '' },
 ]

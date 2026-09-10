@@ -9,6 +9,7 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
@@ -52,9 +53,10 @@ const currencies = [
 export default function PurchaseOrderPage() {
   const { getName } = useFeatureNames()
   const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
+  const { parts, fetchParts } = useEngineeringStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
   useEffect(() => {
-    fetchSuppliers(); fetchPurchaseOrders()
+    fetchSuppliers(); fetchPurchaseOrders(); fetchParts()
     api.getPOTerms().then((res) => setPoTerms(res.data as unknown as POTerm[])).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
@@ -69,6 +71,8 @@ export default function PurchaseOrderPage() {
   const [lineKeyCounter, setLineKeyCounter] = useState(0)
 
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
+
+  const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
 
   const tableRows = useMemo(() => {
     if (!purchaseOrders.length || !purchaseOrderLines.length) return []
@@ -380,9 +384,27 @@ export default function PurchaseOrderPage() {
                   )}
                   <div className="text-xs text-text-muted mb-2 font-medium">Item #{idx + 1}</div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Input id={`line-part-${line.key}`} label="Part Number *" placeholder="e.g. PRT-001" value={line.partNumber} onChange={(e) => updateLine(line.key, 'partNumber', e.target.value)} />
-                    <Input id={`line-desc-${line.key}`} label="Description" placeholder="e.g. Bolt M10" value={line.description} onChange={(e) => updateLine(line.key, 'description', e.target.value)} />
-                    <Input id={`line-rev-${line.key}`} label="Revision" placeholder="e.g. Rev A" value={line.revision} onChange={(e) => updateLine(line.key, 'revision', e.target.value)} />
+                    <div className="col-span-2">
+                      <SearchableSelect
+                        id={`line-part-${line.key}`}
+                        label="Part Number *"
+                        placeholder={parts.length > 0 ? 'Type to search raw materials...' : 'No parts yet'}
+                        options={partOpts}
+                        value={line.partNumber}
+                        onChange={(v) => {
+                          updateLine(line.key, 'partNumber', v)
+                          const part = parts.find((p) => p.partNo === v)
+                          if (part) {
+                            updateLine(line.key, 'description', part.name)
+                            updateLine(line.key, 'revision', part.revision || '')
+                          }
+                        }}
+                        maxResults={20}
+                        entity="part"
+                      />
+                    </div>
+                    <Input id={`line-desc-${line.key}`} label="Description" placeholder="Auto-filled from part" value={line.description} onChange={(e) => updateLine(line.key, 'description', e.target.value)} />
+                    <Input id={`line-rev-${line.key}`} label="Revision" placeholder="Auto-filled from part" value={line.revision} onChange={(e) => updateLine(line.key, 'revision', e.target.value)} />
                     <Input id={`line-qty-${line.key}`} label="Quantity *" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => updateLine(line.key, 'quantity', e.target.value ? parseFloat(e.target.value) : null)} />
                     <Input id={`line-reqdate-${line.key}`} label="Required Date" type="date" value={line.requiredDate} onChange={(e) => updateLine(line.key, 'requiredDate', e.target.value)} />
                     <Input id={`line-note-${line.key}`} label="Note" placeholder="Note for this item..." value={line.note} onChange={(e) => updateLine(line.key, 'note', e.target.value)} />

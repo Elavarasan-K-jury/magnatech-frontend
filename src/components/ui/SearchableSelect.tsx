@@ -28,7 +28,6 @@ export function SearchableSelect({
 }: SearchableSelectProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -52,35 +51,8 @@ export function SearchableSelect({
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
 
-  useEffect(() => {
-    if (!open) return
-    function reposition() {
-      if (!inputRef.current) return
-      const rect = inputRef.current.getBoundingClientRect()
-      const viewportH = window.innerHeight
-      const spaceBelow = viewportH - rect.bottom - 8
-      const spaceAbove = rect.top - 8
-      const desiredHeight = Math.min(240, results.length * 40 + 48)
-      const useAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow
-      const maxHeight = Math.max(120, useAbove ? spaceAbove : spaceBelow)
-      setMenuStyle({
-        top: useAbove ? rect.top - Math.min(desiredHeight, maxHeight) - 4 : rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-        maxHeight,
-      })
-    }
-    reposition()
-    window.addEventListener('resize', reposition)
-    window.addEventListener('scroll', reposition, true)
-    return () => {
-      window.removeEventListener('resize', reposition)
-      window.removeEventListener('scroll', reposition, true)
-    }
-  }, [open, results.length])
-
   return (
-    <div className="space-y-1 group" ref={containerRef}>
+    <div className="space-y-1 group relative" ref={containerRef}>
       {label && (
         <label htmlFor={id} className="block text-sm font-medium text-text-primary group-has-[:disabled]:text-text-muted">
           {label}
@@ -112,10 +84,9 @@ export function SearchableSelect({
             {matched.length} {entity}{matched.length !== 1 && 's'} found
           </p>
         )}
-        {open && menuStyle && (
+        {open && (
           <ul
-            className="fixed z-[100] overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg"
-            style={{ top: menuStyle.top, left: menuStyle.left, width: menuStyle.width, maxHeight: menuStyle.maxHeight }}
+            className="absolute z-[100] mt-1 w-full overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg max-h-60"
           >
             {query.trim() === '' ? (
               <>

@@ -98,6 +98,7 @@ export default function SupplierDetailPage() {
     if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
     if (!form.gstinNo.trim()) e.gstinNo = 'GSTIN No is required'
     if (!form.supplierScope.trim()) e.supplierScope = 'Supplier Scope is required'
+    if (!form.registrationFormUrl.trim()) e.registrationFormUrl = 'Vendor/Supplier Registration Form is required'
     return e
   }
 
@@ -383,7 +384,7 @@ function openView(item: SupplierDetail) {
                 )}
               </div>
               <div className="space-y-1 col-span-2">
-                <label htmlFor="regDoc" className="block text-sm font-medium text-text-primary">Vendor/Supplier Registration Form</label>
+                <label htmlFor="regDoc" className="block text-sm font-medium text-text-primary">Vendor/Supplier Registration Form *</label>
                 {mode === 'view' ? (
                   form.registrationFormUrl ? (
                     <button onClick={() => setPreview({ url: form.registrationFormUrl, title: 'Vendor/Supplier Registration Form' })} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
@@ -404,6 +405,7 @@ function openView(item: SupplierDetail) {
                 {form.registrationFormUrl && mode !== 'view' && (
                   <p className="text-xs text-text-muted">Current: <button onClick={() => setPreview({ url: form.registrationFormUrl, title: 'Vendor/Supplier Registration Form' })} className="text-primary hover:underline">view file</button></p>
                 )}
+                {errors.registrationFormUrl && <p className="text-xs text-error">{errors.registrationFormUrl}</p>}
               </div>
             </div>
           </div>
