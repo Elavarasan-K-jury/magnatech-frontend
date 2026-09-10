@@ -337,8 +337,12 @@ export default function QualityPlanPage() {
   }
 
   async function openCreate() {
-    const planId = await fetchNextQualityPlanId()
-    setForm({ ...emptyForm, planId, lines: [emptyLine()] })
+    try {
+      const planId = await fetchNextQualityPlanId()
+      setForm({ ...emptyForm, planId, lines: [emptyLine()] })
+    } catch {
+      setForm({ ...emptyForm, planId: 'QP-NEW', lines: [emptyLine()] })
+    }
     setErrors({})
     setEditId(null)
     setMode('create')
