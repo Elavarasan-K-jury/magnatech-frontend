@@ -620,6 +620,9 @@ export interface MaterialPurchaseOrderLine {
   quantity: number
   requiredDate: string | null
   note: string | null
+  unitPrice: number | null
+  discount: number | null
+  taxableAmount: number | null
   received?: number
   pending?: number
   fullyDelivered?: boolean
@@ -638,6 +641,10 @@ export interface MaterialPurchaseOrder {
   status?: string
   deliveryStatus?: 'open' | 'partial' | 'complete'
   selectedTermIds: string[]
+  cgst: number | null
+  sgst: number | null
+  igst: number | null
+  totalPayableAmount: number | null
   createdAt: string
   updatedAt: string
 }
