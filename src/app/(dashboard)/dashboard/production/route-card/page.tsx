@@ -76,12 +76,14 @@ export default function RouteCardPage() {
 
   const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
   const selectedProduct = products.find((p) => p.id === form.productId)
+  const selectedProductNo = selectedProduct?.productNo || ''
   const workOrderOpts = workOrders
     .filter((w) => {
       if (routeCardWoIds.has(w.id) && !(editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id)) return false
       if (!form.productId) return true
       if (w.productId === form.productId) return true
-      if (selectedProduct && w.productId === selectedProduct.productNo) return true
+      if (selectedProductNo && w.productId === selectedProductNo) return true
+      if (w.partNumberName && selectedProductNo && w.partNumberName.includes(selectedProductNo)) return true
       return false
     })
     .map((w) => ({
@@ -94,11 +96,12 @@ export default function RouteCardPage() {
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
   const currentProduct = products.find((p) => p.id === form.productId)
+  const currentProductNo = currentProduct?.productNo || ''
   const processOpts = processDetails
     .filter((p) => {
       if (form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail)) return false
       if (p.productId === form.productId) return true
-      if (currentProduct && p.productId === currentProduct.productNo) return true
+      if (currentProductNo && p.productId === currentProductNo) return true
       return false
     })
     .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
@@ -133,12 +136,12 @@ export default function RouteCardPage() {
     if (!processId) return
     const p = processDetails.find((x) => x.id === processId)
     if (!p) return
-    const curProduct = products.find((p) => p.id === form.productId)
+    const curProductNo = products.find((p) => p.id === form.productId)?.productNo || ''
     const mapping = processMachineMappings.find((m) => {
       if (m.processDetailId === processId) return true
       if (m.operationDetail !== p.operationDetail) return false
       if (m.productId === form.productId) return true
-      if (curProduct && m.productId === curProduct.productNo) return true
+      if (curProductNo && m.productId === curProductNo) return true
       return false
     })
     const line: LineForm = {
@@ -166,8 +169,8 @@ export default function RouteCardPage() {
       if (!p) return false
       if (m.operationDetail !== p.operationDetail) return false
       if (m.productId === form.productId) return true
-      const curProduct = products.find((x) => x.id === form.productId)
-      if (curProduct && m.productId === curProduct.productNo) return true
+      const curProdNo = products.find((x) => x.id === form.productId)?.productNo || ''
+      if (curProdNo && m.productId === curProdNo) return true
       return false
     })
     if (!mapping) return []

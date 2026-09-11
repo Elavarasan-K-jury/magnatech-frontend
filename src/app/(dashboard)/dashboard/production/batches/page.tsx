@@ -86,12 +86,14 @@ export default function BatchesPage() {
     .filter((p) => p.status !== 'Inactive')
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
+  const selectedProductObj = products.find((p) => p.id === form.productId)
+  const selectedProductNo = selectedProductObj?.productNo || ''
   const workOrderOpts = workOrders
     .filter((w) => {
       if (!form.productId) return true
       if (w.productId === form.productId) return true
-      const p = products.find((x) => x.id === form.productId)
-      if (p && w.productId === p.productNo) return true
+      if (selectedProductNo && w.productId === selectedProductNo) return true
+      if (w.partNumberName && selectedProductNo && w.partNumberName.includes(selectedProductNo)) return true
       return false
     })
     .map((w) => ({
