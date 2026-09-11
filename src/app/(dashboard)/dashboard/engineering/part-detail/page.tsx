@@ -13,6 +13,8 @@ import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { PartDetail } from '@/types'
 
 interface MakeMfgRow {
@@ -45,7 +47,7 @@ export default function PartDetailPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'engineering', model: 'part', recordName: '', recordType: 'Part' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
 
@@ -142,11 +144,10 @@ export default function PartDetailPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!del.deleteTarget) return
     try {
-      await deletePart(deleteId)
+      await del.confirmDelete(async (id) => { await deletePart(id) })
       toast.success('Part deleted successfully')
-      setDeleteId(null)
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to delete part'
       toast.error(typeof msg === 'string' ? msg : 'Failed to delete part')
@@ -245,7 +246,7 @@ export default function PartDetailPage() {
                          <div className="flex items-center justify-end gap-1">
                            <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => del.openDeleteModal(item.id, item.partNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                          </div>
                        </td>
                      </tr>
@@ -301,9 +302,16 @@ export default function PartDetailPage() {
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Part" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this part? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal
+        open={del.showDeleteModal}
+        onClose={del.closeDeleteModal}
+        onConfirm={handleDelete}
+        recordName={del.recordName}
+        recordType={del.recordType}
+        dependencies={del.dependencies}
+        loading={del.loadingDeps}
+        deleting={del.deleting}
+      />
     </div>
   )
 }

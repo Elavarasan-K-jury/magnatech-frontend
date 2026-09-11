@@ -17,6 +17,8 @@ import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Upload, FileText, X, CheckCircle } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { getIncomingInspection, getNonConformanceReport, getUsers, uploadFile } from '@/lib/api'
 import type { User, NonConformanceReport } from '@/types'
 import { toast } from '@/components/ui/Toast'
@@ -86,7 +88,7 @@ export default function NonConformancePage() {
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'quality', model: 'nonconformancereport', recordName: '', recordType: 'Non-Conformance Report' })
   const [viewId, setViewId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [approveId, setApproveId] = useState<string | null>(null)
@@ -270,18 +272,10 @@ export default function NonConformancePage() {
     setShowForm(true)
   }
 
-  function confirmDelete(id: string) {
-    setDeleteId(id)
-  }
-
   async function handleDelete() {
-    if (!deleteId) return
-    try {
-      await deleteNonConformanceReport(deleteId)
-      setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
-    }
+    await del.confirmDelete(async (id) => {
+      await deleteNonConformanceReport(id)
+    })
   }
 
   async function handleApprove() {
@@ -424,7 +418,7 @@ export default function NonConformancePage() {
                             <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View"><Eye className="w-3.5 h-3.5" /></Button>
                             {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
                             {item.status === 'open' && <Button variant="ghost" size="sm" onClick={() => { setApproveId(item.id); setApproveRemarks('') }} title="Approve"><CheckCircle className="w-3.5 h-3.5 text-green-600" /></Button>}
-                            <Button variant="ghost" size="sm" onClick={() => confirmDelete(item.id)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => del.openDeleteModal(item.id, item.ncNumber)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
                           </div>
                         </td>
                       </tr>
@@ -438,9 +432,7 @@ export default function NonConformancePage() {
         </CardContent>
       </Card>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Non-Conformance" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this non-conformance report? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal open={del.showDeleteModal} onClose={del.closeDeleteModal} onConfirm={handleDelete} recordName={del.recordName} recordType={del.recordType} dependencies={del.dependencies} loading={del.loadingDeps || del.deleting} />
 
       <Modal open={!!approveId} onClose={() => setApproveId(null)} title="Approve Non-Conformance" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setApproveId(null)}>Cancel</Button><Button onClick={handleApprove} disabled={!approveRemarks.trim() || hasPendingPA}>Approve & Close</Button></div>}>
         <div className="space-y-3">

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { Modal } from '@/components/ui/Modal'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
@@ -16,6 +17,7 @@ import { Eye, Plus, Pencil, Trash2, Minus, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { toast } from '@/components/ui/Toast'
 import type { Quotation, QuotationLineInput, QuotationLine } from '@/types'
 
@@ -54,7 +56,7 @@ export default function QuotationPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'sales', model: 'quotation', recordName: 'Quotation', recordType: 'Quotation' })
   const [confirmReceive, setConfirmReceive] = useState<number | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
@@ -175,13 +177,9 @@ export default function QuotationPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
-    try {
-      await deleteQuotation(deleteId)
-      setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
-    }
+    await del.confirmDelete(async (id) => {
+      await deleteQuotation(id)
+    })
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -256,7 +254,7 @@ export default function QuotationPage() {
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                               <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => setDeleteId(latest.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => del.openDeleteModal(latest.id, latest.quotationReference)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
                           </td>
                         </tr>
@@ -368,9 +366,15 @@ export default function QuotationPage() {
         <p className="text-xs text-text-muted">Are you sure you want to mark this as order received? This cannot be changed back.</p>
       </Modal>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Quotation" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this quotation? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal
+        open={del.showDeleteModal}
+        onClose={del.closeDeleteModal}
+        onConfirm={handleDelete}
+        recordName={del.recordName}
+        recordType={del.recordType}
+        dependencies={del.dependencies}
+        loading={del.loadingDeps}
+      />
     </div>
   )
 }

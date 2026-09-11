@@ -2066,4 +2066,9 @@ export async function updateCompany(payload: Partial<Company>) {
   return data.data as Company
 }
 
+export async function checkDependencies(service: string, model: string, id: string) {
+  const { data } = await api.get(`/${service}/check-dependencies/${model}/${id}`)
+  return data.data as { dependencies: Array<{ model: string; count: number; description: string }> }
+}
+
 export default api

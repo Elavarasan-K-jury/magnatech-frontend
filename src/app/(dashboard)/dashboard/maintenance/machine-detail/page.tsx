@@ -17,6 +17,8 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye, Plus, Pencil,
 import Link from 'next/link'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 
 interface FormData {
   machineId: string; machineName: string; machineType: string
@@ -88,7 +90,7 @@ export default function MachineDetailPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'maintenance', model: 'machinedetail', recordName: '', recordType: 'Machine' })
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -229,9 +231,8 @@ export default function MachineDetailPage() {
   }
 
   function handleDelete() {
-    if (!deleteId) return
-    deleteMachine(deleteId)
-    setDeleteId(null)
+    if (!del.deleteTarget) return
+    del.confirmDelete(async (id) => { await deleteMachine(id) })
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -378,7 +379,7 @@ export default function MachineDetailPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                             <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                             <button onClick={() => del.openDeleteModal(item.id, item.machineName)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                           </div>
                         </td>
                       </tr>
@@ -465,9 +466,16 @@ export default function MachineDetailPage() {
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Machine" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this machine? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal
+        open={del.showDeleteModal}
+        onClose={del.closeDeleteModal}
+        onConfirm={handleDelete}
+        recordName={del.recordName}
+        recordType={del.recordType}
+        dependencies={del.dependencies}
+        loading={del.loadingDeps}
+        deleting={del.deleting}
+      />
     </div>
   )
 }

@@ -16,6 +16,8 @@ import { normalizeFrequency } from '@/lib/frequencyOptions'
 import { calibrationStatusOf, statusBadgeClass } from '@/lib/calibration'
 import { InstrumentDetailOverlay } from '@/components/quality/InstrumentDetailOverlay'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { toast } from '@/components/ui/Toast'
 
 interface FormData {
@@ -38,7 +40,7 @@ export default function InstrumentPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'quality', model: 'instrument', recordName: '', recordType: 'Instrument' })
   const [detailId, setDetailId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
@@ -127,13 +129,9 @@ export default function InstrumentPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
-    try {
-      await deleteInstrument(deleteId)
-      setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
-    }
+    await del.confirmDelete(async (id) => {
+      await deleteInstrument(id)
+    })
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -259,7 +257,7 @@ export default function InstrumentPage() {
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => setDetailId(item.id)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Open details"><ChevronDown className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => del.openDeleteModal(item.id, item.instrumentName)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -297,9 +295,7 @@ export default function InstrumentPage() {
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Instrument" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this instrument? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal open={del.showDeleteModal} onClose={del.closeDeleteModal} onConfirm={handleDelete} recordName={del.recordName} recordType={del.recordType} dependencies={del.dependencies} loading={del.loadingDeps || del.deleting} />
 
       {detailInstrument && (
         <InstrumentDetailOverlay

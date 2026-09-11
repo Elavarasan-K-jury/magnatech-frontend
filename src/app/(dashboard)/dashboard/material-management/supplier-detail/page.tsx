@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
@@ -17,6 +17,7 @@ import { Eye, Plus, Pencil, Trash2, FileText } from 'lucide-react'
 import type { SupplierDetail } from '@/types'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 
 interface FormData {
   supplierName: string; supplierId: string; contactPerson1: string; contactPerson2: string
@@ -55,7 +56,7 @@ export default function SupplierDetailPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'materials', model: 'supplier', recordName: 'Supplier', recordType: 'Supplier' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [gstDoc, setGstDoc] = useState<File | null>(null)
@@ -190,15 +191,10 @@ function openView(item: SupplierDetail) {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
-    try {
-      await deleteSupplier(deleteId)
+    await del.confirmDelete(async (id) => {
+      await deleteSupplier(id)
       toast.success('Supplier deleted successfully')
-      setDeleteId(null)
-    } catch (err: any) {
-      console.error('Failed to delete supplier:', err)
-      toast.error('Failed to delete supplier. Please try again.')
-    }
+    })
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -292,7 +288,7 @@ function openView(item: SupplierDetail) {
                           {supplierTab !== 'approved' && (
                             <>
                               <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => del.openDeleteModal(item.id, item.supplierName)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </>
                           )}
                         </div>
@@ -416,9 +412,15 @@ function openView(item: SupplierDetail) {
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Supplier" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this supplier? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal
+        open={del.showDeleteModal}
+        onClose={del.closeDeleteModal}
+        onConfirm={handleDelete}
+        recordName={del.recordName}
+        recordType={del.recordType}
+        dependencies={del.dependencies}
+        loading={del.loadingDeps}
+      />
 
       <DocumentViewer
         open={!!preview}

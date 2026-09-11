@@ -8,6 +8,8 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { Plus, Pencil, Trash2, Tag } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -37,7 +39,7 @@ export default function TrainingCategoriesPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'training', model: 'trainingcategory', recordName: '', recordType: 'Training Category' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({})
   const [saving, setSaving] = useState(false)
@@ -106,21 +108,10 @@ export default function TrainingCategoriesPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
-    const ok = await confirmDialog.ask({
-      title: 'Delete Category',
-      message: 'Are you sure you want to delete this category? Items in this category will be uncategorised.',
-      confirmLabel: 'Delete',
-      variant: 'danger',
-    })
-    if (!ok) { setDeleteId(null); return }
-    try {
-      await deleteCategory(deleteId)
+    await del.confirmDelete(async (id) => {
+      await deleteCategory(id)
       toast.success('Category deleted')
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete category')
-    }
-    setDeleteId(null)
+    })
   }
 
   return (
@@ -168,7 +159,7 @@ export default function TrainingCategoriesPage() {
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openView(c)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
-                      <button onClick={() => { setDeleteId(c.id) }} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                      <button onClick={() => del.openDeleteModal(c.id, c.name)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -180,9 +171,7 @@ export default function TrainingCategoriesPage() {
 
       <Pagination total={filtered.length} page={safePage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(s) => { setPageSize(s); setPage(1) }} />
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Category" footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button onClick={handleDelete} className="bg-error hover:bg-error/90 text-white">Delete</Button></div>}>
-        <p className="text-sm text-text-muted">This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal open={del.showDeleteModal} onClose={del.closeDeleteModal} onConfirm={handleDelete} recordName={del.recordName} recordType={del.recordType} dependencies={del.dependencies} loading={del.loadingDeps || del.deleting} />
 
       <SlidePanel
         open={showForm}

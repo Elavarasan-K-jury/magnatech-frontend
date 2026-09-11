@@ -18,6 +18,8 @@ import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
@@ -67,7 +69,7 @@ export default function RouteCardPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'production', model: 'routecard', recordName: '', recordType: 'Route Card' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
@@ -347,11 +349,10 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!del.deleteTarget) return
     try {
-      await deleteRouteCard(deleteId)
+      await del.confirmDelete(async (id) => { await deleteRouteCard(id) })
       toast.success('Route card deleted')
-      setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete route card')
     }
@@ -427,7 +428,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(r.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                           <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -590,9 +591,16 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Route Card" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this route card? All operations will also be deleted.</p>
-      </Modal>
+      <DeleteConfirmModal
+        open={del.showDeleteModal}
+        onClose={del.closeDeleteModal}
+        onConfirm={handleDelete}
+        recordName={del.recordName}
+        recordType={del.recordType}
+        dependencies={del.dependencies}
+        loading={del.loadingDeps}
+        deleting={del.deleting}
+      />
 
       <DocumentViewer
         open={!!preview}

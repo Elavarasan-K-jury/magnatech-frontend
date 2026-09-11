@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
-import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { CascadingSearch } from '@/components/ui/CascadingSearch'
@@ -19,6 +18,8 @@ import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 
 interface LineForm {
   balloonNo: string
@@ -197,7 +198,7 @@ export default function QualityPlanPage() {
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const del = useDeleteConfirmation({ service: 'quality', model: 'qualityplan', recordName: '', recordType: 'Quality Plan' })
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [uploadError, setUploadError] = useState('')
@@ -424,13 +425,9 @@ export default function QualityPlanPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
-    try {
-      await deleteQualityPlan(deleteId)
-      setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
-    }
+    await del.confirmDelete(async (id) => {
+      await deleteQualityPlan(id)
+    })
   }
 
   const [page, setPage] = useState(1)
@@ -560,7 +557,7 @@ export default function QualityPlanPage() {
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => del.openDeleteModal(item.id, item.planId)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -744,9 +741,7 @@ export default function QualityPlanPage() {
         </div>
       )}
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Quality Plan" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this quality plan and all its inspection lines? This action cannot be undone.</p>
-      </Modal>
+      <DeleteConfirmModal open={del.showDeleteModal} onClose={del.closeDeleteModal} onConfirm={handleDelete} recordName={del.recordName} recordType={del.recordType} dependencies={del.dependencies} loading={del.loadingDeps || del.deleting} />
 
       {viewPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
