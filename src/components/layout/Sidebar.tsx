@@ -94,6 +94,7 @@ const trainingItems = [
 ]
 
 const settingsItems = [
+  { href: '/dashboard/settings/company', label: 'Company', icon: Building2, modulePrefix: 'SETTINGS_COMPANY', featureKey: '' },
   { href: '/dashboard/settings/name-configuration', label: 'Name Configuration', icon: Settings, modulePrefix: 'SETTINGS_NAME_CONFIG', featureKey: '' },
   { href: '/dashboard/settings/theme-configuration', label: 'Theme Configuration', icon: Settings, modulePrefix: 'SETTINGS_THEME', featureKey: '' },
   { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },

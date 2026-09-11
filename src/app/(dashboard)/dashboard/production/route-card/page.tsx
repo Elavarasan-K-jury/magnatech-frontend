@@ -75,8 +75,15 @@ export default function RouteCardPage() {
   const [pageSize, setPageSize] = useState(10)
 
   const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
+  const selectedProduct = products.find((p) => p.id === form.productId)
   const workOrderOpts = workOrders
-    .filter((w) => !routeCardWoIds.has(w.id) || (editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id))
+    .filter((w) => {
+      if (routeCardWoIds.has(w.id) && !(editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id)) return false
+      if (!form.productId) return true
+      if (w.productId === form.productId) return true
+      if (selectedProduct && w.productId === selectedProduct.productNo) return true
+      return false
+    })
     .map((w) => ({
       value: w.id,
       label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No product'}`,
@@ -119,7 +126,7 @@ export default function RouteCardPage() {
   }
 
   function handleProductChange(id: string) {
-    setForm((prev) => ({ ...prev, productId: id, lines: [] }))
+    setForm((prev) => ({ ...prev, productId: id, workOrderId: '', batchId: '', lines: [] }))
   }
 
   function addProcessLine(processId: string) {
@@ -143,13 +150,35 @@ export default function RouteCardPage() {
       fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
       toolList: p.toolList || '', toolIds: p.toolIds || [],
       machineAssigned: mapping?.machineName || p.machine || '',
-      alternateMachines: (mapping?.alternativeMachines || []).map((a) => a.name),
+      alternateMachines: [],
       setupTime: p.setupTime || '',
       machineTime: p.machineTime || '',
       ncProgram: p.ncProgram || '',
       operationImages: p.operationImages || [],
     }
     setForm((prev) => ({ ...prev, lines: [...prev.lines, line] }))
+  }
+
+  function getAltMachineOpts(line: LineForm) {
+    const mapping = processMachineMappings.find((m) => {
+      if (m.processDetailId === line.processId) return true
+      const p = processDetails.find((x) => x.id === line.processId)
+      if (!p) return false
+      if (m.operationDetail !== p.operationDetail) return false
+      if (m.productId === form.productId) return true
+      const curProduct = products.find((x) => x.id === form.productId)
+      if (curProduct && m.productId === curProduct.productNo) return true
+      return false
+    })
+    if (!mapping) return []
+    const opts: { value: string; label: string }[] = []
+    if (mapping.machineName) opts.push({ value: mapping.machineName, label: mapping.machineName })
+    if (mapping.alternativeMachines) {
+      mapping.alternativeMachines
+        .filter((a) => a.name && a.name !== mapping.machineName)
+        .forEach((a) => opts.push({ value: a.name, label: a.name }))
+    }
+    return opts
   }
 
   const tableRows = useMemo(() => {
@@ -466,15 +495,25 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                     <Input id={`line-op-${line.key}`} label="Operation Detail" placeholder="e.g. CNC Turning" value={line.operationDetail} disabled />
                     <div className="col-span-2">
                       <label className="block text-sm font-medium text-text-primary mb-1">Machine Assigned</label>
-                      {[line.machineAssigned, ...line.alternateMachines].filter(Boolean).length === 0 ? (
+                      {getAltMachineOpts(line).length === 0 ? (
                         <p className="text-sm text-text-muted">No machine mapped for this process</p>
+                      ) : mode !== 'view' ? (
+                        <Select id={`line-alt-${line.key}`} options={getAltMachineOpts(line)} value={line.machineAssigned || line.alternateMachines[0] || ''} onChange={(e) => {
+                          const val = e.target.value
+                          setForm((prev) => ({
+                            ...prev,
+                            lines: prev.lines.map((l) =>
+                              l.key === line.key ? { ...l, machineAssigned: val, alternateMachines: [] } : l
+                            ),
+                          }))
+                        }} />
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {line.machineAssigned && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-primary/10 text-primary font-medium">Main: {line.machineAssigned}</span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-primary/10 text-primary font-medium">{line.machineAssigned}</span>
                           )}
                           {line.alternateMachines.filter(Boolean).map((m, i) => (
-                            <span key={m + i} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-text-muted/10 text-text-muted">Alt {i + 1}: {m}</span>
+                            <span key={m + i} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-text-muted/10 text-text-muted">{m}</span>
                           ))}
                         </div>
                       )}

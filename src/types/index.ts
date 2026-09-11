@@ -1862,3 +1862,18 @@ export interface NotificationLog {
   sentAt: string | null
   createdAt: string
 }
+
+export interface Company {
+  id: string
+  name: string | null
+  address: string | null
+  pincode: string | null
+  state: string | null
+  country: string | null
+  logoUrl: string | null
+  gstNumber: string | null
+  email: string | null
+  phone: string | null
+  createdAt: string
+  updatedAt: string
+}

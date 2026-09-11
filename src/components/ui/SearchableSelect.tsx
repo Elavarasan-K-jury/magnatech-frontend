@@ -73,7 +73,7 @@ export function SearchableSelect({
             error ? 'border-error' : ''
           )}
           placeholder={placeholder}
-          value={open ? query : selected ? selected.label : ''}
+          value={open ? query : selected ? selected.label : value}
           disabled={disabled}
           onFocus={() => { setQuery(''); setOpen(true) }}
           onChange={(e) => { setQuery(e.target.value); setOpen(true) }}

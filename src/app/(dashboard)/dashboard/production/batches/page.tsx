@@ -86,10 +86,18 @@ export default function BatchesPage() {
     .filter((p) => p.status !== 'Inactive')
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
-  const workOrderOpts = workOrders.map((w) => ({
-    value: w.id,
-    label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No part'}${w.revision ? ` (Rev ${w.revision})` : ''}`,
-  }))
+  const workOrderOpts = workOrders
+    .filter((w) => {
+      if (!form.productId) return true
+      if (w.productId === form.productId) return true
+      const p = products.find((x) => x.id === form.productId)
+      if (p && w.productId === p.productNo) return true
+      return false
+    })
+    .map((w) => ({
+      value: w.id,
+      label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No part'}${w.revision ? ` (Rev ${w.revision})` : ''}`,
+    }))
 
   const filtered = batches.filter((b) => {
     const q = search.toLowerCase().trim()
@@ -190,7 +198,7 @@ export default function BatchesPage() {
 
   function handleProductChange(id: string) {
     const p = products.find((x) => x.id === id)
-    setForm((prev) => ({ ...prev, productId: id, productNo: p?.productNo || '', productName: p?.name || '' }))
+    setForm((prev) => ({ ...prev, productId: id, productNo: p?.productNo || '', productName: p?.name || '', workOrderId: '' }))
     if (errors.productId) { const n = { ...errors }; delete n.productId; setErrors(n) }
   }
 

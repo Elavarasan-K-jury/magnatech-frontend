@@ -15,6 +15,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import * as api from '@/lib/api'
+import { getCompany } from '@/lib/api'
 import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine, POTerm } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
@@ -29,6 +30,10 @@ interface FormData {
   supplierReference: string; supplierReferenceDate: string; currency: string
   selectedTermIds: string[]; lines: LineForm[]
   cgst: number | null; sgst: number | null; igst: number | null; totalPayableAmount: number | null
+  sameBillingShipping: boolean
+  shippingAddressLine1: string; shippingAddressLine2: string; shippingAddressLine3: string; shippingAddressLine4: string
+  shippingState: string; shippingStateCode: string; shippingGstin: string
+  deliveryNote: string; transportMode: string; paymentTerms: string
 }
 type Errors = Record<string, string>
 
@@ -45,6 +50,10 @@ const emptyForm: FormData = {
   supplierReference: '', supplierReferenceDate: '', currency: '',
   selectedTermIds: [], lines: [emptyLine()],
   cgst: null, sgst: null, igst: null, totalPayableAmount: null,
+  sameBillingShipping: true,
+  shippingAddressLine1: '', shippingAddressLine2: '', shippingAddressLine3: '', shippingAddressLine4: '',
+  shippingState: '', shippingStateCode: '', shippingGstin: '',
+  deliveryNote: '', transportMode: '', paymentTerms: '',
 }
 
 const currencies = [
@@ -59,9 +68,11 @@ export default function PurchaseOrderPage() {
   const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
+  const [companyData, setCompanyData] = useState<any>(null)
   useEffect(() => {
     fetchSuppliers(); fetchPurchaseOrders(); fetchParts()
     api.getPOTerms().then((res) => setPoTerms(res.data as unknown as POTerm[])).catch(() => {})
+    getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
@@ -145,6 +156,17 @@ export default function PurchaseOrderPage() {
       currency: po.currency || '',
       selectedTermIds: po.selectedTermIds || [],
       cgst: po.cgst ?? null, sgst: po.sgst ?? null, igst: po.igst ?? null, totalPayableAmount: po.totalPayableAmount ?? null,
+      sameBillingShipping: (po as any).sameBillingShipping ?? true,
+      shippingAddressLine1: (po as any).shippingAddressLine1 || '',
+      shippingAddressLine2: (po as any).shippingAddressLine2 || '',
+      shippingAddressLine3: (po as any).shippingAddressLine3 || '',
+      shippingAddressLine4: (po as any).shippingAddressLine4 || '',
+      shippingState: (po as any).shippingState || '',
+      shippingStateCode: (po as any).shippingStateCode || '',
+      shippingGstin: (po as any).shippingGstin || '',
+      deliveryNote: (po as any).deliveryNote || '',
+      transportMode: (po as any).transportMode || '',
+      paymentTerms: (po as any).paymentTerms || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
@@ -169,6 +191,17 @@ export default function PurchaseOrderPage() {
       currency: po.currency || '',
       selectedTermIds: po.selectedTermIds || [],
       cgst: po.cgst ?? null, sgst: po.sgst ?? null, igst: po.igst ?? null, totalPayableAmount: po.totalPayableAmount ?? null,
+      sameBillingShipping: (po as any).sameBillingShipping ?? true,
+      shippingAddressLine1: (po as any).shippingAddressLine1 || '',
+      shippingAddressLine2: (po as any).shippingAddressLine2 || '',
+      shippingAddressLine3: (po as any).shippingAddressLine3 || '',
+      shippingAddressLine4: (po as any).shippingAddressLine4 || '',
+      shippingState: (po as any).shippingState || '',
+      shippingStateCode: (po as any).shippingStateCode || '',
+      shippingGstin: (po as any).shippingGstin || '',
+      deliveryNote: (po as any).deliveryNote || '',
+      transportMode: (po as any).transportMode || '',
+      paymentTerms: (po as any).paymentTerms || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
@@ -195,6 +228,17 @@ export default function PurchaseOrderPage() {
       cgst: form.cgst ?? 0, sgst: form.sgst ?? 0, igst: form.igst ?? 0,
       totalPayableAmount: form.totalPayableAmount ?? 0,
       selectedTermIds: form.selectedTermIds,
+      sameBillingShipping: form.sameBillingShipping,
+      shippingAddressLine1: form.shippingAddressLine1 || null,
+      shippingAddressLine2: form.shippingAddressLine2 || null,
+      shippingAddressLine3: form.shippingAddressLine3 || null,
+      shippingAddressLine4: form.shippingAddressLine4 || null,
+      shippingState: form.shippingState || null,
+      shippingStateCode: form.shippingStateCode || null,
+      shippingGstin: form.shippingGstin || null,
+      deliveryNote: form.deliveryNote || null,
+      transportMode: form.transportMode || null,
+      paymentTerms: form.paymentTerms || null,
       ...(status ? { status } : {}),
     }
     const lines = form.lines.map((l) => ({
@@ -273,49 +317,222 @@ export default function PurchaseOrderPage() {
     }))
   }
 
+  function fmtClean(n: number): string {
+    const rounded = Math.round(n * 100) / 100
+    if (rounded === Math.floor(rounded)) return rounded.toLocaleString('en-IN')
+    return rounded.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  }
+
   function handlePrint(po: MaterialPurchaseOrder) {
     const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id)
     const terms = poTerms.filter((t) => (po.selectedTermIds || []).includes(t.id))
     const cur = po.currency || 'Rs'
+    const totalTaxable = lines.reduce((s, l) => s + (l.taxableAmount || 0), 0)
+    const cgstAmt = totalTaxable * ((po.cgst || 0) / 100)
+    const sgstAmt = totalTaxable * ((po.sgst || 0) / 100)
+    const igstAmt = totalTaxable * ((po.igst || 0) / 100)
+    const grandTotal = totalTaxable + cgstAmt + sgstAmt + igstAmt
+    const company = companyData
+    const coName = company?.name || 'YOUR COMPANY NAME'
+    const coAddr = company?.address || ''
+    const coState = company?.state || ''
+    const coStateCode = company?.state ? `(${company.state})` : ''
+    const coGstin = company?.gstNumber || ''
+    const coEmail = company?.email || ''
+    const coPhone = company?.phone || ''
+    const supplier = suppliers.find((s) => s.id === po.supplierId)
+    const supAddr = supplier?.addressLine1 || ''
+    const supAddr2 = supplier?.addressLine2 || ''
+    const supAddr3 = supplier?.addressLine3 || ''
+    const supAddr4 = supplier?.addressLine4 || ''
+    const supGstin = (supplier as any)?.gstinNo || ''
+    const supContact = supplier?.contactPerson1 || ''
+    const sameBilling = (form.sameBillingShipping ?? (po as any).sameBillingShipping) !== false
+    let shipAddr1 = '', shipAddr2 = '', shipAddr3 = '', shipAddr4 = '', shipState = '', shipStateCode = '', shipGstin = ''
+    if (sameBilling) {
+      shipAddr1 = supAddr; shipAddr2 = supAddr2; shipAddr3 = supAddr3; shipAddr4 = supAddr4
+      shipGstin = supGstin
+    } else {
+      shipAddr1 = (po as any).shippingAddressLine1 || form.shippingAddressLine1 || ''
+      shipAddr2 = (po as any).shippingAddressLine2 || form.shippingAddressLine2 || ''
+      shipAddr3 = (po as any).shippingAddressLine3 || form.shippingAddressLine3 || ''
+      shipAddr4 = (po as any).shippingAddressLine4 || form.shippingAddressLine4 || ''
+      shipState = (po as any).shippingState || form.shippingState || ''
+      shipStateCode = (po as any).shippingStateCode || form.shippingStateCode || ''
+      shipGstin = (po as any).shippingGstin || form.shippingGstin || ''
+    }
+    const deliveryNote = (po as any).deliveryNote || form.deliveryNote || ''
+    const transportMode = (po as any).transportMode || form.transportMode || 'Road Transport'
+    const paymentTermsText = (po as any).paymentTerms || form.paymentTerms || 'Net 30 Days'
+    const isInterState = (po.igst || 0) > 0
     const win = window.open('', '_blank')
     if (!win) return
     win.document.write(`<!DOCTYPE html><html><head><title>${po.poNumber}</title>
       <style>
-        body{font-family:Arial,sans-serif;margin:20px;color:#1a1a2e}
-        h1{font-size:20px;margin:0 0 4px}
-        .header{display:flex;justify-content:space-between;border-bottom:2px solid #1a1a2e;padding-bottom:10px;margin-bottom:16px}
-        .info{font-size:12px;color:#555}
-        .info span{display:block;margin:2px 0}
-        table{width:100%;border-collapse:collapse;font-size:11px;margin-top:10px}
-        th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}
-        th{background:#f0f0f5;font-weight:600}
+        @page{size:A4;margin:15mm}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:11px;color:#1a1a2e;line-height:1.5}
+        .page{padding:0 10px}
+        .company-header{text-align:left;border-bottom:2px solid #1a1a2e;padding-bottom:12px;margin-bottom:16px}
+        .company-header h1{font-size:18px;font-weight:700;letter-spacing:0.5px;margin-bottom:4px}
+        .company-header p{font-size:10px;color:#444;margin:1px 0}
+        .po-title{text-align:center;margin:12px 0;padding:8px 0;border-top:2px solid #1a1a2e;border-bottom:1px solid #ccc}
+        .po-title h2{font-size:16px;font-weight:700;letter-spacing:1px}
+        .po-title .subtitle{font-size:11px;color:#555;margin-top:2px}
+        .po-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 30px;margin:12px 0;padding:10px 12px;border:1px solid #ddd;border-radius:4px;background:#fafafa}
+        .po-meta .item{display:flex;gap:6px}
+        .po-meta .label{font-weight:600;min-width:110px;font-size:10px}
+        .po-meta .value{font-size:10px}
+        .addresses{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+        .addr-box{border:1px solid #ddd;border-radius:4px;padding:10px 12px}
+        .addr-box h4{font-size:10px;font-weight:700;text-transform:uppercase;color:#555;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee}
+        .addr-box .name{font-weight:700;font-size:11px;margin-bottom:2px}
+        .addr-box p{font-size:10px;color:#444;margin:1px 0}
+        table{width:100%;border-collapse:collapse;font-size:10px;margin-top:14px}
+        th{background:#1a1a2e;color:#fff;padding:6px 8px;text-align:left;font-weight:600;font-size:9.5px}
+        td{padding:6px 8px;border-bottom:1px solid #e0e0e0}
+        tr:nth-child(even){background:#f9f9fc}
         .right{text-align:right}
-        .total{font-weight:700;background:#f8f8fc}
-        .section{margin-top:16px}
-        .section h3{font-size:13px;margin:0 0 6px;color:#1a1a2e}
-        .terms{font-size:11px;color:#444}
-        .terms p{margin:3px 0}
-        @media print{body{margin:10px}}
+        .center{text-align:center}
+        .totals-section{margin-top:14px;display:flex;justify-content:flex-end}
+        .totals-box{width:320px;border:1px solid #ddd;border-radius:4px;padding:10px 12px}
+        .totals-box .row{display:flex;justify-content:space-between;padding:3px 0;font-size:10px}
+        .totals-box .row.total{border-top:2px solid #1a1a2e;margin-top:4px;padding-top:6px;font-weight:700;font-size:12px}
+        .amount-words{margin:10px 0;padding:8px 12px;border:1px solid #ddd;border-radius:4px;background:#fafafa;font-size:10px}
+        .amount-words span{font-weight:600}
+        .terms-section{margin-top:16px}
+        .terms-section h3{font-size:11px;font-weight:700;margin-bottom:6px;color:#1a1a2e;border-bottom:1px solid #ddd;padding-bottom:4px}
+        .terms-section ol{padding-left:16px;font-size:10px;color:#444}
+        .terms-section li{margin:3px 0}
+        .signatures{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:30px;padding-top:10px}
+        .sig-box{text-align:center;font-size:10px}
+        .sig-box .line{border-top:1px solid #333;margin-top:40px;padding-top:4px;font-weight:600}
+        .sig-box .role{color:#666;margin-top:2px}
+        .footer{margin-top:20px;text-align:center;font-size:9px;color:#888;border-top:1px solid #ddd;padding-top:6px}
+        @media print{body{margin:0}.page{padding:0}}
       </style></head><body>
-      <div class="header">
-        <div><h1>PURCHASE ORDER</h1><div class="info"><span>PO No: <b>${po.poNumber}</b></span><span>Date: ${po.date || '-'}</span></div></div>
-        <div style="text-align:right"><div class="info"><span>Supplier: <b>${po.supplierName}</b></span><span>Ref: ${po.supplierReference || '-'}</span><span>Currency: ${cur}</span></div></div>
-      </div>
-      <table>
-        <thead><tr><th>#</th><th>Part No</th><th>Description</th><th>Rev</th><th>Qty</th><th>Unit Price</th><th>Discount %</th><th class="right">Taxable</th></tr></thead>
-        <tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${l.partNumber}</td><td>${l.description || '-'}</td><td>${l.revision || '-'}</td><td>${l.quantity}</td><td class="right">${l.unitPrice != null ? Number(l.unitPrice).toFixed(2) : '-'}</td><td class="right">${l.discount != null && l.discount > 0 ? l.discount + '%' : '-'}</td><td class="right">${l.taxableAmount != null ? Number(l.taxableAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '-'}</td></tr>`).join('')}
-        <tr class="total"><td colspan="7" class="right">Total Taxable</td><td class="right">${lines.reduce((s, l) => s + (l.taxableAmount || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>
-        </tbody>
-      </table>
-      <div class="section"><h3>GST</h3>
-        <table style="width:auto;margin-top:4px">
-          ${po.cgst ? `<tr><td>CGST @ ${po.cgst}%</td><td class="right">${cur} ${(lines.reduce((s, l) => s + (l.taxableAmount || 0), 0) * (po.cgst / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>` : ''}
-          ${po.sgst ? `<tr><td>SGST @ ${po.sgst}%</td><td class="right">${cur} ${(lines.reduce((s, l) => s + (l.taxableAmount || 0), 0) * (po.sgst / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>` : ''}
-          ${po.igst ? `<tr><td>IGST @ ${po.igst}%</td><td class="right">${cur} ${(lines.reduce((s, l) => s + (l.taxableAmount || 0), 0) * (po.igst / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>` : ''}
-          <tr class="total"><td><b>Total Payable</b></td><td class="right"><b>${cur} ${Number(po.totalPayableAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b></td></tr>
+      <div class="page">
+        <div class="company-header">
+          <h1>${coName}</h1>
+          ${coAddr ? `<p>${coAddr}</p>` : ''}
+          ${coState ? `<p>State: ${coState} ${coStateCode ? `(State Code: ${coStateCode})` : ''}</p>` : ''}
+          ${coGstin ? `<p>GSTIN: ${coGstin}</p>` : ''}
+          ${coEmail ? `<p>Email: ${coEmail}</p>` : ''}
+          ${coPhone ? `<p>Phone: ${coPhone}</p>` : ''}
+        </div>
+
+        <div class="po-title">
+          <h2>PURCHASE ORDER</h2>
+          <div class="subtitle">${isInterState ? 'INTER-STATE' : 'INTRA-STATE'} PURCHASE ORDER</div>
+        </div>
+
+        <div class="po-meta">
+          <div class="item"><span class="label">PO Number:</span><span class="value"><b>${po.poNumber}</b></span></div>
+          <div class="item"><span class="label">PO Date:</span><span class="value">${po.date || '-'}</span></div>
+          <div class="item"><span class="label">Payment Terms:</span><span class="value">${paymentTermsText}</span></div>
+          <div class="item"><span class="label">Supplier Ref:</span><span class="value">${po.supplierReference || '-'}</span></div>
+          <div class="item"><span class="label">Delivery Date:</span><span class="value">${lines[0]?.requiredDate || '-'}</span></div>
+          <div class="item"><span class="label">Mode of Dispatch:</span><span class="value">${transportMode}</span></div>
+          <div class="item"><span class="label">Currency:</span><span class="value">${cur}</span></div>
+        </div>
+
+        <div class="addresses">
+          <div class="addr-box">
+            <h4>VENDOR DETAILS (ORIGIN)</h4>
+            <div class="name">${po.supplierName}</div>
+            ${supAddr ? `<p>${supAddr}</p>` : ''}
+            ${supAddr2 ? `<p>${supAddr2}</p>` : ''}
+            ${supAddr3 ? `<p>${supAddr3}</p>` : ''}
+            ${supAddr4 ? `<p>${supAddr4}</p>` : ''}
+            ${supGstin ? `<p>GSTIN: ${supGstin}</p>` : ''}
+            ${supContact ? `<p>Contact: ${supContact}</p>` : ''}
+          </div>
+          <div class="addr-box">
+            <h4>SHIP TO DETAILS (DESTINATION)</h4>
+            <div class="name">${sameBilling ? po.supplierName : (coName)}</div>
+            ${shipAddr1 ? `<p>${shipAddr1}</p>` : ''}
+            ${shipAddr2 ? `<p>${shipAddr2}</p>` : ''}
+            ${shipAddr3 ? `<p>${shipAddr3}</p>` : ''}
+            ${shipAddr4 ? `<p>${shipAddr4}</p>` : ''}
+            ${shipGstin ? `<p>GSTIN: ${shipGstin}</p>` : ''}
+            ${shipState ? `<p>State: ${shipState} ${shipStateCode ? `(State Code: ${shipStateCode})` : ''}</p>` : ''}
+            ${deliveryNote ? `<p style="margin-top:6px;font-style:italic">${deliveryNote}</p>` : ''}
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="center" style="width:35px">SNo</th>
+              <th>Item Description / HSN Code</th>
+              <th class="right" style="width:55px">Qty</th>
+              <th class="center" style="width:40px">Unit</th>
+              <th class="right" style="width:75px">Rate (${cur})</th>
+              <th class="right" style="width:85px">Taxable Val (${cur})</th>
+              ${isInterState ? `<th class="center" style="width:50px">IGST Rate</th><th class="right" style="width:80px">IGST Amt (${cur})</th>` : `<th class="center" style="width:50px">CGST Rate</th><th class="right" style="width:80px">CGST (${cur})</th><th class="center" style="width:50px">SGST Rate</th><th class="right" style="width:80px">SGST (${cur})</th>`}
+              <th class="right" style="width:90px">Total Line Val (${cur})</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lines.map((l, i) => {
+              const taxable = l.taxableAmount || 0
+              const igstR = isInterState ? (po.igst || 0) : 0
+              const cgstR = isInterState ? 0 : (po.cgst || 0)
+              const sgstR = isInterState ? 0 : (po.sgst || 0)
+              const igstA = taxable * igstR / 100
+              const cgstA = taxable * cgstR / 100
+              const sgstA = taxable * sgstR / 100
+              const lineTotal = taxable + igstA + cgstA + sgstA
+              return `<tr>
+                <td class="center">${i + 1}</td>
+                <td><b>${l.partNumber}</b>${l.description ? `<br/><span style="color:#555;font-size:9px">${l.description}</span>` : ''}${l.revision ? `<br/><span style="font-size:9px;color:#777">Revision: ${l.revision}</span>` : ''}</td>
+                <td class="right">${fmtQty(l.quantity)}</td>
+                <td class="center">Pcs</td>
+                <td class="right">${l.unitPrice != null ? fmtClean(Number(l.unitPrice)) : '-'}</td>
+                <td class="right">${fmtClean(taxable)}</td>
+                ${isInterState
+                  ? `<td class="center">${igstR > 0 ? igstR + '%' : '-'}</td><td class="right">${igstA > 0 ? fmtClean(igstA) : '-'}</td>`
+                  : `<td class="center">${cgstR > 0 ? cgstR + '%' : '-'}</td><td class="right">${cgstA > 0 ? fmtClean(cgstA) : '-'}</td><td class="center">${sgstR > 0 ? sgstR + '%' : '-'}</td><td class="right">${sgstA > 0 ? fmtClean(sgstA) : '-'}</td>`
+                }
+                <td class="right"><b>${fmtClean(lineTotal)}</b></td>
+              </tr>`
+            }).join('')}
+          </tbody>
         </table>
+
+        <div class="totals-section">
+          <div class="totals-box">
+            <div class="row"><span>Sub-Total (Taxable):</span><span>${cur} ${fmtClean(totalTaxable)}</span></div>
+            ${isInterState && igstAmt > 0 ? `<div class="row"><span>Integrated GST (IGST) @ ${po.igst}%:</span><span>${cur} ${fmtClean(igstAmt)}</span></div>` : ''}
+            ${!isInterState && cgstAmt > 0 ? `<div class="row"><span>CGST @ ${po.cgst}%:</span><span>${cur} ${fmtClean(cgstAmt)}</span></div>` : ''}
+            ${!isInterState && sgstAmt > 0 ? `<div class="row"><span>SGST @ ${po.sgst}%:</span><span>${cur} ${fmtClean(sgstAmt)}</span></div>` : ''}
+            <div class="row total"><span>Grand Total (${cur}):</span><span>${cur} ${fmtClean(grandTotal)}</span></div>
+          </div>
+        </div>
+
+        ${terms.length > 0 ? `
+        <div class="terms-section">
+          <h3>TERMS AND COMPLIANCE CONDITIONS</h3>
+          <ol>
+            ${terms.map((t) => `<li>${t.text}</li>`).join('')}
+          </ol>
+        </div>` : ''}
+
+        <div class="signatures">
+          <div class="sig-box">
+            <div class="line">Prepared By</div>
+            <div class="role">Procurement Officer</div>
+          </div>
+          <div class="sig-box">
+            <div class="line">Authorized Approver</div>
+            <div class="role">Director / Operations Lead</div>
+          </div>
+        </div>
+
+        <div class="footer">
+          Page 1 of 1 | ${isInterState ? 'Inter-State' : 'Intra-State'} Purchase Order (IGST Compliant) | Generated via ERP System
+        </div>
       </div>
-      ${terms.length > 0 ? `<div class="section"><h3>Terms & Conditions</h3><div class="terms">${terms.map((t, i) => `<p>${i + 1}. ${t.text}</p>`).join('')}</div></div>` : ''}
       </body></html>`)
     win.document.close()
     win.print()
@@ -504,6 +721,39 @@ export default function PurchaseOrderPage() {
               <Input id="poSuppRef" label="Supplier Reference" placeholder="e.g. REF-001" value={form.supplierReference} onChange={(e) => setVal('supplierReference', e.target.value)} />
               <Input id="poSuppRefDate" label="Supplier Reference Date" type="date" value={form.supplierReferenceDate} onChange={(e) => setVal('supplierReferenceDate', e.target.value)} />
               <Select id="poCurrency" label="Currency" options={currencies} placeholder="Select currency..." value={form.currency} onChange={(e) => setVal('currency', e.target.value)} />
+              <div className="col-span-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.sameBillingShipping}
+                    onChange={(e) => setVal('sameBillingShipping', e.target.checked)}
+                    className="w-4 h-4 accent-[var(--color-primary)]"
+                  />
+                  <span className="text-xs text-text-primary font-medium">Billing and Shipping address are same</span>
+                </label>
+              </div>
+              {!form.sameBillingShipping && (
+                <>
+                  <Input id="poShipAddr1" label="Shipping Address Line 1" placeholder="Address line 1" value={form.shippingAddressLine1} onChange={(e) => setVal('shippingAddressLine1', e.target.value)} />
+                  <Input id="poShipAddr2" label="Shipping Address Line 2" placeholder="Address line 2" value={form.shippingAddressLine2} onChange={(e) => setVal('shippingAddressLine2', e.target.value)} />
+                  <Input id="poShipAddr3" label="Shipping Address Line 3" placeholder="Address line 3" value={form.shippingAddressLine3} onChange={(e) => setVal('shippingAddressLine3', e.target.value)} />
+                  <Input id="poShipAddr4" label="Shipping Address Line 4" placeholder="Address line 4" value={form.shippingAddressLine4} onChange={(e) => setVal('shippingAddressLine4', e.target.value)} />
+                  <Input id="poShipState" label="State" placeholder="e.g. Karnataka" value={form.shippingState} onChange={(e) => setVal('shippingState', e.target.value)} />
+                  <Input id="poShipStateCode" label="State Code" placeholder="e.g. 29" value={form.shippingStateCode} onChange={(e) => setVal('shippingStateCode', e.target.value)} />
+                  <Input id="poShipGstin" label="GSTIN" placeholder="GSTIN number" value={form.shippingGstin} onChange={(e) => setVal('shippingGstin', e.target.value)} />
+                </>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Shipping & Delivery</h3>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Input id="poTransportMode" label="Mode of Dispatch" placeholder="e.g. Road Transport" value={form.transportMode} onChange={(e) => setVal('transportMode', e.target.value)} />
+              <Input id="poPaymentTerms" label="Payment Terms" placeholder="e.g. Net 30 Days" value={form.paymentTerms} onChange={(e) => setVal('paymentTerms', e.target.value)} />
+              <div className="col-span-2">
+                <Input id="poDeliveryNote" label="Delivery Note" placeholder="e.g. Notify Store Manager on arrival" value={form.deliveryNote} onChange={(e) => setVal('deliveryNote', e.target.value)} />
+              </div>
             </div>
           </div>
 

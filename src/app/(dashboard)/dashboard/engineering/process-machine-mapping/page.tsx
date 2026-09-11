@@ -222,18 +222,30 @@ export default function ProcessMachineMappingPage() {
   function handleProductChange(id: string) {
     const p = products.find((x) => x.id === id)
     const processes = processDetails.filter((pd) => pd.productId === id)
+    const existingMappings = processMachineMappings.filter((m) => m.productId === id || (p && m.productId === p.productNo))
     setForm((prev) => ({
       ...prev,
       productId: id,
       productNumber: p ? p.productNo : '',
       revision: p && p.revision ? p.revision : '',
       boxes: processes.length > 0
-        ? processes.map((pd) => ({
-            key: genKey(), processDetailId: pd.id,
-            operationDetail: pd.operationDetail,
-            machineName: '', machineId: '',
-            alternativeMachines: [],
-          }))
+        ? processes.map((pd) => {
+            const existing = existingMappings.find((m) => m.processDetailId === pd.id || m.operationDetail === pd.operationDetail)
+            if (existing) {
+              return {
+                key: genKey(), id: existing.id, processDetailId: pd.id,
+                operationDetail: pd.operationDetail,
+                machineName: existing.machineName, machineId: existing.machineId || '',
+                alternativeMachines: Array.isArray(existing.alternativeMachines) ? existing.alternativeMachines : [],
+              }
+            }
+            return {
+              key: genKey(), processDetailId: pd.id,
+              operationDetail: pd.operationDetail,
+              machineName: '', machineId: '',
+              alternativeMachines: [],
+            }
+          })
         : [],
     }))
     if (errors.productId) setErrors((prev) => { const n = { ...prev }; delete n.productId; return n })
