@@ -9,6 +9,8 @@ import { useMaterialStore } from '@/store/materialStore'
 import { useProductionStore } from '@/store/productionStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useQualityStore } from '@/store/qualityStore'
+import { getMaterialRequirements } from '@/lib/api'
+import type { MaterialRequirement } from '@/types'
 
 interface SearchHit {
   label: string
@@ -49,6 +51,7 @@ const MODULES: ModuleDef[] = [
   { key: 'rejection-return', label: 'Rejection Return', href: '/dashboard/material-management/rejection-return', icon: Search, section: 'Material Management', keywords: ['rejection', 'return', 'reject', 'rework'] },
   { key: 'route-card', label: 'Route Card', href: '/dashboard/production/route-card', icon: Search, section: 'Production', keywords: ['route card', 'routing', 'operation routing'] },
   { key: 'batches', label: 'Batches', href: '/dashboard/production/batches', icon: Search, section: 'Production', keywords: ['batch', 'batches', 'challan', 'heat code', 'batch series'] },
+  { key: 'material-requisition', label: 'Material Requisition', href: '/dashboard/production/material-requisition', icon: Package, section: 'Production', keywords: ['material requisition', 'requisition', 'mr', 'material requirement'] },
   { key: 'machine-schedule', label: 'Machine Schedule', href: '/dashboard/production/machine-schedule', icon: Search, section: 'Production', keywords: ['machine schedule', 'machine allocation', 'scheduling'] },
   { key: 'log-entry', label: 'Log Entry', href: '/dashboard/production/log-entry', icon: Search, section: 'Production', keywords: ['log entry', 'production log', 'operator log'] },
   { key: 'fixture-detail', label: 'Fixture Detail', href: '/dashboard/production/fixture-detail', icon: Search, section: 'Production', keywords: ['fixture', 'jig', 'tooling', 'fixture detail'] },
@@ -62,6 +65,8 @@ const MODULES: ModuleDef[] = [
   { key: 'incoming-inspection', label: 'Incoming Inspection', href: '/dashboard/quality/incoming-inspection', icon: Search, section: 'Quality', keywords: ['incoming inspection', 'receiving inspection'] },
   { key: 'inprocess-inspection', label: 'In-process Inspection', href: '/dashboard/quality/inprocess-inspection', icon: Search, section: 'Quality', keywords: ['in-process inspection', 'inprocess', 'process inspection'] },
   { key: 'final-inspection', label: 'Final Inspection', href: '/dashboard/quality/final-inspection', icon: Search, section: 'Quality', keywords: ['final inspection', 'final check', 'dispatch inspection'] },
+  { key: 'non-conformance', label: 'Non-Conformance', href: '/dashboard/quality/non-conformance', icon: Search, section: 'Quality', keywords: ['non-conformance', 'ncr', 'nc report', 'non conformance'] },
+  { key: 'customer-complaint', label: 'Customer Complaint', href: '/dashboard/quality/customer-complaint', icon: Search, section: 'Quality', keywords: ['customer complaint', 'complaint', 'feedback'] },
   { key: 'fai-report', label: 'FAI Report', href: '/dashboard/quality/fai-report', icon: Search, section: 'Quality', keywords: ['fai', 'first article', 'first article inspection'] },
   { key: 'dimension-report', label: 'Dimension Report', href: '/dashboard/quality/dimension-report', icon: Search, section: 'Quality', keywords: ['dimension', 'dimensional', 'measurement report'] },
   { key: 'instrument', label: 'Instrument', href: '/dashboard/quality/instrument', icon: Search, section: 'Quality', keywords: ['instrument', 'gauge', 'measuring instrument'] },
@@ -107,6 +112,11 @@ export function GlobalSearch() {
   const prod = useProductionStore()
   const maint = useMaintenanceStore()
   const quality = useQualityStore()
+  const [materialRequirements, setMaterialRequirements] = useState<MaterialRequirement[]>([])
+
+  useEffect(() => {
+    getMaterialRequirements().then((res) => setMaterialRequirements(res.data)).catch(() => {})
+  }, [])
 
   const results = useMemo(() => {
     if (!query.trim()) return []
@@ -259,6 +269,12 @@ export function GlobalSearch() {
       }
     })
 
+    materialRequirements.forEach((mr) => {
+      if (matchField(mr.mrNumber, []) || matchField(mr.workOrderBatchNumber, []) || matchField(mr.componentPartNo, []) || matchField(mr.componentPartName, []) || matchField(mr.productPartNo, []) || matchDate(mr.createdAt)) {
+        pushIf({ label: mr.mrNumber || `MR-${mr.id.slice(0, 8)}`, subtitle: `WO: ${mr.workOrderBatchNumber || ''} | Part: ${mr.componentPartNo}${mr.createdAt ? ` | ${formatDate(mr.createdAt)}` : ''}`, href: '/dashboard/production/material-requisition', category: 'Production', type: 'record' })
+      }
+    })
+
     prod.routeCards.forEach((rc) => {
       if (matchField(rc.routeCardNo, []) || matchField(rc.workOrderBatchNumber, []) || matchField(rc.partNumberName, []) || matchDate(rc.dateCreated)) {
         pushIf({ label: rc.routeCardNo, subtitle: `${rc.partNumberName || ''}${rc.workOrderBatchNumber ? ` | Batch: ${rc.workOrderBatchNumber}` : ''}`, href: '/dashboard/production/route-card', category: 'Production', type: 'record' })
@@ -346,6 +362,16 @@ export function GlobalSearch() {
         pushIf({ label: c.calibrationId, subtitle: `${c.instrumentName}${c.nextDueDate ? ` | Due: ${formatDate(c.nextDueDate)}` : ''}`, href: '/dashboard/quality/calibration-plan', category: 'Quality', type: 'record' })
       }
     })
+    quality.nonConformanceReports.forEach((ncr) => {
+      if (matchField(ncr.ncNumber, []) || matchField(ncr.partNumber, []) || matchField(ncr.partName, []) || matchField(ncr.batchNumber, []) || matchField(ncr.description, []) || matchDate(ncr.createdAt)) {
+        pushIf({ label: ncr.ncNumber, subtitle: `${ncr.partNumber || ''}${ncr.batchNumber ? ` | Batch: ${ncr.batchNumber}` : ''}${ncr.severity ? ` | ${ncr.severity}` : ''}`, href: '/dashboard/quality/non-conformance', category: 'Quality', type: 'record' })
+      }
+    })
+    quality.customerComplaints.forEach((cc) => {
+      if (matchField(cc.complaintNumber, []) || matchField(cc.customerName, []) || matchField(cc.partNumber, []) || matchField(cc.partName, []) || matchField(cc.description, []) || matchDate(cc.complaintDate) || matchDate(cc.createdAt)) {
+        pushIf({ label: cc.complaintNumber, subtitle: `${cc.customerName || ''} - ${cc.partNumber}${cc.complaintDate ? ` | ${formatDate(cc.complaintDate)}` : ''}`, href: '/dashboard/quality/customer-complaint', category: 'Quality', type: 'record' })
+      }
+    })
 
     const seen = new Set<string>()
     const deduped: SearchHit[] = []
@@ -354,7 +380,7 @@ export function GlobalSearch() {
       if (!seen.has(key)) { seen.add(key); deduped.push(h) }
     })
     return deduped.slice(0, 40)
-  }, [query, sales, eng, mat])
+  }, [query, sales, eng, mat, prod, maint, quality, materialRequirements])
 
   useEffect(() => { setFocusedIdx(0) }, [results.length])
 
