@@ -70,7 +70,7 @@ export default function ProductDetailPage() {
   const [fileError, setFileError] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [activeTab, setActiveTab] = useState<'received' | 'not_received'>('received')
+  const [activeTab, setActiveTab] = useState<'received' | 'not_received' | 'all'>('received')
 
   const orderReceivedProductIds = useMemo(() => {
     const ids = new Set<string>()
@@ -97,9 +97,11 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     const q = search.toLowerCase().trim()
     return products.filter(
       (p) => {
-        const matchesTab = activeTab === 'received'
-          ? orderReceivedProductIds.has(p.id)
-          : !orderReceivedProductIds.has(p.id)
+        const matchesTab = activeTab === 'all'
+          ? true
+          : activeTab === 'received'
+            ? orderReceivedProductIds.has(p.id)
+            : !orderReceivedProductIds.has(p.id)
         return matchesTab &&
           inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
           (!approvalFilter || p.approvalStatus === approvalFilter) &&
@@ -384,6 +386,19 @@ function openView(item: ProductDetail) {
               Not Received
               <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-warning/10 text-warning text-[10px]">
                 {products.filter((p) => !orderReceivedProductIds.has(p.id)).length}
+              </span>
+            </button>
+            <button
+              onClick={() => { setActiveTab('all'); setPage(1) }}
+              className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
+                activeTab === 'all'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-text-muted hover:text-text-primary'
+              }`}
+            >
+              All
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-surface-muted text-text-muted text-[10px]">
+                {products.length}
               </span>
             </button>
           </div>
