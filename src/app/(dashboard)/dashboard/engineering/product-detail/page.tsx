@@ -151,6 +151,25 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     setShowForm(true)
   }
 
+  function openAddRevision(item: ProductDetail) {
+    setForm({
+      productNo: item.productNo, name: item.name, revision: '',
+      drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
+      processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
+      approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
+      drawingFileUrl: item.drawingFileUrl || '', drawingFileName: item.drawingFileName || '',
+      processSheetFileUrl: item.processSheetFileUrl || '', processSheetFileName: item.processSheetFileName || '',
+      rmWeight: item.rmWeight != null ? String(item.rmWeight) : '',
+      finishedGoodsWeight: item.finishedGoodsWeight != null ? String(item.finishedGoodsWeight) : '',
+      scrapWeight: item.scrapWeight != null ? String(item.scrapWeight) : '',
+    })
+    setErrors({})
+    setEditId(null)
+    setViewItem(null)
+    setMode('create')
+    setShowForm(true)
+  }
+
   function openEdit(item: ProductDetail) {
     setForm({
       productNo: item.productNo, name: item.name, revision: item.revision || '',
@@ -497,9 +516,10 @@ function openView(item: ProductDetail) {
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
-                                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => del.openDeleteModal(item.id, item.productNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openAddRevision(item)} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover" title="Add Revision"><Plus className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => del.openDeleteModal(item.id, item.productNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                                         </div>
                                       </td>
                                     </tr>
