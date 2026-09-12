@@ -11,11 +11,12 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
-import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText, Printer } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { ProductDetail } from '@/types'
@@ -177,6 +178,89 @@ function openView(item: ProductDetail) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to approve product')
     }
   }
+  function handlePrint() {
+    const companyStr = localStorage.getItem('erp_company')
+    const company = companyStr ? JSON.parse(companyStr) : null
+    const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
+    const fmtWt = (v: number | null | undefined) => v != null ? `${v} kg` : '-'
+
+    const rows = groups.flatMap((g) =>
+      g.items.map((item) => `
+        <tr class="border-b border-gray-200">
+          <td class="px-3 py-2 font-medium text-gray-900">${g.productNo}</td>
+          <td class="px-3 py-2 text-gray-700">${item.name}</td>
+          <td class="px-3 py-2 text-gray-700">Rev ${item.revision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.drawingNo || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.drawingRevision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.processSheet || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.processSheetRevision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${fmtWt(item.rmWeight)}</td>
+          <td class="px-3 py-2 text-gray-700">${fmtWt(item.finishedGoodsWeight)}</td>
+          <td class="px-3 py-2 text-gray-700">${fmtWt(item.scrapWeight)}</td>
+          <td class="px-3 py-2">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium ${item.approvalStatus === 'Approved' ? 'bg-green-100 text-green-700' : item.approvalStatus === 'Closed' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}">${item.approvalStatus || 'Pending'}</span>
+          </td>
+          <td class="px-3 py-2">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-medium ${item.status === 'Inactive' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}">${item.status || 'Active'}</span>
+          </td>
+          <td class="px-3 py-2 text-gray-500 whitespace-nowrap">${fmtDate(item.createdAt)}</td>
+        </tr>
+      `).join('')
+    ).join('')
+
+    const printHtml = `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Product Detail Report</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #1a1a2e; background: #fff; padding: 24px; }
+  @page { size: A4 landscape; margin: 12mm; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #b8860b; }
+  .company { font-size: 18px; font-weight: 700; color: #0f172a; }
+  .company-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
+  .report-title { text-align: right; }
+  .report-title h1 { font-size: 16px; font-weight: 700; color: #0f172a; }
+  .report-title p { font-size: 10px; color: #64748b; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #0f172a; color: #fff; padding: 6px 10px; text-align: left; font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+  td { padding: 5px 10px; font-size: 10px; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; }
+  @media print { body { padding: 0; } .no-print { display: none !important; } }
+</style>
+</head><body>
+  <div class="no-print" style="text-align:right;margin-bottom:12px">
+    <button onclick="window.print()" style="background:#0f172a;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Print / Save PDF</button>
+    <button onclick="window.close()" style="background:#e2e8f0;color:#0f172a;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
+  </div>
+  <div class="header">
+    <div>
+      <div class="company">${company?.companyName || 'Aerospace ERP'}</div>
+      <div class="company-sub">${company?.addressLine1 || ''}${company?.city ? ', ' + company.city : ''}${company?.state ? ', ' + company.state : ''}${company?.pincode ? ' - ' + company.pincode : ''}</div>
+      <div class="company-sub">GSTIN: ${company?.gstin || '-'} | Phone: ${company?.phoneNo || '-'}</div>
+    </div>
+    <div class="report-title">
+      <h1>Product Detail Report</h1>
+      <p>Generated: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+      <p>Total: ${filtered.length} record${filtered.length !== 1 ? 's' : ''}</p>
+    </div>
+  </div>
+  <table>
+    <thead><tr>
+      <th>Product No</th><th>Product Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Process Sheet</th><th>PS Rev</th><th>RM Weight</th><th>FG Weight</th><th>Scrap Weight</th><th>Approval</th><th>Status</th><th>Created</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="footer">
+    <span>Product Detail Report — ${company?.companyName || 'Aerospace ERP'}</span>
+    <span>Page 1 of 1</span>
+  </div>
+</body></html>`
+
+    const w = window.open('', '_blank')
+    if (w) { w.document.write(printHtml); w.document.close() }
+  }
+
   async function handleSave() {
     const e = validate()
     setErrors(e)
@@ -241,7 +325,10 @@ function openView(item: ProductDetail) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('product_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Product master data</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export</Button>
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
