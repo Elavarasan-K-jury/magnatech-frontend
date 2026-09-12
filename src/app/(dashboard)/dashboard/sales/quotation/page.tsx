@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Badge } from '@/components/ui/Badge'
 import { useSalesStore } from '@/store/salesStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, Minus, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -47,7 +48,8 @@ function todayStr() {
 
 export default function QuotationPage() {
   const { quotations, addQuotation, updateQuotation, deleteQuotation, customers, fetchCustomers, fetchQuotations } = useSalesStore()
-  useEffect(() => { fetchCustomers(); fetchQuotations() }, [])
+  const { products, fetchProducts } = useEngineeringStore()
+  useEffect(() => { fetchCustomers(); fetchQuotations(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
@@ -64,6 +66,58 @@ export default function QuotationPage() {
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
+
+  const productOpts = useMemo(() => {
+    return products
+      .filter((p) => p.status !== 'Inactive')
+      .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+  }, [products])
+
+  function handleProductChange(key: number, productId: string) {
+    const product = products.find((p) => p.id === productId)
+    if (product) {
+      setLine(key, {
+        productId: product.id,
+        productNoName: `${product.productNo} - ${product.name}`,
+        revision: product.revision || '',
+      })
+    } else {
+      setLine(key, { productId: '', productNoName: '', revision: '' })
+    }
+  }
+
+  function handleRevisionChange(key: number, revision: string) {
+    const line = form.lines.find((l) => l._key === key)
+    if (!line?.productId) {
+      setLine(key, { revision })
+      return
+    }
+    const product = products.find((p) => p.id === line.productId)
+    if (product) {
+      const allRevisions = revisionsByProduct.get(line.productId) || []
+      const inactiveRevision = allRevisions.find(
+        (r) => r.revision.toLowerCase() === revision.toLowerCase() && r.status === 'Inactive'
+      )
+      if (inactiveRevision) {
+        setShowInactiveRevisionModal({ productName: product.productNo, revision: inactiveRevision.revision })
+        return
+      }
+    }
+    setLine(key, { revision })
+  }
+
+  const revisionsByProduct = useMemo(() => {
+    const map = new Map<string, { revision: string; status: string }[]>()
+    products.forEach((p) => {
+      if (!p.revision) return
+      const existing = map.get(p.id) || []
+      existing.push({ revision: p.revision, status: p.status || 'Active' })
+      map.set(p.id, existing)
+    })
+    return map
+  }, [products])
+
+  const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -348,8 +402,22 @@ export default function QuotationPage() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                    <Input id={`quoLinePart-${line._key}`} label="Product Number / Name *" placeholder="e.g. PRD-001 / iPhone" value={line.productNoName} onChange={(e) => setLine(line._key, { productNoName: e.target.value })} />
-                    <Input id={`quoLineRev-${line._key}`} label="Revision" placeholder="e.g. Rev A" value={line.revision || ''} onChange={(e) => setLine(line._key, { revision: e.target.value })} />
+                    <SearchableSelect
+                      id={`quoLinePart-${line._key}`}
+                      label="Product *"
+                      placeholder="Search & select product..."
+                      options={productOpts}
+                      value={line.productId || ''}
+                      onChange={(v) => handleProductChange(line._key, v)}
+                      maxResults={20}
+                    />
+                    <Input
+                      id={`quoLineRev-${line._key}`}
+                      label="Revision"
+                      placeholder="e.g. Rev A"
+                      value={line.revision || ''}
+                      onChange={(e) => handleRevisionChange(line._key, e.target.value)}
+                    />
                     <Input id={`quoLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLineLead-${line._key}`} label="Lead Time" placeholder="e.g. 4 weeks" value={line.leadTime} onChange={(e) => setLine(line._key, { leadTime: e.target.value })} />
@@ -375,6 +443,24 @@ export default function QuotationPage() {
         dependencies={del.dependencies}
         loading={del.loadingDeps}
       />
+
+      <Modal
+        open={showInactiveRevisionModal !== null}
+        onClose={() => setShowInactiveRevisionModal(null)}
+        title="Inactive Revision"
+        footer={
+          <Button onClick={() => setShowInactiveRevisionModal(null)}>OK</Button>
+        }
+      >
+        <div className="space-y-2">
+          <p className="text-sm text-text-primary">
+            Revision <strong>{showInactiveRevisionModal?.revision}</strong> for product <strong>{showInactiveRevisionModal?.productName}</strong> is <span className="text-error font-semibold">inactive</span>.
+          </p>
+          <p className="text-xs text-text-muted">
+            You cannot use an inactive revision. Please select an active revision or contact your administrator to reactivate this revision in Product Detail.
+          </p>
+        </div>
+      </Modal>
     </div>
   )
 }

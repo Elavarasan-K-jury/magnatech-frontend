@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useSalesStore } from '@/store/salesStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
@@ -46,9 +47,11 @@ const approvalStatusOpts = [
 export default function ProductDetailPage() {
   const { getName } = useFeatureNames()
   const { products, addProduct, updateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
+  const { quotations, fetchQuotations } = useSalesStore()
   const [companyData, setCompanyData] = useState<any>(null)
   useEffect(() => {
     fetchProducts()
+    fetchQuotations()
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
@@ -67,6 +70,17 @@ export default function ProductDetailPage() {
   const [fileError, setFileError] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [activeTab, setActiveTab] = useState<'received' | 'not_received'>('received')
+
+  const orderReceivedProductIds = useMemo(() => {
+    const ids = new Set<string>()
+    quotations.forEach((q) => {
+      (q.lines || []).forEach((l: any) => {
+        if (l.orderReceived === true && l.productId) ids.add(l.productId)
+      })
+    })
+    return ids
+  }, [quotations])
 
 async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     setFileError('')
@@ -82,16 +96,21 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     return products.filter(
-      (p) =>
-        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
-        (!approvalFilter || p.approvalStatus === approvalFilter) &&
-        (!q ||
-          p.productNo.toLowerCase().includes(q) ||
-          p.name.toLowerCase().includes(q) ||
-          (p.drawingNo || '').toLowerCase().includes(q) ||
-          (p.processSheet || '').toLowerCase().includes(q))
+      (p) => {
+        const matchesTab = activeTab === 'received'
+          ? orderReceivedProductIds.has(p.id)
+          : !orderReceivedProductIds.has(p.id)
+        return matchesTab &&
+          inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+          (!approvalFilter || p.approvalStatus === approvalFilter) &&
+          (!q ||
+            p.productNo.toLowerCase().includes(q) ||
+            p.name.toLowerCase().includes(q) ||
+            (p.drawingNo || '').toLowerCase().includes(q) ||
+            (p.processSheet || '').toLowerCase().includes(q))
+      }
     )
-  }, [products, search, dateFrom, dateTo, fyStart, fyEnd, approvalFilter])
+  }, [products, search, dateFrom, dateTo, fyStart, fyEnd, approvalFilter, activeTab, orderReceivedProductIds])
 
   const groups = useMemo(() => {
     const map = new Map<string, ProductDetail[]>()
@@ -339,6 +358,36 @@ function openView(item: ProductDetail) {
             </div>
           </div>
         </CardHeader>
+        <div className="border-b border-border px-4">
+          <div className="flex gap-0">
+            <button
+              onClick={() => { setActiveTab('received'); setPage(1) }}
+              className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
+                activeTab === 'received'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Order Received
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-success/10 text-success text-[10px]">
+                {products.filter((p) => orderReceivedProductIds.has(p.id)).length}
+              </span>
+            </button>
+            <button
+              onClick={() => { setActiveTab('not_received'); setPage(1) }}
+              className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors ${
+                activeTab === 'not_received'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-text-muted hover:text-text-primary'
+              }`}
+            >
+              Not Received
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-warning/10 text-warning text-[10px]">
+                {products.filter((p) => !orderReceivedProductIds.has(p.id)).length}
+              </span>
+            </button>
+          </div>
+        </div>
         <CardContent>
           <FilterBar
             searchPlaceholder="Search products..."

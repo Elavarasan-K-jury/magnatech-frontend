@@ -57,10 +57,10 @@ export default function RouteCardPage() {
   const { getName } = useFeatureNames()
   const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
   const { products, processDetails, processMachineMappings, fetchProducts, fetchProcessDetails, fetchProcessMachineMappings } = useEngineeringStore()
-  const { workOrders, fetchWorkOrders } = useSalesStore()
+  const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
-  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails() }, [])
+  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails(); fetchQuotations() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -92,8 +92,18 @@ export default function RouteCardPage() {
       value: w.id,
       label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No product'}`,
     }))
+  const orderReceivedProductIds = useMemo(() => {
+    const ids = new Set<string>()
+    quotations.forEach((q) => {
+      (q.lines || []).forEach((l: any) => {
+        if (l.orderReceived === true && l.productId) ids.add(l.productId)
+      })
+    })
+    return ids
+  }, [quotations])
+
   const productOpts = products
-    .filter((p) => p.status !== 'Inactive')
+    .filter((p) => p.status !== 'Inactive' && orderReceivedProductIds.has(p.id))
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)

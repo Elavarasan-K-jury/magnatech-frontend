@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
@@ -69,6 +70,39 @@ export default function CustomerOrderPage() {
   const [errors, setErrors] = useState<Errors>({})
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
+
+  const revisionsByProduct = useMemo(() => {
+    const map = new Map<string, { revision: string; status: string }[]>()
+    products.forEach((p) => {
+      if (!p.revision) return
+      const existing = map.get(p.id) || []
+      existing.push({ revision: p.revision, status: p.status || 'Active' })
+      map.set(p.id, existing)
+    })
+    return map
+  }, [products])
+
+  const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
+
+  function handleRevisionChange(key: number, revision: string) {
+    const line = form.lines.find((l) => l._key === key)
+    if (!line?.productId) {
+      setLine(key, { revision })
+      return
+    }
+    const product = products.find((p) => p.id === line.productId)
+    if (product) {
+      const allRevisions = revisionsByProduct.get(line.productId) || []
+      const inactiveRevision = allRevisions.find(
+        (r) => r.revision.toLowerCase() === revision.toLowerCase() && r.status === 'Inactive'
+      )
+      if (inactiveRevision) {
+        setShowInactiveRevisionModal({ productName: product.productNo, revision: inactiveRevision.revision })
+        return
+      }
+    }
+    setLine(key, { revision })
+  }
 
   const alreadyOrderedProducts = useMemo(() => {
     if (!form.quotationReference) return new Set<string>()
@@ -426,9 +460,16 @@ export default function CustomerOrderPage() {
                         <label className="text-[11px] font-medium text-text-muted block mb-1">Product *</label>
                         <div className="w-full rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-text-primary">
                           {line.productNoName || <span className="text-text-muted">Auto-filled from quotation</span>}
-                          {line.revision && <span className="ml-2 text-text-muted">(Rev {line.revision})</span>}
                         </div>
                       </div>
+                      <Input
+                        id={`coLineRev-${line._key}`}
+                        label="Revision"
+                        placeholder="e.g. Rev A"
+                        value={line.revision || ''}
+                        onChange={(e) => handleRevisionChange(line._key, e.target.value)}
+                        disabled={mode === 'view'}
+                      />
                       <Input id={`coLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 50" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} disabled={mode === 'view'} />
                       <Input id={`coLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 25.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} disabled={mode === 'view'} />
                       <Input id={`coLineOrderQty-${line._key}`} label="Order Quantity" type="number" placeholder="e.g. 50" value={line.orderQuantity ?? ''} onChange={(e) => { const v = e.target.value ? parseFloat(e.target.value) : null; setLine(line._key, { orderQuantity: v, agreedQuantity: v }) }} disabled={mode === 'view'} />
@@ -466,6 +507,24 @@ export default function CustomerOrderPage() {
         dependencies={del.dependencies}
         loading={del.loadingDeps}
       />
+
+      <Modal
+        open={showInactiveRevisionModal !== null}
+        onClose={() => setShowInactiveRevisionModal(null)}
+        title="Inactive Revision"
+        footer={
+          <Button onClick={() => setShowInactiveRevisionModal(null)}>OK</Button>
+        }
+      >
+        <div className="space-y-2">
+          <p className="text-sm text-text-primary">
+            Revision <strong>{showInactiveRevisionModal?.revision}</strong> for product <strong>{showInactiveRevisionModal?.productName}</strong> is <span className="text-error font-semibold">inactive</span>.
+          </p>
+          <p className="text-xs text-text-muted">
+            You cannot use an inactive revision. Please select an active revision or contact your administrator to reactivate this revision in Product Detail.
+          </p>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -68,8 +68,8 @@ export default function BatchesPage() {
   const { getName } = useFeatureNames()
   const { batches, fetchBatches, addBatch, updateBatch, deleteBatch } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
-  const { workOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders() }, [])
+  const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
+  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchQuotations() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -84,8 +84,18 @@ export default function BatchesPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
+  const orderReceivedProductIds = useMemo(() => {
+    const ids = new Set<string>()
+    quotations.forEach((q) => {
+      (q.lines || []).forEach((l: any) => {
+        if (l.orderReceived === true && l.productId) ids.add(l.productId)
+      })
+    })
+    return ids
+  }, [quotations])
+
   const productOpts = products
-    .filter((p) => p.status !== 'Inactive')
+    .filter((p) => p.status !== 'Inactive' && orderReceivedProductIds.has(p.id))
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
   const selectedProductObj = products.find((p) => p.id === form.productId)
