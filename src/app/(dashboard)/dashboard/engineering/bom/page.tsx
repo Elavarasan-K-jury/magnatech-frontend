@@ -65,7 +65,11 @@ const units = [
 export default function BOMPage() {
   const { getName } = useFeatureNames()
   const { products, parts, boms, addBOM, updateBOM, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
-  useEffect(() => { fetchProducts(); fetchParts(); fetchBoms() }, [])
+  const [companyData, setCompanyData] = useState<any>(null)
+  useEffect(() => {
+    fetchProducts(); fetchParts(); fetchBoms()
+    getCompany().then((c) => setCompanyData(c)).catch(() => {})
+  }, [])
   const [requirements, setRequirements] = useState<MaterialRequirement[]>([])
   useEffect(() => {
     getMaterialRequirements()
@@ -222,9 +226,9 @@ export default function BOMPage() {
   }
 
   function handlePrint() {
-    const companyStr = localStorage.getItem('erp_company')
-    const company = companyStr ? JSON.parse(companyStr) : null
+    const c = companyData
     const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
+    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
     const rows = groups.flatMap((g) =>
       g.items.map((item) => {
@@ -271,10 +275,14 @@ export default function BOMPage() {
     <button onclick="window.close()" style="background:#e2e8f0;color:#0f172a;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
   </div>
   <div class="header">
-    <div>
-      <div class="company">${company?.companyName || 'Aerospace ERP'}</div>
-      <div class="company-sub">${company?.addressLine1 || ''}${company?.city ? ', ' + company.city : ''}${company?.state ? ', ' + company.state : ''}${company?.pincode ? ' - ' + company.pincode : ''}</div>
-      <div class="company-sub">GSTIN: ${company?.gstin || '-'} | Phone: ${company?.phoneNo || '-'}</div>
+    <div style="display:flex;align-items:center">
+      ${logoTag}
+      <div>
+        <div class="company">${c?.name || 'Aerospace ERP'}</div>
+        <div class="company-sub">${c?.address || ''}${c?.pincode ? ' - ' + c.pincode : ''}</div>
+        <div class="company-sub">${c?.state || ''}${c?.country ? ', ' + c.country : ''}</div>
+        <div class="company-sub">GSTIN: ${c?.gstNumber || '-'} | Phone: ${c?.phone || '-'}</div>
+      </div>
     </div>
     <div class="report-title">
       <h1>Bill of Materials Report</h1>
@@ -289,7 +297,7 @@ export default function BOMPage() {
     <tbody>${rows}</tbody>
   </table>
   <div class="footer">
-    <span>Bill of Materials Report — ${company?.companyName || 'Aerospace ERP'}</span>
+    <span>Bill of Materials Report — ${c?.name || 'Aerospace ERP'}</span>
     <span>Page 1 of 1</span>
   </div>
 </body></html>`

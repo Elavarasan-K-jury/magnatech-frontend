@@ -46,7 +46,11 @@ const approvalStatusOpts = [
 export default function ProductDetailPage() {
   const { getName } = useFeatureNames()
   const { products, addProduct, updateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
-  useEffect(() => { fetchProducts() }, [])
+  const [companyData, setCompanyData] = useState<any>(null)
+  useEffect(() => {
+    fetchProducts()
+    getCompany().then((c) => setCompanyData(c)).catch(() => {})
+  }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -179,10 +183,10 @@ function openView(item: ProductDetail) {
     }
   }
   function handlePrint() {
-    const companyStr = localStorage.getItem('erp_company')
-    const company = companyStr ? JSON.parse(companyStr) : null
+    const c = companyData
     const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
     const fmtWt = (v: number | null | undefined) => v != null ? `${v} kg` : '-'
+    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
     const rows = groups.flatMap((g) =>
       g.items.map((item) => `
@@ -233,11 +237,15 @@ function openView(item: ProductDetail) {
     <button onclick="window.print()" style="background:#0f172a;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Print / Save PDF</button>
     <button onclick="window.close()" style="background:#e2e8f0;color:#0f172a;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
   </div>
-  <div class="header">
-    <div>
-      <div class="company">${company?.companyName || 'Aerospace ERP'}</div>
-      <div class="company-sub">${company?.addressLine1 || ''}${company?.city ? ', ' + company.city : ''}${company?.state ? ', ' + company.state : ''}${company?.pincode ? ' - ' + company.pincode : ''}</div>
-      <div class="company-sub">GSTIN: ${company?.gstin || '-'} | Phone: ${company?.phoneNo || '-'}</div>
+    <div class="header">
+    <div style="display:flex;align-items:center">
+      ${logoTag}
+      <div>
+        <div class="company">${c?.name || 'Aerospace ERP'}</div>
+        <div class="company-sub">${c?.address || ''}${c?.pincode ? ' - ' + c.pincode : ''}</div>
+        <div class="company-sub">${c?.state || ''}${c?.country ? ', ' + c.country : ''}</div>
+        <div class="company-sub">GSTIN: ${c?.gstNumber || '-'} | Phone: ${c?.phone || '-'}</div>
+      </div>
     </div>
     <div class="report-title">
       <h1>Product Detail Report</h1>
@@ -252,7 +260,7 @@ function openView(item: ProductDetail) {
     <tbody>${rows}</tbody>
   </table>
   <div class="footer">
-    <span>Product Detail Report — ${company?.companyName || 'Aerospace ERP'}</span>
+    <span>Product Detail Report — ${c?.name || 'Aerospace ERP'}</span>
     <span>Page 1 of 1</span>
   </div>
 </body></html>`
