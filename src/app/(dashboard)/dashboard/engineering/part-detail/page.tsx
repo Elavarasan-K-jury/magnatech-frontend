@@ -9,10 +9,11 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { toast } from '@/components/ui/Toast'
 import { useEngineeringStore } from '@/store/engineeringStore'
-import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, Printer } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { PartDetail } from '@/types'
@@ -39,7 +40,11 @@ const emptyForm: FormData = {
 export default function PartDetailPage() {
   const { getName } = useFeatureNames()
   const { parts, addPart, updatePart, deletePart, fetchParts } = useEngineeringStore()
-  useEffect(() => { fetchParts() }, [])
+  const [companyData, setCompanyData] = useState<any>(null)
+  useEffect(() => {
+    fetchParts()
+    getCompany().then((c) => setCompanyData(c)).catch(() => {})
+  }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -191,6 +196,85 @@ export default function PartDetailPage() {
     )
   }
 
+  function handlePrint() {
+    const c = companyData
+    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+
+    const rows = filtered.map((item) => {
+      const makes = Array.isArray(item.make) ? item.make : item.make ? [item.make] : []
+      const mfgs = Array.isArray(item.manufacturingNo) ? item.manufacturingNo : item.manufacturingNo ? [item.manufacturingNo] : []
+      const makeStr = makes.length > 0 ? makes.join(', ') : '-'
+      const mfgStr = mfgs.length > 0 ? mfgs.join(', ') : '-'
+      return `
+        <tr class="border-b border-gray-200">
+          <td class="px-3 py-2 font-medium text-gray-900">${item.partNo}</td>
+          <td class="px-3 py-2 text-gray-700">${item.name}</td>
+          <td class="px-3 py-2 text-gray-700">${item.revision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.drawingNo || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.drawingRevision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${makeStr}</td>
+          <td class="px-3 py-2 text-gray-700">${mfgStr}</td>
+        </tr>
+      `
+    }).join('')
+
+    const printHtml = `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Raw Material Details Report</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #1a1a2e; background: #fff; padding: 24px; }
+  @page { size: A4 landscape; margin: 12mm; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #b8860b; }
+  .company { font-size: 18px; font-weight: 700; color: #0f172a; }
+  .company-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
+  .report-title { text-align: right; }
+  .report-title h1 { font-size: 16px; font-weight: 700; color: #0f172a; }
+  .report-title p { font-size: 10px; color: #64748b; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #0f172a; color: #fff; padding: 6px 10px; text-align: left; font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+  td { padding: 5px 10px; font-size: 10px; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; }
+  @media print { body { padding: 0; } .no-print { display: none !important; } }
+</style>
+</head><body>
+  <div class="no-print" style="text-align:right;margin-bottom:12px">
+    <button onclick="window.print()" style="background:#0f172a;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Print / Save PDF</button>
+    <button onclick="window.close()" style="background:#e2e8f0;color:#0f172a;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
+  </div>
+  <div class="header">
+    <div style="display:flex;align-items:center">
+      ${logoTag}
+      <div>
+        <div class="company">${c?.name || 'Aerospace ERP'}</div>
+        <div class="company-sub">${c?.address || ''}${c?.pincode ? ' - ' + c.pincode : ''}</div>
+        <div class="company-sub">${c?.state || ''}${c?.country ? ', ' + c.country : ''}</div>
+        <div class="company-sub">GSTIN: ${c?.gstNumber || '-'} | Phone: ${c?.phone || '-'}</div>
+      </div>
+    </div>
+    <div class="report-title">
+      <h1>Raw Material Details Report</h1>
+      <p>Generated: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+      <p>Total: ${filtered.length} raw material${filtered.length !== 1 ? 's' : ''}</p>
+    </div>
+  </div>
+  <table>
+    <thead><tr>
+      <th>Part No</th><th>Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Make</th><th>Manufacturing No</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="footer">
+    <span>Raw Material Details Report — ${c?.name || 'Aerospace ERP'}</span>
+    <span>Page 1 of 1</span>
+  </div>
+</body></html>`
+
+    const w = window.open('', '_blank')
+    if (w) { w.document.write(printHtml); w.document.close() }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -201,7 +285,10 @@ export default function PartDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('raw_material')}</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export</Button>
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
