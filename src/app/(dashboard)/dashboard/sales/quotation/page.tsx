@@ -158,6 +158,16 @@ export default function QuotationPage() {
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
     if (form.lines.length === 0) e.lines = 'Add at least one product'
     else if (!form.lines.some((l) => l.productNoName.trim())) e.lines = 'Product Number / Name is required for each product'
+    for (const l of form.lines) {
+      const rev = l.revision
+      if (!l.productId || !rev) continue
+      const allRevisions = revisionsByProduct.get(l.productId) || []
+      const inactive = allRevisions.find((r) => r.revision.toLowerCase() === rev.toLowerCase() && r.status === 'Inactive')
+      if (inactive) {
+        e.lines = `Revision "${rev}" is inactive for ${l.productNoName.split(' - ')[0]}. Please select an active revision.`
+        break
+      }
+    }
     return e
   }
 

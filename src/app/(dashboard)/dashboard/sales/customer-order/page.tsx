@@ -207,6 +207,16 @@ export default function CustomerOrderPage() {
       if (missingProduct) e.lines = 'Product is required for each product'
       const qtyMismatch = form.lines.some((l) => l.orderQuantity != null && l.agreedQuantity != null && l.orderQuantity !== l.agreedQuantity)
       if (qtyMismatch) e.lines = 'Order Quantity and Agreed Quantity must be equal'
+      for (const l of form.lines) {
+        const rev = l.revision
+        if (!l.productId || !rev) continue
+        const allRevisions = revisionsByProduct.get(l.productId) || []
+        const inactive = allRevisions.find((r) => r.revision.toLowerCase() === rev.toLowerCase() && r.status === 'Inactive')
+        if (inactive) {
+          e.lines = `Revision "${rev}" is inactive for ${l.productNoName.split(' - ')[0]}. Please select an active revision.`
+          break
+        }
+      }
     }
     return e
   }
