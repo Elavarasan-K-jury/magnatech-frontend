@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { Save, Building2, Upload, X } from 'lucide-react'
-import { getCompany, updateCompany } from '@/lib/api'
+import { getCompany, updateCompany, uploadFile } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import type { Company } from '@/types'
 
@@ -141,19 +141,31 @@ export default function CompanyPage() {
                   </button>
                 </div>
               ) : (
-                <div className="w-20 h-20 rounded-xl border-2 border-dashed border-border flex items-center justify-center">
-                  <Upload className="w-6 h-6 text-text-muted" />
-                </div>
+                <label className="w-20 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
+                  <Upload className="w-5 h-5 text-text-muted mb-1" />
+                  <span className="text-[10px] text-text-muted">Upload</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".png,.jpg,.jpeg,.svg,.webp"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        const up = await uploadFile(file)
+                        setForm({ ...form, logoUrl: up.url })
+                        toast.success('Logo uploaded')
+                      } catch {
+                        toast.error('Failed to upload logo')
+                      }
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
               )}
-              <div className="flex-1">
-                <Input
-                  label=""
-                  placeholder="Paste logo URL or upload"
-                  value={form.logoUrl}
-                  onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-                />
-                <p className="text-xs text-text-muted mt-1">Enter an image URL for the company logo</p>
-              </div>
+              {form.logoUrl && (
+                <p className="text-xs text-text-muted">Click the X to remove the logo</p>
+              )}
             </div>
           </div>
         </CardContent>
