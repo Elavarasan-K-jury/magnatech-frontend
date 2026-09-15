@@ -26,6 +26,8 @@ interface IssueRow {
   issuedQty: string
   mrRequirementId: string | null
   mrNumber: string | null
+  make: string
+  manufacturer: string
 }
 
 interface PreviewRow {
@@ -115,8 +117,19 @@ export default function MaterialIssuePage() {
   const balanceStock = useMemo(() => {
     const map = new Map<string, number>()
     stockRegister.forEach((r) => {
-      const current = map.get(r.partNumber) || 0
-      map.set(r.partNumber, current + (Number(r.currentStock) || 0))
+      const key = `${r.partNumber}|${r.make || ''}|${r.manufacturer || ''}`
+      const current = map.get(key) || 0
+      map.set(key, current + (Number(r.currentStock) || 0))
+    })
+    return map
+  }, [stockRegister])
+
+  const stockOptions = useMemo(() => {
+    const map = new Map<string, { make: string; manufacturer: string; stock: number }[]>()
+    stockRegister.forEach((r) => {
+      const list = map.get(r.partNumber) || []
+      list.push({ make: r.make || '', manufacturer: r.manufacturer || '', stock: Number(r.currentStock) || 0 })
+      map.set(r.partNumber, list)
     })
     return map
   }, [stockRegister])
@@ -178,6 +191,8 @@ export default function MaterialIssuePage() {
       issuedQty: String(item.quantityIssued),
       mrRequirementId: item.mrRequirementId || null,
       mrNumber: item.mrNumber || null,
+      make: item.make || '',
+      manufacturer: item.manufacturer || '',
     }])
     setErrors({})
     setEditId(item.id)
@@ -201,6 +216,8 @@ export default function MaterialIssuePage() {
       issuedQty: String(Math.max(0, Number(r.quantityRequired) - Number(r.issuedQuantity ?? 0))),
       mrRequirementId: r.id,
       mrNumber: val,
+      make: '',
+      manufacturer: '',
     })))
     setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
   }
@@ -224,6 +241,7 @@ export default function MaterialIssuePage() {
         partNumber: row.partNumber, description: row.description || null,
         quantityIssued: Number(row.issuedQty), remarks: form.remarks || null,
         mrNumber: row.mrNumber || null, mrRequirementId: row.mrRequirementId,
+        make: row.make || null, manufacturer: row.manufacturer || null,
       })
         .then(() => { toast.success('Material issue updated') })
         .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
@@ -235,6 +253,7 @@ export default function MaterialIssuePage() {
         partNumber: r.partNumber, description: r.description || null,
         quantityIssued: Number(r.issuedQty), remarks: form.remarks || null,
         mrNumber: r.mrNumber, mrRequirementId: r.mrRequirementId,
+        make: r.make || null, manufacturer: r.manufacturer || null,
       })
     )).then(() => {
       toast.success('Material issue created')
@@ -405,6 +424,8 @@ export default function MaterialIssuePage() {
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Required Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Balance Stock</th>
@@ -416,9 +437,11 @@ export default function MaterialIssuePage() {
                                       <tr key={r.id}>
                                         <td className="px-3 py-2 text-text-primary font-medium">{r.partNumber}</td>
                                         <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{r.make || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{r.manufacturer || '-'}</td>
                                         <td className="px-3 py-2 text-right text-text-muted">{req ? fmtQty(Number(req.quantityRequired)) : '-'}</td>
                                         <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(r.quantityIssued)}</td>
-                                        <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(r.partNumber) ?? '-'}</td>
+                                        <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(`${r.partNumber}|${r.make || ''}|${r.manufacturer || ''}`) ?? '-'}</td>
                                       </tr>
                                     )
                                   })}
@@ -489,15 +512,37 @@ export default function MaterialIssuePage() {
                 <thead><tr className="border-b border-border bg-surface">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Required Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Issued Qty</th>
                   {mode === 'create' && <th className="px-3 py-2 text-right font-medium text-text-muted"></th>}
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {rows.map((r) => (
+                  {rows.map((r) => {
+                    const opts = stockOptions.get(r.partNumber) || []
+                    const makes = Array.from(new Set(opts.map((o) => o.make).filter(Boolean)))
+                    const mfrs = Array.from(new Set(opts.filter((o) => !r.make || o.make === r.make).map((o) => o.manufacturer).filter(Boolean)))
+                    return (
                     <tr key={r.key}>
                       <td className="px-3 py-2 text-text-primary font-medium">{r.partNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
+                      <td className="px-3 py-2">
+                        {makes.length > 0 ? (
+                          <select value={r.make} onChange={(e) => { const v = e.target.value; setRows((prev) => prev.map((row) => row.key === r.key ? { ...row, make: v, manufacturer: '' } : row)) }} className="w-full rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary">
+                            <option value="">Select...</option>
+                            {makes.map((m) => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        ) : <span className="text-text-muted">-</span>}
+                      </td>
+                      <td className="px-3 py-2">
+                        {mfrs.length > 0 ? (
+                          <select value={r.manufacturer} onChange={(e) => setRows((prev) => prev.map((row) => row.key === r.key ? { ...row, manufacturer: e.target.value } : row))} className="w-full rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary">
+                            <option value="">Select...</option>
+                            {mfrs.map((m) => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        ) : <span className="text-text-muted">-</span>}
+                      </td>
                       <td className="px-3 py-2 text-text-muted">{r.requiredQty != null ? fmtQty(r.requiredQty) : '-'}</td>
                       <td className="px-3 py-2">
                         <input type="number" min="0" className="w-28 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" placeholder="e.g. 10" value={r.issuedQty} onChange={(e) => setRowQty(r.key, e.target.value)} />
@@ -508,7 +553,8 @@ export default function MaterialIssuePage() {
                         </td>
                       )}
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

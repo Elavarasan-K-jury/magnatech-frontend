@@ -719,6 +719,8 @@ export interface StockRegister {
   currentStock: number
   reorderLevel: number | null
   lastUpdated: string | null
+  make: string | null
+  manufacturer: string | null
   createdAt: string
   updatedAt: string
 }
@@ -744,6 +746,8 @@ export interface MaterialIssue {
   mrNumber?: string | null
   mrRequirementId?: string | null
   remarks: string | null
+  make: string | null
+  manufacturer: string | null
   createdAt: string
   updatedAt: string
 }
@@ -762,6 +766,8 @@ export interface MaterialReturn {
   quantityReturned: number
   reason?: string | null
   remarks: string | null
+  make: string | null
+  manufacturer: string | null
   createdAt?: string
   updatedAt?: string
 }

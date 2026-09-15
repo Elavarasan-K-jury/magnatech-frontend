@@ -224,6 +224,8 @@ export default function StockRegisterPage() {
                   <thead><tr className="border-b border-border">
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Current Stock</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Reorder Level</th>
@@ -236,6 +238,8 @@ export default function StockRegisterPage() {
                       <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                         <td className="px-3 py-2 text-text-primary font-medium">{item.partNumber}</td>
                         <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">{item.make || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">{item.manufacturer || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                         <td className="px-3 py-2 text-text-primary font-medium">{Number(item.currentStock) || 0}</td>
                         <td className="px-3 py-2 text-text-muted">{item.reorderLevel != null ? Number(item.reorderLevel) : '-'}</td>
