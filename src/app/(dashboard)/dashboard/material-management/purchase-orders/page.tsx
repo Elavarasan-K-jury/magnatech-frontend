@@ -140,7 +140,20 @@ export default function PurchaseOrderPage() {
 
   function openCreate() {
     const defaultTermIds = poTerms.filter((t) => t.isDefault).map((t) => t.id)
-    setForm({ ...emptyForm, date: today(), lines: [emptyLine()], selectedTermIds: defaultTermIds })
+    const addrParts = (companyData?.address || '').split(',').map((s: string) => s.trim())
+    setForm({
+      ...emptyForm,
+      date: today(),
+      lines: [emptyLine()],
+      selectedTermIds: defaultTermIds,
+      shippingAddressLine1: addrParts[0] || '',
+      shippingAddressLine2: addrParts[1] || '',
+      shippingAddressLine3: addrParts[2] || '',
+      shippingAddressLine4: addrParts.slice(3).join(', ') || '',
+      shippingState: companyData?.state || '',
+      shippingStateCode: '',
+      shippingGstin: companyData?.gstNumber || '',
+    })
     setErrors({})
     setEditId(null)
     setShowForm(true)
@@ -725,13 +738,37 @@ export default function PurchaseOrderPage() {
                   <input
                     type="checkbox"
                     checked={form.sameBillingShipping}
-                    onChange={(e) => setVal('sameBillingShipping', e.target.checked)}
+                    onChange={(e) => {
+                      const checked = e.target.checked
+                      setVal('sameBillingShipping', checked)
+                      if (checked && companyData) {
+                        const addrParts = (companyData.address || '').split(',').map((s: string) => s.trim())
+                        setForm((prev) => ({
+                          ...prev,
+                          sameBillingShipping: true,
+                          shippingAddressLine1: addrParts[0] || '',
+                          shippingAddressLine2: addrParts[1] || '',
+                          shippingAddressLine3: addrParts[2] || '',
+                          shippingAddressLine4: addrParts.slice(3).join(', ') || '',
+                          shippingState: companyData.state || '',
+                          shippingStateCode: '',
+                          shippingGstin: companyData.gstNumber || '',
+                        }))
+                      }
+                    }}
                     className="w-4 h-4 accent-[var(--color-primary)]"
                   />
                   <span className="text-xs text-text-primary font-medium">Billing and Shipping address are same</span>
                 </label>
               </div>
-              {!form.sameBillingShipping && (
+              {form.sameBillingShipping && companyData ? (
+                <div className="col-span-2 p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-muted space-y-1">
+                  <p className="font-medium text-text-primary">{companyData.name || 'Company Name'}</p>
+                  {companyData.address && <p>{companyData.address}</p>}
+                  {companyData.state && <p>State: {companyData.state}</p>}
+                  {companyData.gstNumber && <p>GSTIN: {companyData.gstNumber}</p>}
+                </div>
+              ) : !form.sameBillingShipping ? (
                 <>
                   <Input id="poShipAddr1" label="Shipping Address Line 1" placeholder="Address line 1" value={form.shippingAddressLine1} onChange={(e) => setVal('shippingAddressLine1', e.target.value)} />
                   <Input id="poShipAddr2" label="Shipping Address Line 2" placeholder="Address line 2" value={form.shippingAddressLine2} onChange={(e) => setVal('shippingAddressLine2', e.target.value)} />
@@ -741,7 +778,7 @@ export default function PurchaseOrderPage() {
                   <Input id="poShipStateCode" label="State Code" placeholder="e.g. 29" value={form.shippingStateCode} onChange={(e) => setVal('shippingStateCode', e.target.value)} />
                   <Input id="poShipGstin" label="GSTIN" placeholder="GSTIN number" value={form.shippingGstin} onChange={(e) => setVal('shippingGstin', e.target.value)} />
                 </>
-              )}
+              ) : null}
             </div>
           </div>
 
