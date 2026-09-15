@@ -294,7 +294,7 @@ export default function PurchaseOrderPage() {
 
   function recalcTotal() {
     setForm((prev) => {
-      const totalTaxable = prev.lines.reduce((sum, l) => sum + (l.taxableAmount || 0), 0)
+      const totalTaxable = prev.lines.reduce((sum, l) => sum + (Number(l.taxableAmount) || 0), 0)
       const cgstAmt = totalTaxable * ((prev.cgst || 0) / 100)
       const sgstAmt = totalTaxable * ((prev.sgst || 0) / 100)
       const igstAmt = totalTaxable * ((prev.igst || 0) / 100)
@@ -326,7 +326,7 @@ export default function PurchaseOrderPage() {
     const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id)
     const terms = poTerms.filter((t) => (po.selectedTermIds || []).includes(t.id))
     const cur = po.currency || 'Rs'
-    const totalTaxable = lines.reduce((s, l) => s + (l.taxableAmount || 0), 0)
+    const totalTaxable = lines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0)
     const cgstAmt = totalTaxable * ((po.cgst || 0) / 100)
     const sgstAmt = totalTaxable * ((po.sgst || 0) / 100)
     const igstAmt = totalTaxable * ((po.igst || 0) / 100)
@@ -474,7 +474,7 @@ export default function PurchaseOrderPage() {
           </thead>
           <tbody>
             ${lines.map((l, i) => {
-              const taxable = l.taxableAmount || 0
+              const taxable = Number(l.taxableAmount) || 0
               const igstR = isInterState ? (po.igst || 0) : 0
               const cgstR = isInterState ? 0 : (po.cgst || 0)
               const sgstR = isInterState ? 0 : (po.sgst || 0)
@@ -661,7 +661,7 @@ export default function PurchaseOrderPage() {
                                   </tbody>
                                   <tfoot><tr className="border-t border-border bg-surface-muted">
                                     <td colSpan={6} className="px-3 py-2 text-right font-medium text-text-muted">Total Taxable</td>
-                                    <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (l.taxableAmount || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                    <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                                     <td colSpan={4}></td>
                                   </tr></tfoot>
                                 </table>
