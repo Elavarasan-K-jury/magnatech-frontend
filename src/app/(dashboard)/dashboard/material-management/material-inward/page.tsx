@@ -28,6 +28,8 @@ interface LineRow {
   pending: string
   quantityReceived: string
   requiredDate: string
+  make: string
+  manufacturer: string
 }
 
 interface FormData {
@@ -43,7 +45,7 @@ type Errors = Partial<Record<'supplierId' | 'orderNumber' | 'lines', string>>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
-const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; pending?: number }, qtyReceived = ''): LineRow => ({
+const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; pending?: number; make?: string | null; manufacturer?: string | null }, qtyReceived = ''): LineRow => ({
   key: genKey(),
   purchaseOrderLineId: l.id,
   partNumber: l.partNumber,
@@ -54,6 +56,8 @@ const toLineRow = (l: { id: string; partNumber: string; description: string | nu
   pending: fmtQty(l.pending),
   quantityReceived: qtyReceived,
   requiredDate: l.requiredDate || '',
+  make: l.make || '',
+  manufacturer: l.manufacturer || '',
 })
 
 const emptyForm: FormData = {
@@ -76,6 +80,8 @@ interface TableLine {
   revision: string | null
   quantityOrdered: number | null
   quantityReceived: number | null
+  make?: string | null
+  manufacturer?: string | null
 }
 
 interface PreviewRecord {
@@ -235,6 +241,8 @@ export default function MaterialInwardPage() {
         pending: fmtQty(l.pending),
         quantityReceived: l.quantityReceived != null ? String(l.quantityReceived) : '',
         requiredDate: l.requiredDate || '',
+        make: (l as any).make || '',
+        manufacturer: (l as any).manufacturer || '',
       })),
     })
     setErrors({})
@@ -341,6 +349,8 @@ export default function MaterialInwardPage() {
       return `<tr>
         <td>${en.l.partNumber || '-'}</td>
         <td>${en.l.description || '-'}</td>
+        <td>${(en.l as any).make || '-'}</td>
+        <td>${(en.l as any).manufacturer || '-'}</td>
         <td>${en.l.revision || '-'}</td>
         <td style="text-align:right">${fmtQty(en.ordered)}</td>
         <td style="text-align:right">${fmtQty(en.already)}${dates}</td>
@@ -379,7 +389,7 @@ export default function MaterialInwardPage() {
     <div><b>Status:</b> ${r.status || 'open'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Pending</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Pending</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -534,6 +544,8 @@ export default function MaterialInwardPage() {
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Received On</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Already Received</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Received</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
@@ -551,6 +563,8 @@ export default function MaterialInwardPage() {
                                           <td className="px-3 py-2 text-text-muted">{fmtDate(m.createdAt)}</td>
                                           <td className="px-3 py-2 text-text-primary">{l.partNumber || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">{l.description || '-'}</td>
+                                          <td className="px-3 py-2 text-text-muted">{(l as any).make || '-'}</td>
+                                          <td className="px-3 py-2 text-text-muted">{(l as any).manufacturer || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">
                                             {fmtQty(en.already)}
                                             {en.alreadyDates.length > 0 && (
@@ -691,6 +705,8 @@ export default function MaterialInwardPage() {
                       <Input id={`in-part-${line.key}`} label="Part Number" value={line.partNumber} readOnly />
                       <Input id={`in-desc-${line.key}`} label="Description" value={line.description} readOnly />
                       <Input id={`in-rev-${line.key}`} label="Revision" value={line.revision} readOnly />
+                      <Input id={`in-make-${line.key}`} label="Make (from PO)" value={line.make || '-'} readOnly />
+                      <Input id={`in-mfr-${line.key}`} label="Manufacturer (from PO)" value={line.manufacturer || '-'} readOnly />
                       <Input id={`in-qtyord-${line.key}`} label="Ordered Qty" value={line.quantityOrdered} readOnly />
                       <Input id={`in-recv-${line.key}`} label="Already Received" value={line.received} readOnly />
                       <Input id={`in-pending-${line.key}`} label="Pending Qty" value={line.pending} readOnly />

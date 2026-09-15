@@ -385,6 +385,8 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">DC Ref</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Received</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Action</th>
@@ -397,6 +399,8 @@ function openView(item: typeof incomingInspections[0]) {
                       <td className="px-3 py-2 text-text-muted">{inward.dcReference || '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{line.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted max-w-[220px] truncate">{line.description || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{(line as any).make || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{(line as any).manufacturer || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}</td>
                       <td className="px-3 py-2 text-right">
@@ -615,6 +619,8 @@ function openView(item: typeof incomingInspections[0]) {
               <div className="flex justify-between"><span className="text-text-muted">Order No</span><span className="text-text-primary font-medium">{inspectTarget.inward.orderNumber}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">DC Reference</span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Part Number</span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Make</span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Manufacturer</span><span className="text-text-primary font-medium">{(inspectTarget.line as any).manufacturer || '-'}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Description</span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Quantity Received</span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
             </div>
