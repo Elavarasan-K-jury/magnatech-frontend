@@ -121,8 +121,7 @@ export default function MaterialInwardPage() {
       return lines.some((l) => (l.pending != null ? l.pending > 0 : true))
     })
   }, [purchaseOrders, purchaseOrderLines])
-  const openSupplierIds = useMemo(() => new Set(openPOs.map((po) => po.supplierId)), [openPOs])
-  const supplierOpts = suppliers.filter((s) => s.isSupplierActive && openSupplierIds.has(s.id)).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
+  const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
   const orderPOs = openPOs.filter((po) => po.supplierId === form.supplierId).map((po) => ({ value: po.id, label: po.poNumber }))
   const partOptions = useMemo(() => {
     const parts = purchaseOrderLines.filter(
