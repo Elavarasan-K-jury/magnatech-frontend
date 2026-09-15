@@ -244,9 +244,9 @@ export default function PurchaseOrderPage() {
     }
     const lines = form.lines.map((l) => ({
       partNumber: l.partNumber, description: l.description || null,
-      revision: l.revision || null, quantity: l.quantity!, requiredDate: l.requiredDate || null,
+      revision: l.revision || null, quantity: Number(l.quantity) || 0, requiredDate: l.requiredDate || null,
       note: l.note || null,
-      unitPrice: l.unitPrice || null, discount: l.discount || 0, taxableAmount: l.taxableAmount || null,
+      unitPrice: l.unitPrice != null ? Number(l.unitPrice) : null, discount: Number(l.discount) || 0, taxableAmount: l.taxableAmount != null ? Number(l.taxableAmount) : null,
     }))
     try {
       if (editId) {
