@@ -99,7 +99,7 @@ export default function SupplierDetailPage() {
     if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
     if (!form.gstinNo.trim()) e.gstinNo = 'GSTIN No is required'
     if (!form.supplierScope.trim()) e.supplierScope = 'Supplier Scope is required'
-    if (!form.registrationFormUrl.trim()) e.registrationFormUrl = 'Vendor/Supplier Registration Form is required'
+    if (!form.registrationFormUrl.trim() && !regDoc) e.registrationFormUrl = 'Vendor/Supplier Registration Form is required'
     return e
   }
 
