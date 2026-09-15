@@ -114,7 +114,7 @@ export default function MaterialInwardPage() {
 
   const openPOs = useMemo(() => {
     return purchaseOrders.filter((po) => {
-      if (po.status !== 'approved') return false
+      if (po.status === 'draft') return false
       if (po.deliveryStatus === 'complete') return false
       const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id)
       if (lines.length === 0) return true
