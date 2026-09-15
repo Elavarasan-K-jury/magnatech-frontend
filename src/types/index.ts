@@ -652,6 +652,17 @@ export interface MaterialPurchaseOrder {
   sgst: number | null
   igst: number | null
   totalPayableAmount: number | null
+  sameBillingShipping?: boolean | null
+  shippingAddressLine1?: string | null
+  shippingAddressLine2?: string | null
+  shippingAddressLine3?: string | null
+  shippingAddressLine4?: string | null
+  shippingState?: string | null
+  shippingStateCode?: string | null
+  shippingGstin?: string | null
+  deliveryNote?: string | null
+  transportMode?: string | null
+  paymentTerms?: string | null
   createdAt: string
   updatedAt: string
 }

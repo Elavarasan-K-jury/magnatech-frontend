@@ -364,11 +364,16 @@ export default function PurchaseOrderPage() {
     const supAddr4 = supplier?.addressLine4 || ''
     const supGstin = (supplier as any)?.gstinNo || ''
     const supContact = supplier?.contactPerson1 || ''
-    const sameBilling = (form.sameBillingShipping ?? (po as any).sameBillingShipping) !== false
+    const sameBilling = (po as any).sameBillingShipping ?? (form.sameBillingShipping ?? true)
     let shipAddr1 = '', shipAddr2 = '', shipAddr3 = '', shipAddr4 = '', shipState = '', shipStateCode = '', shipGstin = ''
     if (sameBilling) {
-      shipAddr1 = supAddr; shipAddr2 = supAddr2; shipAddr3 = supAddr3; shipAddr4 = supAddr4
-      shipGstin = supGstin
+      const addrParts = (company?.address || '').split(',').map((s: string) => s.trim())
+      shipAddr1 = addrParts[0] || ''
+      shipAddr2 = addrParts[1] || ''
+      shipAddr3 = addrParts[2] || ''
+      shipAddr4 = addrParts.slice(3).join(', ') || ''
+      shipState = company?.state || ''
+      shipGstin = company?.gstNumber || ''
     } else {
       shipAddr1 = (po as any).shippingAddressLine1 || form.shippingAddressLine1 || ''
       shipAddr2 = (po as any).shippingAddressLine2 || form.shippingAddressLine2 || ''
@@ -466,7 +471,7 @@ export default function PurchaseOrderPage() {
           </div>
           <div class="addr-box">
             <h4>SHIP TO DETAILS (DESTINATION)</h4>
-            <div class="name">${sameBilling ? po.supplierName : (coName)}</div>
+            <div class="name">${coName}</div>
             ${shipAddr1 ? `<p>${shipAddr1}</p>` : ''}
             ${shipAddr2 ? `<p>${shipAddr2}</p>` : ''}
             ${shipAddr3 ? `<p>${shipAddr3}</p>` : ''}
