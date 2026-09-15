@@ -39,6 +39,8 @@ function mapPOLine(po: PurchaseOrder): MaterialPurchaseOrderLine[] {
     unitPrice: (it as any).unitPrice || null,
     discount: (it as any).discount || null,
     taxableAmount: (it as any).taxableAmount || null,
+    make: (it as any).make || null,
+    manufacturer: (it as any).manufacturer || null,
     received: it.received,
     pending: it.pending,
     fullyDelivered: it.fullyDelivered,
@@ -68,6 +70,8 @@ function toPO(header: Partial<MaterialPurchaseOrder>, lines: Omit<MaterialPurcha
       unitPrice: l.unitPrice || null,
       discount: l.discount || 0,
       taxableAmount: l.taxableAmount || null,
+      make: l.make || null,
+      manufacturer: l.manufacturer || null,
     })),
     termIds: termIds || [],
   }

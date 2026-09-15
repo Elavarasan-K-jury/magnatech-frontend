@@ -628,6 +628,8 @@ export interface MaterialPurchaseOrderLine {
   unitPrice: number | null
   discount: number | null
   taxableAmount: number | null
+  make: string | null
+  manufacturer: string | null
   received?: number
   pending?: number
   fullyDelivered?: boolean

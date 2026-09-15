@@ -24,6 +24,7 @@ import { toast } from '@/components/ui/Toast'
 interface LineForm {
   key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string; note: string
   unitPrice: number | null; discount: number | null; taxableAmount: number | null
+  make: string; manufacturer: string
 }
 
 interface FormData {
@@ -42,6 +43,7 @@ const emptyLine = (): LineForm => ({
   key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   partNumber: '', description: '', revision: '', quantity: null, requiredDate: '', note: '',
   unitPrice: null, discount: null, taxableAmount: null,
+  make: '', manufacturer: '',
 })
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -186,6 +188,7 @@ export default function PurchaseOrderPage() {
             key: l.id, partNumber: l.partNumber, description: l.description || '',
             revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
             unitPrice: l.unitPrice ?? null, discount: l.discount ?? null, taxableAmount: l.taxableAmount ?? null,
+            make: (l as any).make || '', manufacturer: (l as any).manufacturer || '',
           }))
         : [emptyLine()],
     })
@@ -221,6 +224,7 @@ export default function PurchaseOrderPage() {
             key: l.id, partNumber: l.partNumber, description: l.description || '',
             revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
             unitPrice: l.unitPrice ?? null, discount: l.discount ?? null, taxableAmount: l.taxableAmount ?? null,
+            make: (l as any).make || '', manufacturer: (l as any).manufacturer || '',
           }))
         : [emptyLine()],
     })
@@ -260,6 +264,7 @@ export default function PurchaseOrderPage() {
       revision: l.revision || null, quantity: Number(l.quantity) || 0, requiredDate: l.requiredDate || null,
       note: l.note || null,
       unitPrice: l.unitPrice != null ? Number(l.unitPrice) : null, discount: Number(l.discount) || 0, taxableAmount: l.taxableAmount != null ? Number(l.taxableAmount) : null,
+      make: l.make || null, manufacturer: l.manufacturer || null,
     }))
     try {
       if (editId) {
@@ -477,6 +482,8 @@ export default function PurchaseOrderPage() {
             <tr>
               <th class="center" style="width:35px">SNo</th>
               <th>Item Description / HSN Code</th>
+              <th style="width:70px">Make</th>
+              <th style="width:70px">Mfr</th>
               <th class="right" style="width:55px">Qty</th>
               <th class="center" style="width:40px">Unit</th>
               <th class="right" style="width:75px">Rate (${cur})</th>
@@ -497,7 +504,9 @@ export default function PurchaseOrderPage() {
               const lineTotal = taxable + igstA + cgstA + sgstA
               return `<tr>
                 <td class="center">${i + 1}</td>
-                <td><b>${l.partNumber}</b>${l.description ? `<br/><span style="color:#555;font-size:9px">${l.description}</span>` : ''}${l.revision ? `<br/><span style="font-size:9px;color:#777">Revision: ${l.revision}</span>` : ''}</td>
+                <td><b>${l.partNumber}</b>${l.description ? `<br/><span style="color:#555;font-size:9px">${l.description}</span>` : ''}${l.revision ? `<br/><span style="font-size:9px;color:#777">Rev: ${l.revision}</span>` : ''}</td>
+                <td style="font-size:9px">${(l as any).make || '-'}</td>
+                <td style="font-size:9px">${(l as any).manufacturer || '-'}</td>
                 <td class="right">${fmtQty(l.quantity)}</td>
                 <td class="center">Pcs</td>
                 <td class="right">${l.unitPrice != null ? fmtClean(Number(l.unitPrice)) : '-'}</td>
@@ -638,25 +647,27 @@ export default function PurchaseOrderPage() {
                             <td colSpan={7} className="px-6 py-3 bg-surface-muted">
                               {allLines.length > 0 ? (
                                 <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
-                                  <thead><tr className="border-b border-border bg-surface">
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Part No</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Qty</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Unit Price</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Disc %</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Taxable</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Delivered</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Required Date</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Note</th>
-                                  </tr></thead>
+                                   <thead><tr className="border-b border-border bg-surface">
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Part No</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Qty</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Unit Price</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Disc %</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Taxable</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Delivered</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Required Date</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Note</th>
+                                   </tr></thead>
                                   <tbody className="divide-y divide-border">
                                     {allLines.map((line) => (
                                       <tr key={line.id} className="hover:bg-sidebar-hover transition-colors">
                                         <td className="px-3 py-2 text-text-primary font-medium">{line.partNumber}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.description || '-'}</td>
-                                        <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{(line as any).make || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{(line as any).manufacturer || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantity)}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.unitPrice != null ? `${latest.currency || 'Rs'} ${Number(line.unitPrice).toFixed(2)}` : '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.discount != null && line.discount > 0 ? `${line.discount}%` : '-'}</td>
@@ -672,11 +683,11 @@ export default function PurchaseOrderPage() {
                                       </tr>
                                     ))}
                                   </tbody>
-                                  <tfoot><tr className="border-t border-border bg-surface-muted">
-                                    <td colSpan={6} className="px-3 py-2 text-right font-medium text-text-muted">Total Taxable</td>
-                                    <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                                    <td colSpan={4}></td>
-                                  </tr></tfoot>
+                                   <tfoot><tr className="border-t border-border bg-surface-muted">
+                                     <td colSpan={7} className="px-3 py-2 text-right font-medium text-text-muted">Total Taxable</td>
+                                     <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                     <td colSpan={5}></td>
+                                   </tr></tfoot>
                                 </table>
                               ) : (
                                 <p className="text-xs text-text-muted py-2 text-center">No line items</p>
@@ -821,6 +832,8 @@ export default function PurchaseOrderPage() {
                             updateLine(line.key, 'description', part.name)
                             updateLine(line.key, 'revision', part.revision || '')
                           }
+                          updateLine(line.key, 'make', '')
+                          updateLine(line.key, 'manufacturer', '')
                         }}
                         maxResults={20}
                         entity="part"
@@ -828,6 +841,32 @@ export default function PurchaseOrderPage() {
                     </div>
                     <Input id={`line-desc-${line.key}`} label="Description" placeholder="Auto-filled from part" value={line.description} onChange={(e) => updateLine(line.key, 'description', e.target.value)} />
                     <Input id={`line-rev-${line.key}`} label="Revision" placeholder="e.g. A, B, 1, 2" value={line.revision} onChange={(e) => updateLine(line.key, 'revision', e.target.value.toUpperCase())} />
+                    <div>
+                      <label className="block text-xs font-medium text-text-primary mb-1">Make</label>
+                      <select
+                        value={line.make}
+                        onChange={(e) => updateLine(line.key, 'make', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-primary"
+                      >
+                        <option value="">Select make...</option>
+                        {(parts.find((p) => p.partNo === line.partNumber)?.make || []).map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-text-primary mb-1">Manufacturer</label>
+                      <select
+                        value={line.manufacturer}
+                        onChange={(e) => updateLine(line.key, 'manufacturer', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-primary"
+                      >
+                        <option value="">Select manufacturer...</option>
+                        {(parts.find((p) => p.partNo === line.partNumber)?.manufacturingNo || []).map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
                     <Input id={`line-qty-${line.key}`} label="Quantity *" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => {
                       const qty = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'quantity', qty)
