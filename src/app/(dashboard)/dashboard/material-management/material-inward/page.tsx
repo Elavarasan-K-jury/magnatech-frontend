@@ -412,7 +412,7 @@ export default function MaterialInwardPage() {
         revision: l.revision || undefined,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : undefined,
         quantityReceived: parseFloat(l.quantityReceived),
-        requiredDate: l.requiredDate || undefined,
+        requiredDate: l.requiredDate || null,
       })),
     }
     const promise = editId
