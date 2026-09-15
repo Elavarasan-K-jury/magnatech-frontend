@@ -251,8 +251,10 @@ export default function PurchaseOrderPage() {
     try {
       if (editId) {
         await updatePurchaseOrder(editId, { header, lines, termIds: form.selectedTermIds })
+        toast.success('Purchase order updated')
       } else {
         await addPurchaseOrder({ header, lines, termIds: form.selectedTermIds })
+        toast.success('Purchase order created')
       }
       setShowForm(false)
     } catch (err: any) {
