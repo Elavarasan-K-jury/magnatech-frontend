@@ -7,10 +7,12 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
@@ -37,7 +39,8 @@ function todayStr() {
 
 export default function WorkOrderPage() {
   const { workOrders, addWorkOrder, updateWorkOrder, deleteWorkOrder, customerOrders, fetchCustomerOrders, fetchWorkOrders } = useSalesStore()
-  useEffect(() => { fetchCustomerOrders(); fetchWorkOrders() }, [])
+  const { products, fetchProducts } = useEngineeringStore()
+  useEffect(() => { fetchCustomerOrders(); fetchWorkOrders(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
@@ -49,6 +52,18 @@ export default function WorkOrderPage() {
   const del = useDeleteConfirmation({ service: 'sales', model: 'workorder', recordName: 'Work Order', recordType: 'Work Order' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
+
+  const revisionsByProduct = useMemo(() => {
+    const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
+    products.forEach((p) => {
+      if (!p.revision) return
+      const existing = map.get(p.id) || []
+      existing.push({ revision: p.revision, status: p.status || 'Active', approvalStatus: p.approvalStatus || 'Pending' })
+      map.set(p.id, existing)
+    })
+    return map
+  }, [products])
 
   const coOpts = customerOrders.map((c) => ({ value: c.id, label: `${c.orderNumber} - ${c.customerName}${c.partNumberName ? ` - ${c.partNumberName}` : ''}` }))
 
@@ -100,6 +115,13 @@ export default function WorkOrderPage() {
     if (form.quantity != null && maxQuantity != null && form.quantity > maxQuantity) {
       e.quantity = `Quantity cannot exceed the pending balance (${maxQuantity}). Order quantity: ${splitInfo?.orderQty}, already allocated: ${splitInfo?.allocated}`
     }
+    if (form.productId && form.revision) {
+      const allRevisions = revisionsByProduct.get(form.productId) || []
+      const match = allRevisions.find((r) => r.revision.toLowerCase() === form.revision.toLowerCase())
+      if (match && (match.status === 'Inactive' || match.approvalStatus === 'Closed')) {
+        e.revision = `Revision "${match.revision}" is ${match.status === 'Inactive' ? 'inactive' : 'closed'}. Please select an active revision.`
+      }
+    }
     return e
   }
 
@@ -122,6 +144,19 @@ export default function WorkOrderPage() {
     if (line) {
       setVal('productId', line.productId || '')
     }
+  }
+
+  function handleRevisionChange(revision: string) {
+    const productId = form.productId
+    if (!productId) { setVal('revision', revision); return }
+    const allRevisions = revisionsByProduct.get(productId) || []
+    const match = allRevisions.find((r) => r.revision.toLowerCase() === revision.toLowerCase())
+    if (match && (match.status === 'Inactive' || match.approvalStatus === 'Closed')) {
+      const productName = products.find((p) => p.id === productId)?.productNo || form.partNumberName
+      setShowInactiveRevisionModal({ productName, revision: match.revision })
+      return
+    }
+    setVal('revision', revision)
   }
 
   function openCreate() {
@@ -300,7 +335,7 @@ function openView(item: WorkOrder) {
           <div className="col-span-2">
             <Select id="woPart" label="Product Number / Name (from Customer Order)" options={productOpts} placeholder={selectedCo ? 'Select product...' : 'Select a customer order first...'} value={form.partNumberName || ''} onChange={(e) => handleProductChange(e.target.value)} />
           </div>
-          <Input id="woRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
+          <Input id="woRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => handleRevisionChange(e.target.value)} error={errors.revision} />
           <Input id="woQty" label="Quantity" type="number" placeholder={maxQuantity != null ? `Max ${maxQuantity}` : 'e.g. 100'} value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantity} />
           <Input id="woDeliveryDate" label="Delivery Date" type="date" value={form.deliveryDate} onChange={(e) => setVal('deliveryDate', e.target.value)} />
         </div>
@@ -315,6 +350,24 @@ function openView(item: WorkOrder) {
         dependencies={del.dependencies}
         loading={del.loadingDeps}
       />
+
+      <Modal
+        open={showInactiveRevisionModal !== null}
+        onClose={() => setShowInactiveRevisionModal(null)}
+        title="Revision Closed / Inactive"
+        footer={<Button onClick={() => setShowInactiveRevisionModal(null)}>OK</Button>}
+      >
+        {showInactiveRevisionModal && (
+          <div className="space-y-3">
+            <p className="text-sm text-text-muted">
+              Revision <strong className="text-text-primary">{showInactiveRevisionModal.revision}</strong> for product <strong className="text-text-primary">{showInactiveRevisionModal.productName}</strong> is <span className="text-error font-semibold">closed / inactive</span>.
+            </p>
+            <p className="text-sm text-text-muted">
+              You cannot use a closed or inactive revision. Please select an active revision or contact your administrator to create a new revision in Product Detail.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
