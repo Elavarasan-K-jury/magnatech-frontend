@@ -14,7 +14,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronUp } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -483,11 +483,9 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                     const completedLines = r.lines.filter((l) => l.status === 'Completed').length
                     return (
                       <Fragment key={r.id}>
-                        <tr className="hover:bg-sidebar-hover transition-colors">
+                        <tr onClick={() => toggleExpand(r.id)} className={`transition-colors cursor-pointer ${isExpanded ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`}>
                           <td className="px-3 py-2">
-                            <button onClick={() => toggleExpand(r.id)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover">
-                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                            </button>
+                            <ChevronDown className={`w-4 h-4 transition-transform ${isExpanded ? '' : '-rotate-90'}`} />
                           </td>
                           <td className="px-3 py-2 text-text-primary font-medium">{r.routeCardNo}</td>
                           <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
@@ -497,32 +495,49 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                           <td className="px-3 py-2 text-text-muted">{completedLines}/{r.lines.length}</td>
                           <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.status === 'Completed' ? 'bg-success/10 text-success' : r.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.status}</span></td>
                           <td className="px-3 py-2 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                            <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                               <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                               <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
                           </td>
                         </tr>
-                        {isExpanded && r.lines.map((line, idx) => (
-                          <tr key={line.id} className="bg-sidebar-hover/30">
-                            <td className="px-3 py-2"></td>
-                            <td className="px-3 py-2 text-text-muted text-[11px]" colSpan={2}>
-                              <span className="font-medium text-text-primary">#{idx + 1}</span> {line.operationDetail}
-                            </td>
-                            <td className="px-3 py-2 text-text-muted text-[11px]">{line.machineAssigned || '-'}</td>
-                            <td className="px-3 py-2 text-text-muted text-[11px]" colSpan={2}>{line.description || '-'}</td>
-                            <td className="px-3 py-2 text-[11px]">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span>
-                            </td>
-                            <td className="px-3 py-2"></td>
-                            <td className="px-3 py-2 text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                              </div>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={9} className="px-6 py-3 bg-surface-muted">
+                              <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                <thead>
+                                  <tr className="border-b border-border bg-surface-muted">
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted w-8">#</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Operation</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Machine</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Description</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Setup Time</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Machine Time</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Status</th>
+                                    <th className="px-3 py-1.5 text-right font-medium text-text-muted">Actions</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                  {r.lines.map((line, idx) => (
+                                    <tr key={line.id} className="hover:bg-sidebar-hover/50 transition-colors">
+                                      <td className="px-3 py-1.5 text-text-muted">{idx + 1}</td>
+                                      <td className="px-3 py-1.5 text-text-primary font-medium">{line.operationDetail}</td>
+                                      <td className="px-3 py-1.5 text-text-muted">{line.machineAssigned || '-'}</td>
+                                      <td className="px-3 py-1.5 text-text-muted max-w-[200px] truncate">{line.description || '-'}</td>
+                                      <td className="px-3 py-1.5 text-text-muted">{line.setupTime || '-'}</td>
+                                      <td className="px-3 py-1.5 text-text-muted">{line.machineTime || '-'}</td>
+                                      <td className="px-3 py-1.5"><span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span></td>
+                                      <td className="px-3 py-1.5 text-right">
+                                        <button onClick={() => openEdit(r)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
                             </td>
                           </tr>
-                        ))}
+                        )}
                       </Fragment>
                     )
                   })}
