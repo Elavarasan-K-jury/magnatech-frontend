@@ -507,7 +507,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                             <td colSpan={9} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead>
-                                  <tr className="border-b border-border bg-surface-muted">
+                                  <tr className="border-b border-border bg-surface">
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted w-8">#</th>
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted">Operation</th>
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted">Machine</th>
