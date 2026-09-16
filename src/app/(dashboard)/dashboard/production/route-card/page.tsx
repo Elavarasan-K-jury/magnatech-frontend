@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -14,7 +14,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronUp } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -74,6 +74,7 @@ export default function RouteCardPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
   const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
+  const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set())
 
   const revisionsByProduct = useMemo(() => {
     const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
@@ -235,29 +236,34 @@ export default function RouteCardPage() {
 
   const tableRows = useMemo(() => {
     if (!routeCards.length) return []
-    const rows: (RouteCard & { line: typeof routeCardLines[0] | null })[] = []
+    const grouped: (RouteCard & { lines: typeof routeCardLines })[] = []
     routeCards.forEach((rc) => {
       const lines = routeCardLines.filter((l) => l.routeCardId === rc.id)
-      if (lines.length > 0) {
-        lines.forEach((l) => rows.push({ ...rc, line: l }))
-      } else {
-        rows.push({ ...rc, line: null })
-      }
+      grouped.push({ ...rc, lines })
     })
-    return rows
+    return grouped
   }, [routeCards, routeCardLines])
+
+  function toggleExpand(id: string) {
+    setExpandedCards((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     return tableRows.filter(
       (r) =>
         inDateRange(r.dateCreated, dateFrom || fyStart, dateTo || fyEnd) &&
-        (!statusFilter || r.status === statusFilter || r.line?.status === statusFilter) &&
+        (!statusFilter || r.status === statusFilter || r.lines.some((l) => l.status === statusFilter)) &&
         (!q ||
           r.routeCardNo.toLowerCase().includes(q) ||
           (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
           (r.partNumberName || '').toLowerCase().includes(q) ||
-          (r.line?.operationDetail || '').toLowerCase().includes(q))
+          r.lines.some((l) => (l.operationDetail || '').toLowerCase().includes(q)))
     )
   }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
 
@@ -461,32 +467,65 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card No</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order Batch</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number / Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Operation</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Machine</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Batch</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Operations</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((r) => (
-                    <tr key={`${r.id}-${r.line?.id || 'header'}`} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{r.routeCardNo}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{r.partNumberName || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.operationDetail || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{r.line?.machineAssigned || '-'}{(r.line?.alternateMachines || []).filter(Boolean).length > 0 && <span className="text-[10px] text-text-muted/70"> +{(r.line?.alternateMachines || []).filter(Boolean).length} alt</span>}</td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.line?.status === 'Completed' ? 'bg-success/10 text-success' : r.line?.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.line?.status || r.status}</span></td>
-                      <td className="px-3 py-2 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                           <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {paged.map((r) => {
+                    const isExpanded = expandedCards.has(r.id)
+                    const completedLines = r.lines.filter((l) => l.status === 'Completed').length
+                    return (
+                      <Fragment key={r.id}>
+                        <tr className="hover:bg-sidebar-hover transition-colors">
+                          <td className="px-3 py-2">
+                            <button onClick={() => toggleExpand(r.id)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover">
+                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{r.routeCardNo}</td>
+                          <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{r.partNumberName || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted">{batches.find((b) => b.id === r.batchId)?.batchNumber || r.batchId?.slice(0, 8) || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted">{r.revision || '-'}</td>
+                          <td className="px-3 py-2 text-text-muted">{completedLines}/{r.lines.length}</td>
+                          <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.status === 'Completed' ? 'bg-success/10 text-success' : r.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.status}</span></td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && r.lines.map((line, idx) => (
+                          <tr key={line.id} className="bg-sidebar-hover/30">
+                            <td className="px-3 py-2"></td>
+                            <td className="px-3 py-2 text-text-muted text-[11px]" colSpan={2}>
+                              <span className="font-medium text-text-primary">#{idx + 1}</span> {line.operationDetail}
+                            </td>
+                            <td className="px-3 py-2 text-text-muted text-[11px]">{line.machineAssigned || '-'}</td>
+                            <td className="px-3 py-2 text-text-muted text-[11px]" colSpan={2}>{line.description || '-'}</td>
+                            <td className="px-3 py-2 text-[11px]">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span>
+                            </td>
+                            <td className="px-3 py-2"></td>
+                            <td className="px-3 py-2 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
