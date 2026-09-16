@@ -1150,6 +1150,11 @@ export async function updateRouteCard(id: string, payload: { header: Partial<Rou
   return data.data as RouteCard
 }
 
+export async function updateRouteCardLine(routeCardId: string, lineId: string, payload: Partial<RouteCardLine>) {
+  const { data } = await api.put(`/production/route-cards/${routeCardId}/lines/${lineId}`, payload)
+  return data.data as RouteCardLine
+}
+
 export async function deleteRouteCard(id: string) {
   await api.delete(`/production/route-cards/${id}`)
 }

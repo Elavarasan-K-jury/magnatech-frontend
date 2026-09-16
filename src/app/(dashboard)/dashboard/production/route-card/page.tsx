@@ -20,9 +20,10 @@ import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { RouteCard } from '@/types'
+import type { RouteCard, RouteCardLine } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
+import { updateRouteCardLine } from '@/lib/api'
 
 interface LineForm {
   id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
@@ -75,6 +76,10 @@ export default function RouteCardPage() {
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
   const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set())
+  const [editingLine, setEditingLine] = useState<{ routeCardId: string; line: RouteCardLine } | null>(null)
+  const [viewingLine, setViewingLine] = useState<{ routeCard: RouteCard; line: RouteCardLine } | null>(null)
+  const [lineForm, setLineForm] = useState<Partial<RouteCardLine>>({})
+  const [lineSaving, setLineSaving] = useState(false)
 
   const revisionsByProduct = useMemo(() => {
     const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
@@ -418,6 +423,42 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     }
   }
 
+  function openLineEdit(routeCardId: string, line: RouteCardLine) {
+    setEditingLine({ routeCardId, line })
+    setLineForm({
+      operationDetail: line.operationDetail || '',
+      description: line.description || '',
+      machineAssigned: line.machineAssigned || '',
+      setupTime: line.setupTime || '',
+      machineTime: line.machineTime || '',
+      status: line.status || 'Pending',
+      acceptedQty: line.acceptedQty ?? '',
+      rejectedQty: line.rejectedQty ?? '',
+      rejectionRemarks: line.rejectionRemarks || '',
+      nonConformingQty: line.nonConformingQty ?? '',
+      nonConformingRemarks: line.nonConformingRemarks || '',
+    })
+  }
+
+  function openLineView(routeCard: RouteCard, line: RouteCardLine) {
+    setViewingLine({ routeCard, line })
+  }
+
+  async function handleLineSave() {
+    if (!editingLine) return
+    setLineSaving(true)
+    try {
+      await updateRouteCardLine(editingLine.routeCardId, editingLine.line.id, lineForm)
+      toast.success('Operation updated')
+      setEditingLine(null)
+      fetchRouteCards()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update')
+    } finally {
+      setLineSaving(false)
+    }
+  }
+
   function updateLine(key: string, field: keyof LineForm, value: string) {
     setForm((prev) => ({
       ...prev,
@@ -529,7 +570,10 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                                       <td className="px-3 py-1.5 text-text-muted">{line.machineTime || '-'}</td>
                                       <td className="px-3 py-1.5"><span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span></td>
                                       <td className="px-3 py-1.5 text-right">
-                                        <button onClick={() => openEdit(r)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                        <div className="flex items-center justify-end gap-1">
+                                          <button onClick={() => openLineView(r, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                                          <button onClick={() => openLineEdit(r.id, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                        </div>
                                       </td>
                                     </tr>
                                   ))}
@@ -714,6 +758,97 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         loading={del.loadingDeps}
         deleting={del.deleting}
       />
+
+      {/* Per-operation Edit SlidePanel */}
+      <SlidePanel
+        open={!!editingLine}
+        onClose={() => setEditingLine(null)}
+        title={`Edit Operation — ${editingLine?.line.operationDetail || ''}`}
+        width="md"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setEditingLine(null)}>Cancel</Button>
+            <Button onClick={handleLineSave} disabled={lineSaving}>{lineSaving ? 'Saving...' : 'Update'}</Button>
+          </div>
+        }
+      >
+        {editingLine && (
+          <div className="space-y-4">
+            <Input label="Operation Detail" value={lineForm.operationDetail || ''} onChange={(e) => setLineForm((p) => ({ ...p, operationDetail: e.target.value }))} />
+            <Input label="Description" value={lineForm.description || ''} onChange={(e) => setLineForm((p) => ({ ...p, description: e.target.value }))} />
+            <Input label="Machine Assigned" value={lineForm.machineAssigned || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineAssigned: e.target.value }))} />
+            <div className="grid grid-cols-2 gap-4">
+              <Input label="Setup Time" value={lineForm.setupTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, setupTime: e.target.value }))} />
+              <Input label="Machine Time" value={lineForm.machineTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineTime: e.target.value }))} />
+            </div>
+            <Select label="Status" options={statusOpts} value={lineForm.status || 'Pending'} onChange={(e) => setLineForm((p) => ({ ...p, status: e.target.value }))} />
+            <div className="border-t border-border pt-4">
+              <p className="text-[11px] font-medium text-text-muted mb-3">Operation Result</p>
+              <div className="grid grid-cols-2 gap-4">
+                <Input label="Accepted Qty" type="number" min="0" value={lineForm.acceptedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, acceptedQty: e.target.value }))} />
+                <Input label="Rejected Qty" type="number" min="0" value={lineForm.rejectedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectedQty: e.target.value }))} />
+              </div>
+              <Input label="Rejection Remarks" value={lineForm.rejectionRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectionRemarks: e.target.value }))} />
+              <div className="grid grid-cols-2 gap-4 mt-3">
+                <Input label="Non-Conforming Qty" type="number" min="0" value={lineForm.nonConformingQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingQty: e.target.value }))} />
+                <Input label="Non-Conforming Remarks" value={lineForm.nonConformingRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingRemarks: e.target.value }))} />
+              </div>
+            </div>
+          </div>
+        )}
+      </SlidePanel>
+
+      {/* Per-operation View SlidePanel */}
+      <SlidePanel
+        open={!!viewingLine}
+        onClose={() => setViewingLine(null)}
+        title={`View Operation — ${viewingLine?.line.operationDetail || ''}`}
+        width="md"
+        footer={<Button variant="secondary" onClick={() => setViewingLine(null)}>Close</Button>}
+      >
+        {viewingLine && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div><p className="text-[11px] text-text-muted">Route Card</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.routeCardNo}</p></div>
+              <div><p className="text-[11px] text-text-muted">Product</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.partNumberName || '-'}</p></div>
+            </div>
+            <div className="border-t border-border pt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-4">
+                <div><p className="text-[11px] text-text-muted">Operation</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.operationDetail}</p></div>
+                <div><p className="text-[11px] text-text-muted">Machine</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.machineAssigned || '-'}</p></div>
+              </div>
+              <div><p className="text-[11px] text-text-muted">Description</p><p className="text-sm text-text-primary">{viewingLine.line.description || '-'}</p></div>
+              <div className="grid grid-cols-2 gap-4">
+                <div><p className="text-[11px] text-text-muted">Setup Time</p><p className="text-sm text-text-primary">{viewingLine.line.setupTime || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted">Machine Time</p><p className="text-sm text-text-primary">{viewingLine.line.machineTime || '-'}</p></div>
+              </div>
+              <div><p className="text-[11px] text-text-muted">Status</p><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewingLine.line.status === 'Completed' ? 'bg-success/10 text-success' : viewingLine.line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{viewingLine.line.status || 'Pending'}</span></div>
+            </div>
+            <div className="border-t border-border pt-4 space-y-3">
+              <p className="text-[11px] font-medium text-text-muted">Operation Result</p>
+              <div className="grid grid-cols-3 gap-4">
+                <div><p className="text-[11px] text-text-muted">Accepted</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.acceptedQty ?? '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted">Rejected</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.rejectedQty ?? '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted">Non-Conforming</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.nonConformingQty ?? '-'}</p></div>
+              </div>
+              {viewingLine.line.rejectionRemarks && <div><p className="text-[11px] text-text-muted">Rejection Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.rejectionRemarks}</p></div>}
+              {viewingLine.line.nonConformingRemarks && <div><p className="text-[11px] text-text-muted">Non-Conforming Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.nonConformingRemarks}</p></div>}
+            </div>
+              {(viewingLine.line.fixtureUsed || (viewingLine.line.toolIds || []).length > 0) && (
+              <div className="border-t border-border pt-4 space-y-3">
+                {viewingLine.line.fixtureUsed && <div><p className="text-[11px] text-text-muted">Fixture</p><p className="text-sm text-text-primary">{viewingLine.line.fixtureUsed}</p></div>}
+                {(viewingLine.line.toolIds || []).length > 0 && (
+                  <div><p className="text-[11px] text-text-muted">Tools</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {(viewingLine.line.toolIds || []).map((tid) => { const t = tools.find((x) => x.id === tid); return t ? <span key={tid} className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">{t.partNumber}</span> : null })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </SlidePanel>
 
       <DocumentViewer
         open={!!preview}
