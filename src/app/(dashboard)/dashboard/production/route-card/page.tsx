@@ -73,6 +73,18 @@ export default function RouteCardPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [preview, setPreview] = useState<{ url: string | null; title: string } | null>(null)
+  const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
+
+  const revisionsByProduct = useMemo(() => {
+    const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
+    products.forEach((p) => {
+      if (!p.revision) return
+      const existing = map.get(p.id) || []
+      existing.push({ revision: p.revision, status: p.status || 'Active', approvalStatus: p.approvalStatus || 'Pending' })
+      map.set(p.id, existing)
+    })
+    return map
+  }, [products])
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -142,6 +154,19 @@ export default function RouteCardPage() {
 
   function handleProductChange(id: string) {
     setForm((prev) => ({ ...prev, productId: id, workOrderId: '', batchId: '', lines: [] }))
+  }
+
+  function handleRevisionChange(revision: string) {
+    const productId = form.productId
+    if (!productId) { setVal('revision', revision); return }
+    const allRevisions = revisionsByProduct.get(productId) || []
+    const match = allRevisions.find((r) => r.revision.toLowerCase() === revision.toLowerCase())
+    if (match && (match.status === 'Inactive' || match.approvalStatus === 'Closed')) {
+      const productName = products.find((p) => p.id === productId)?.productNo || form.partNumberName
+      setShowInactiveRevisionModal({ productName, revision: match.revision })
+      return
+    }
+    setVal('revision', revision)
   }
 
   function addProcessLine(processId: string) {
@@ -230,6 +255,13 @@ export default function RouteCardPage() {
   function validate(): Errors {
     const e: Errors = {}
     if (!form.routeCardNo.trim()) e.routeCardNo = 'Route Card No is required'
+    if (form.productId && form.revision) {
+      const allRevisions = revisionsByProduct.get(form.productId) || []
+      const match = allRevisions.find((r) => r.revision.toLowerCase() === form.revision.toLowerCase())
+      if (match && (match.status === 'Inactive' || match.approvalStatus === 'Closed')) {
+        e.revision = `Revision "${match.revision}" is ${match.status === 'Inactive' ? 'inactive' : 'closed'}. Please select an active revision.`
+      }
+    }
     const lineErrors: string[] = []
     form.lines.forEach((line, i) => {
       if (!line.operationDetail.trim()) lineErrors.push(`Line ${i + 1}: Operation Detail is required`)
@@ -478,7 +510,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               ) : (
                 <Select id="rcBatch" label="Batch (select)" placeholder="Select batch..." options={woBatches.map((b) => ({ value: b.id, label: b.batchNumber }))} value={form.batchId} onChange={(e) => setVal('batchId', e.target.value)} disabled={mode === 'view'} />
               )}
-              <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
+              <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => handleRevisionChange(e.target.value)} error={errors.revision} />
             </div>
             <p className="text-[11px] text-text-muted mt-3">Product Number/Name and date are fetched from the selected Work Order.</p>
           </div>
@@ -618,6 +650,24 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         title={preview?.title}
         onClose={() => setPreview(null)}
       />
+
+      <Modal
+        open={showInactiveRevisionModal !== null}
+        onClose={() => setShowInactiveRevisionModal(null)}
+        title="Revision Closed / Inactive"
+        footer={<Button onClick={() => setShowInactiveRevisionModal(null)}>OK</Button>}
+      >
+        {showInactiveRevisionModal && (
+          <div className="space-y-3">
+            <p className="text-sm text-text-muted">
+              Revision <strong className="text-text-primary">{showInactiveRevisionModal.revision}</strong> for product <strong className="text-text-primary">{showInactiveRevisionModal.productName}</strong> is <span className="text-error font-semibold">closed / inactive</span>.
+            </p>
+            <p className="text-sm text-text-muted">
+              You cannot use a closed or inactive revision. Please select an active revision or contact your administrator to create a new revision in Product Detail.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
