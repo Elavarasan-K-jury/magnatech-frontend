@@ -773,25 +773,32 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         }
       >
         {editingLine && (
-          <div className="space-y-4">
-            <Input label="Operation Detail" value={lineForm.operationDetail || ''} onChange={(e) => setLineForm((p) => ({ ...p, operationDetail: e.target.value }))} />
-            <Input label="Description" value={lineForm.description || ''} onChange={(e) => setLineForm((p) => ({ ...p, description: e.target.value }))} />
-            <Input label="Machine Assigned" value={lineForm.machineAssigned || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineAssigned: e.target.value }))} />
-            <div className="grid grid-cols-2 gap-4">
-              <Input label="Setup Time" value={lineForm.setupTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, setupTime: e.target.value }))} />
-              <Input label="Machine Time" value={lineForm.machineTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineTime: e.target.value }))} />
-            </div>
-            <Select label="Status" options={statusOpts} value={lineForm.status || 'Pending'} onChange={(e) => setLineForm((p) => ({ ...p, status: e.target.value }))} />
-            <div className="border-t border-border pt-4">
-              <p className="text-[11px] font-medium text-text-muted mb-3">Operation Result</p>
-              <div className="grid grid-cols-2 gap-4">
-                <Input label="Accepted Qty" type="number" min="0" value={lineForm.acceptedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, acceptedQty: e.target.value }))} />
-                <Input label="Rejected Qty" type="number" min="0" value={lineForm.rejectedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectedQty: e.target.value }))} />
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-xs font-semibold text-text-primary mb-3">Operation Details</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <div className="col-span-2">
+                  <Input id="leOpDetail" label="Operation Detail *" placeholder="e.g. CNC Turning" value={lineForm.operationDetail || ''} onChange={(e) => setLineForm((p) => ({ ...p, operationDetail: e.target.value }))} />
+                </div>
+                <div className="col-span-2">
+                  <Input id="leOpDesc" label="Description" placeholder="e.g. Rough cut on billet to near net shape" value={lineForm.description || ''} onChange={(e) => setLineForm((p) => ({ ...p, description: e.target.value }))} />
+                </div>
+                <Input id="leOpMachine" label="Machine Assigned" placeholder="e.g. CNC-01" value={lineForm.machineAssigned || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineAssigned: e.target.value }))} />
+                <Select id="leOpStatus" label="Status" options={statusOpts} value={lineForm.status || 'Pending'} onChange={(e) => setLineForm((p) => ({ ...p, status: e.target.value }))} />
+                <Input id="leOpSetup" label="Setup Time" placeholder="e.g. 30 min" value={lineForm.setupTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, setupTime: e.target.value }))} />
+                <Input id="leOpMachTime" label="Machine Time" placeholder="e.g. 2 hours" value={lineForm.machineTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineTime: e.target.value }))} />
               </div>
-              <Input label="Rejection Remarks" value={lineForm.rejectionRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectionRemarks: e.target.value }))} />
-              <div className="grid grid-cols-2 gap-4 mt-3">
-                <Input label="Non-Conforming Qty" type="number" min="0" value={lineForm.nonConformingQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingQty: e.target.value }))} />
-                <Input label="Non-Conforming Remarks" value={lineForm.nonConformingRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingRemarks: e.target.value }))} />
+            </div>
+            <div>
+              <h3 className="text-xs font-semibold text-text-primary mb-3">Operation Result</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <Input id="leOpAccepted" label="Accepted Quantity" type="number" min="0" placeholder="e.g. 100" value={lineForm.acceptedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, acceptedQty: e.target.value }))} />
+                <Input id="leOpRejected" label="Rejected Quantity" type="number" min="0" placeholder="e.g. 2" value={lineForm.rejectedQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectedQty: e.target.value }))} />
+                <div className="col-span-2">
+                  <Input id="leOpRejRemarks" label="Rejection Remarks" placeholder="e.g. Surface defect on leading edge" value={lineForm.rejectionRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, rejectionRemarks: e.target.value }))} />
+                </div>
+                <Input id="leOpNonConf" label="Non-Conforming Quantity" type="number" min="0" placeholder="e.g. 1" value={lineForm.nonConformingQty ?? ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingQty: e.target.value }))} />
+                <Input id="leOpNonConfRem" label="Non-Conforming Remarks" placeholder="e.g. Dimensional variation" value={lineForm.nonConformingRemarks || ''} onChange={(e) => setLineForm((p) => ({ ...p, nonConformingRemarks: e.target.value }))} />
               </div>
             </div>
           </div>
@@ -807,40 +814,45 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         footer={<Button variant="secondary" onClick={() => setViewingLine(null)}>Close</Button>}
       >
         {viewingLine && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div><p className="text-[11px] text-text-muted">Route Card</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.routeCardNo}</p></div>
-              <div><p className="text-[11px] text-text-muted">Product</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.partNumberName || '-'}</p></div>
-            </div>
-            <div className="border-t border-border pt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-4">
-                <div><p className="text-[11px] text-text-muted">Operation</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.operationDetail}</p></div>
-                <div><p className="text-[11px] text-text-muted">Machine</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.machineAssigned || '-'}</p></div>
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-xs font-semibold text-text-primary mb-3">Route Card Info</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <div><p className="text-[11px] text-text-muted mb-1">Route Card No</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.routeCardNo}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Product</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.partNumberName || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Revision</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.revision || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Work Order</p><p className="text-sm font-medium text-text-primary">{viewingLine.routeCard.workOrderBatchNumber || '-'}</p></div>
               </div>
-              <div><p className="text-[11px] text-text-muted">Description</p><p className="text-sm text-text-primary">{viewingLine.line.description || '-'}</p></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div><p className="text-[11px] text-text-muted">Setup Time</p><p className="text-sm text-text-primary">{viewingLine.line.setupTime || '-'}</p></div>
-                <div><p className="text-[11px] text-text-muted">Machine Time</p><p className="text-sm text-text-primary">{viewingLine.line.machineTime || '-'}</p></div>
-              </div>
-              <div><p className="text-[11px] text-text-muted">Status</p><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewingLine.line.status === 'Completed' ? 'bg-success/10 text-success' : viewingLine.line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{viewingLine.line.status || 'Pending'}</span></div>
             </div>
-            <div className="border-t border-border pt-4 space-y-3">
-              <p className="text-[11px] font-medium text-text-muted">Operation Result</p>
-              <div className="grid grid-cols-3 gap-4">
-                <div><p className="text-[11px] text-text-muted">Accepted</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.acceptedQty ?? '-'}</p></div>
-                <div><p className="text-[11px] text-text-muted">Rejected</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.rejectedQty ?? '-'}</p></div>
-                <div><p className="text-[11px] text-text-muted">Non-Conforming</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.nonConformingQty ?? '-'}</p></div>
+            <div className="border-t border-border pt-4">
+              <h3 className="text-xs font-semibold text-text-primary mb-3">Operation Details</h3>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <div className="col-span-2"><p className="text-[11px] text-text-muted mb-1">Operation</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.operationDetail}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Machine</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.machineAssigned || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Status</p><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewingLine.line.status === 'Completed' ? 'bg-success/10 text-success' : viewingLine.line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{viewingLine.line.status || 'Pending'}</span></div>
+                <div className="col-span-2"><p className="text-[11px] text-text-muted mb-1">Description</p><p className="text-sm text-text-primary">{viewingLine.line.description || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Setup Time</p><p className="text-sm text-text-primary">{viewingLine.line.setupTime || '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Machine Time</p><p className="text-sm text-text-primary">{viewingLine.line.machineTime || '-'}</p></div>
               </div>
-              {viewingLine.line.rejectionRemarks && <div><p className="text-[11px] text-text-muted">Rejection Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.rejectionRemarks}</p></div>}
-              {viewingLine.line.nonConformingRemarks && <div><p className="text-[11px] text-text-muted">Non-Conforming Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.nonConformingRemarks}</p></div>}
             </div>
-              {(viewingLine.line.fixtureUsed || (viewingLine.line.toolIds || []).length > 0) && (
-              <div className="border-t border-border pt-4 space-y-3">
-                {viewingLine.line.fixtureUsed && <div><p className="text-[11px] text-text-muted">Fixture</p><p className="text-sm text-text-primary">{viewingLine.line.fixtureUsed}</p></div>}
+            <div className="border-t border-border pt-4">
+              <h3 className="text-xs font-semibold text-text-primary mb-3">Operation Result</h3>
+              <div className="grid grid-cols-3 gap-x-4 gap-y-4">
+                <div><p className="text-[11px] text-text-muted mb-1">Accepted</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.acceptedQty ?? '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Rejected</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.rejectedQty ?? '-'}</p></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Non-Conforming</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.nonConformingQty ?? '-'}</p></div>
+              </div>
+              {viewingLine.line.rejectionRemarks && <div className="mt-3"><p className="text-[11px] text-text-muted mb-1">Rejection Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.rejectionRemarks}</p></div>}
+              {viewingLine.line.nonConformingRemarks && <div className="mt-3"><p className="text-[11px] text-text-muted mb-1">Non-Conforming Remarks</p><p className="text-sm text-text-primary">{viewingLine.line.nonConformingRemarks}</p></div>}
+            </div>
+            {(viewingLine.line.fixtureUsed || (viewingLine.line.toolIds || []).length > 0) && (
+              <div className="border-t border-border pt-4">
+                <h3 className="text-xs font-semibold text-text-primary mb-3">Resources</h3>
+                {viewingLine.line.fixtureUsed && <div className="mb-3"><p className="text-[11px] text-text-muted mb-1">Fixture</p><p className="text-sm text-text-primary">{viewingLine.line.fixtureUsed}</p></div>}
                 {(viewingLine.line.toolIds || []).length > 0 && (
-                  <div><p className="text-[11px] text-text-muted">Tools</p>
-                    <div className="flex flex-wrap gap-1.5 mt-1">
-                      {(viewingLine.line.toolIds || []).map((tid) => { const t = tools.find((x) => x.id === tid); return t ? <span key={tid} className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">{t.partNumber}</span> : null })}
+                  <div><p className="text-[11px] text-text-muted mb-1">Tools</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(viewingLine.line.toolIds || []).map((tid) => { const t = tools.find((x) => x.id === tid); return t ? <span key={tid} className="inline-flex items-center px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">{t.partNumber}{t.description ? ` - ${t.description}` : ''}</span> : null })}
                     </div>
                   </div>
                 )}
