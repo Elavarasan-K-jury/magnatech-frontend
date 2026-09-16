@@ -11,12 +11,12 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
 import { useAuthStore } from '@/store/authStore'
-import { getBatches, getRouteCards } from '@/lib/api'
+import { getProductionBatches, getRouteCards } from '@/lib/api'
 import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import type { LogEntry, Batch, RouteCard } from '@/types'
+import type { LogEntry, ProductionBatch, RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 
@@ -55,10 +55,10 @@ export default function LogEntryPage() {
   useEffect(() => { fetchLogEntries() }, [])
 
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
-  const [batches, setBatches] = useState<Batch[]>([])
+  const [batches, setBatches] = useState<ProductionBatch[]>([])
   useEffect(() => {
     getRouteCards({ limit: '500' }).then((res) => setRouteCards(res.data)).catch(() => setRouteCards([]))
-    getBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
+    getProductionBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
   }, [])
 
   const [search, setSearch] = useState('')
@@ -98,7 +98,7 @@ export default function LogEntryPage() {
     () => (selectedRouteCard ? batches.find((b) => b.id === selectedRouteCard.batchId || b.batchNumber === selectedRouteCard.workOrderBatchNumber) || null : null),
     [batches, selectedRouteCard],
   )
-  const targetQty = selectedBatch ? Number(selectedBatch.quantity) : null
+  const targetQty = selectedBatch ? Number(selectedBatch.batchQuantity) : null
 
   const opOptions = useMemo(() => {
     if (!selectedRouteCard) return []
@@ -195,7 +195,7 @@ export default function LogEntryPage() {
     if (form.quantityProduced == null || form.quantityProduced <= 0) {
       e.quantityProduced = 'Quantity produced is required and must be more than 0'
     } else if (remaining != null && form.quantityProduced > remaining) {
-      e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target (${remaining} ${selectedBatch?.unit || ''}). Max ${remaining} allowed for this process.`
+      e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target (${remaining}). Max ${remaining} allowed.`
     }
     if (form.startTime && form.endTime && form.endTime < form.startTime) e.endTime = 'End time must be after start time'
     return e
@@ -418,7 +418,7 @@ export default function LogEntryPage() {
                   <div className="text-text-primary"><span className="text-text-muted">Product:</span> {selectedRouteCard.partNumberName || '-'}</div>
                   <div className="text-text-primary"><span className="text-text-muted">Revision:</span> {selectedRouteCard.revision || '-'}</div>
                   <div className="text-text-primary"><span className="text-text-muted">Batch:</span> {selectedRouteCard.workOrderBatchNumber || '-'}</div>
-                  <div className="text-text-primary"><span className="text-text-muted">Target Qty:</span> {targetQty != null ? targetQty.toLocaleString() : '-'} {selectedBatch?.unit || ''}</div>
+                  <div className="text-text-primary"><span className="text-text-muted">Target Qty:</span> {targetQty != null ? targetQty.toLocaleString() : '-'}</div>
                 </div>
               )}
               {opOptions.length > 0 && (
@@ -439,7 +439,7 @@ export default function LogEntryPage() {
               <div className="col-span-2">
                 <Input id="leQtyProd" label="Quantity Produced *" type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
                 {remaining != null && (
-                  <p className="text-[11px] text-text-muted mt-1">Batch target: {targetQty?.toLocaleString()} {selectedBatch?.unit || ''} · Produced so far: {producedSoFar.toLocaleString()} · Remaining: {remaining.toLocaleString()} {selectedBatch?.unit || ''}</p>
+                  <p className="text-[11px] text-text-muted mt-1">Batch target: {targetQty?.toLocaleString()} · Produced so far: {producedSoFar.toLocaleString()} · Remaining: {remaining?.toLocaleString()}</p>
                 )}
               </div>
             </div>
@@ -450,7 +450,7 @@ export default function LogEntryPage() {
                 <div className="grid grid-cols-3 gap-2 mb-2">
                   <div className="rounded-lg border border-border p-2.5">
                     <p className="text-[10px] text-text-muted">Target</p>
-                    <p className="text-sm font-semibold text-text-primary">{targetQty != null ? targetQty.toLocaleString() : '-'} {selectedBatch?.unit || ''}</p>
+                    <p className="text-sm font-semibold text-text-primary">{targetQty != null ? targetQty.toLocaleString() : '-'}</p>
                   </div>
                   <div className="rounded-lg border border-border p-2.5">
                     <p className="text-[10px] text-text-muted">Produced so far</p>
