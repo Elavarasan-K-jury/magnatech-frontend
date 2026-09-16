@@ -85,14 +85,23 @@ export default function BatchesPage() {
   const [pageSize, setPageSize] = useState(10)
 
   const orderReceivedProductIds = useMemo(() => {
-    const ids = new Set<string>()
+    const receivedNos = new Set<string>()
+    const receivedIds = new Set<string>()
     quotations.forEach((q) => {
       (q.lines || []).forEach((l: any) => {
-        if (l.orderReceived === true && l.productId) ids.add(l.productId)
+        if (l.orderReceived === true && l.productId) {
+          receivedIds.add(l.productId)
+        }
       })
     })
-    return ids
-  }, [quotations])
+    products.forEach((p) => {
+      if (receivedIds.has(p.id)) receivedNos.add(p.productNo)
+    })
+    receivedNos.forEach((no) => {
+      products.filter((p) => p.productNo === no).forEach((p) => receivedIds.add(p.id))
+    })
+    return receivedIds
+  }, [quotations, products])
 
   const productOpts = products
     .filter((p) => p.status !== 'Inactive' && orderReceivedProductIds.has(p.id))
