@@ -110,9 +110,9 @@ export default function LogEntryPage() {
 
   const history = useMemo(
     () => logEntries
-      .filter((e) => e.routeCardNo === form.routeCardNo && e.operationDetail === form.operationDetail)
+      .filter((e) => e.routeCardNo === form.routeCardNo)
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
-    [logEntries, form.routeCardNo, form.operationDetail],
+    [logEntries, form.routeCardNo],
   )
   const producedSoFar = history.reduce((acc, e) => acc + (e.quantityProduced || 0), 0)
   const remaining = targetQty != null ? Math.max(targetQty - producedSoFar, 0) : null
