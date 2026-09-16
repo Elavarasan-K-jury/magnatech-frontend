@@ -88,8 +88,9 @@ export default function RouteCardPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
   const selectedProduct = products.find((p) => p.id === form.productId)
+
+  const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
   const selectedProductNo = selectedProduct?.productNo || ''
   const workOrderOpts = workOrders
     .filter((w) => {
@@ -119,6 +120,7 @@ export default function RouteCardPage() {
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
+  const selectedBatch = form.batchId ? woBatches.find((b) => b.id === form.batchId) : null
   const currentProduct = products.find((p) => p.id === form.productId)
   const currentProductNo = currentProduct?.productNo || ''
   const processOpts = processDetails
@@ -506,12 +508,17 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               {woBatches.length === 0 ? (
                 <Input id="rcBatch" label="Batch" placeholder="No batch linked to this work order" disabled />
               ) : woBatches.length === 1 ? (
-                <Input id="rcBatch" label="Batch (auto)" value={woBatches[0].batchNumber} disabled />
+                <Input id="rcBatch" label="Batch (auto)" value={`${woBatches[0].batchNumber} (${woBatches[0].batchQuantity ?? '-'})`} disabled />
               ) : (
-                <Select id="rcBatch" label="Batch (select)" placeholder="Select batch..." options={woBatches.map((b) => ({ value: b.id, label: b.batchNumber }))} value={form.batchId} onChange={(e) => setVal('batchId', e.target.value)} disabled={mode === 'view'} />
+                <Select id="rcBatch" label="Batch (select)" placeholder="Select batch..." options={woBatches.map((b) => ({ value: b.id, label: `${b.batchNumber}  —  Qty: ${b.batchQuantity ?? '-'}` }))} value={form.batchId} onChange={(e) => setVal('batchId', e.target.value)} disabled={mode === 'view'} />
               )}
               <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => handleRevisionChange(e.target.value)} error={errors.revision} />
             </div>
+            {selectedBatch && (
+              <p className="text-[11px] text-text-muted mt-2">
+                Selected batch: <span className="text-text-primary font-medium">{selectedBatch.batchNumber}</span> — Quantity: <span className="text-text-primary font-medium">{selectedBatch.batchQuantity ?? '-'}</span>
+              </p>
+            )}
             <p className="text-[11px] text-text-muted mt-3">Product Number/Name and date are fetched from the selected Work Order.</p>
           </div>
 
