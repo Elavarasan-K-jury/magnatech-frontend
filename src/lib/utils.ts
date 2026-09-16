@@ -21,9 +21,9 @@ export function fmtQty(v: number | string | null | undefined): string {
 
 export function inDateRange(value: string | null | undefined, from: string, to: string): boolean {
   if (!from && !to) return true
-  if (!value) return false
+  if (!value) return true
   const d = new Date(value)
-  if (isNaN(d.getTime())) return false
+  if (isNaN(d.getTime())) return true
   const y = d.getFullYear()
   const m = d.getMonth()
   const day = d.getDate()
