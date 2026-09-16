@@ -124,8 +124,9 @@ export default function RouteCardPage() {
     return receivedIds
   }, [quotations, products])
 
+  const woProduct = form.productId ? products.find((p) => p.id === form.productId) : null
   const productOpts = products
-    .filter((p) => p.status !== 'Inactive' && orderReceivedProductIds.has(p.id))
+    .filter((p) => p.status !== 'Inactive' && (orderReceivedProductIds.has(p.id) || (woProduct && p.id === woProduct.id)))
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
@@ -146,7 +147,7 @@ export default function RouteCardPage() {
     const linkedBatches = batches.filter((b) => b.workOrderId === id)
     setForm((prev) => {
       let matchedProductId = prev.productId
-      if (wo?.productId && wo.productId.trim()) {
+      if (!matchedProductId && wo?.productId && wo.productId.trim()) {
         const found = products.find((p) => p.id === wo.productId || p.productNo === wo.productId)
         if (found) matchedProductId = found.id
       }
