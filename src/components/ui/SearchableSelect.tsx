@@ -66,7 +66,6 @@ export function SearchableSelect({
           type="text"
           role="combobox"
           aria-expanded={open}
-          autoComplete="off"
           className={cn(
             'block w-full rounded-lg border pl-9 pr-3 py-2 text-sm shadow-sm transition-colors',
             'bg-surface text-text-primary border-border focus:border-primary focus:ring-1 focus:ring-primary',
