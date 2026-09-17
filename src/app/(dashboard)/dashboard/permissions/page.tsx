@@ -1,39 +1,61 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import { Table } from '@/components/ui/Table'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { getPermissions, createPermission, updatePermission, deletePermission, togglePermissionStatus, getModulesWithActions } from '@/lib/api'
+import { getPermissions, createPermission, updatePermission, deletePermission, togglePermissionStatus } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Permission } from '@/types'
-import { Eye, Plus, Pencil, Trash2, ToggleRight } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
+
+const CRUD = ['VIEW', 'CREATE', 'EDIT', 'DELETE'] as const
+
+function isCrudSlug(slug: string): typeof CRUD[number] | null {
+  for (const action of CRUD) {
+    if (slug.endsWith(`_${action}`)) return action
+  }
+  return null
+}
+
+function getBaseSlug(slug: string): string {
+  for (const action of CRUD) {
+    if (slug.endsWith(`_${action}`)) return slug.slice(0, -`_${action}`.length)
+  }
+  return slug
+}
 
 export default function PermissionsPage() {
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [loading, setLoading] = useState(true)
-  const [modules, setModules] = useState<string[]>([])
   const [filterModule, setFilterModule] = useState('')
   const can = useAuthStore((s) => s.can)
 
   const load = useCallback(async () => {
     setLoading(true)
-    try {
-      const [perms, modList] = await Promise.all([getPermissions(), getModulesWithActions()])
-      setPermissions(perms)
-      const uniqueModules = [...new Set(perms.map(p => p.module))].sort()
-      setModules(uniqueModules)
-    } finally {
-      setLoading(false)
-    }
+    try { setPermissions(await getPermissions()) } finally { setLoading(false) }
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  const modules = useMemo(() => {
+    const map = new Map<string, Permission[]>()
+    for (const p of permissions) {
+      if (!map.has(p.module)) map.set(p.module, [])
+      map.get(p.module)!.push(p)
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
+  }, [permissions])
+
+  const filteredModules = filterModule
+    ? modules.filter(([name]) => name === filterModule)
+    : modules
+
+  const moduleNames = useMemo(() => [...new Set(permissions.map(p => p.module))].sort(), [permissions])
 
   const [showCreate, setShowCreate] = useState(false)
   const [createForm, setCreateForm] = useState({ name: '', slug: '', module: '', description: '' })
@@ -42,16 +64,6 @@ export default function PermissionsPage() {
   const [viewPerm, setViewPerm] = useState<Permission | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
-
-  const filteredPerms = filterModule
-    ? permissions.filter(p => p.module === filterModule)
-    : permissions
-
-  const groupedPerms = filteredPerms.reduce((acc, p) => {
-    if (!acc[p.module]) acc[p.module] = []
-    acc[p.module].push(p)
-    return acc
-  }, {} as Record<string, Permission[]>)
 
   function autoSlug(name: string) {
     return name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '')
@@ -123,11 +135,14 @@ export default function PermissionsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-bold text-text-primary">Permissions</h2>
+        <div>
+          <h2 className="text-base font-bold text-text-primary">Permissions</h2>
+          <p className="text-xs text-text-muted mt-0.5">{permissions.length} permissions across {moduleNames.length} modules</p>
+        </div>
         <div className="flex items-center gap-3">
           <Select
             placeholder="All Modules"
-            options={modules.map(m => ({ value: m, label: m }))}
+            options={moduleNames.map(m => ({ value: m, label: m }))}
             value={filterModule}
             onChange={e => setFilterModule(e.target.value)}
           />
@@ -138,76 +153,134 @@ export default function PermissionsPage() {
       </div>
 
       {loading ? (
-        <Card>
-          <CardContent className="flex items-center justify-center py-12">
-            <div className="text-text-muted text-sm">Loading permissions...</div>
-          </CardContent>
-        </Card>
-      ) : Object.keys(groupedPerms).length === 0 ? (
-        <Card>
-          <CardContent className="flex items-center justify-center py-12">
-            <div className="text-text-muted text-sm">No permissions found</div>
-          </CardContent>
-        </Card>
+        <Card><CardContent className="flex items-center justify-center py-12">
+          <div className="text-text-muted text-sm">Loading permissions...</div>
+        </CardContent></Card>
+      ) : filteredModules.length === 0 ? (
+        <Card><CardContent className="flex items-center justify-center py-12">
+          <div className="text-text-muted text-sm">No permissions found</div>
+        </CardContent></Card>
       ) : (
-        Object.entries(groupedPerms).sort(([a], [b]) => a.localeCompare(b)).map(([module, perms]) => (
-          <Card key={module}>
-            <CardContent className="p-0">
-              <div className="px-4 py-2.5 bg-background border-b border-border">
-                <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{module}</h3>
-              </div>
-              <Table
-                columns={[
-                  { key: 'name', header: 'Name' },
-                  { key: 'slug', header: 'Slug', render: (p: Permission) => (
-                    <code className="text-[11px] px-1.5 py-0.5 rounded bg-surface-muted text-text-muted font-mono">{p.slug}</code>
-                  )},
-                  { key: 'description', header: 'Description', render: (p: Permission) => p.description || '-' },
-                  { key: 'isActive', header: 'Status', render: (p: Permission) => (
-                    <Badge variant={p.isActive !== false ? 'success' : 'danger'}>{p.isActive !== false ? 'Active' : 'Inactive'}</Badge>
-                  )},
-                  {
-                    key: 'actions' as const, header: '' as const, render: (p: Permission) => (
-                      <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                        {can('PERMISSIONS_VIEW') && (
-                          <button onClick={() => openView(p)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        )}
-                        {can('PERMISSIONS_EDIT') && (
-                          <button onClick={() => openEdit(p)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                        )}
-                        {can('PERMISSIONS_EDIT') && (
-                          <button onClick={() => setToggleId(p.id)} className={`p-1.5 rounded ${p.isActive !== false ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
-                            <ToggleRight className="w-4 h-4" />
-                          </button>
-                        )}
-                        {can('PERMISSIONS_DELETE') && (
-                          <button onClick={() => setDeleteId(p.id)} className="p-1.5 text-text-muted hover:text-error rounded hover:bg-error/10">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    ),
-                  },
-                ]}
-                data={perms}
-              />
-            </CardContent>
-          </Card>
-        ))
+        filteredModules.map(([moduleName, perms]) => {
+          const crudGroups = new Map<string, Map<typeof CRUD[number], Permission>>()
+          const others: Permission[] = []
+
+          for (const p of perms) {
+            const action = isCrudSlug(p.slug)
+            if (action) {
+              const base = getBaseSlug(p.slug)
+              if (!crudGroups.has(base)) crudGroups.set(base, new Map())
+              crudGroups.get(base)!.set(action, p)
+            } else {
+              others.push(p)
+            }
+          }
+
+          const sortedGroups = Array.from(crudGroups.entries()).sort(([a], [b]) => a.localeCompare(b))
+
+          return (
+            <Card key={moduleName}>
+              <CardContent className="p-0">
+                <div className="px-4 py-2.5 bg-background border-b border-border flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{moduleName}</h3>
+                  <span className="text-[10px] text-text-muted">{perms.length} permissions</span>
+                </div>
+
+                {sortedGroups.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-text-muted text-[10px] uppercase tracking-wider">
+                          <th className="text-left px-4 py-2 font-medium w-64">Permission</th>
+                          {CRUD.map(a => (
+                            <th key={a} className="text-center px-3 py-2 font-medium w-20">{a}</th>
+                          ))}
+                          <th className="text-right px-4 py-2 font-medium w-24">Status</th>
+                          <th className="text-right px-4 py-2 font-medium w-28">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {sortedGroups.map(([base, actionMap]) => {
+                          const firstPerm = actionMap.values().next().value!
+                          return (
+                            <tr key={base} className="hover:bg-sidebar-hover/50">
+                              <td className="px-4 py-2">
+                                <span className="font-medium text-text-primary">{base.replace(/_/g, ' ')}</span>
+                              </td>
+                              {CRUD.map(action => {
+                                const perm = actionMap.get(action)
+                                if (!perm) return <td key={action} className="text-center px-3 py-2">-</td>
+                                return (
+                                  <td key={action} className="text-center px-3 py-2">
+                                    <Badge variant={perm.isActive !== false ? 'success' : 'danger'} className="text-[9px]">
+                                      {perm.isActive !== false ? action.charAt(0) : '-'}
+                                    </Badge>
+                                  </td>
+                                )
+                              })}
+                              <td className="text-right px-4 py-2">
+                                <Badge variant={firstPerm.isActive !== false ? 'success' : 'danger'}>
+                                  {firstPerm.isActive !== false ? 'Active' : 'Inactive'}
+                                </Badge>
+                              </td>
+                              <td className="text-right px-4 py-2">
+                                <div className="flex items-center justify-end gap-1">
+                                  {can('PERMISSIONS_VIEW') && (
+                                    <button onClick={() => openView(firstPerm)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                      <Eye className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  {can('PERMISSIONS_EDIT') && (
+                                    <button onClick={() => openEdit(firstPerm)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  {can('PERMISSIONS_EDIT') && (
+                                    <button onClick={() => setToggleId(firstPerm.id)} className={`p-1 rounded ${firstPerm.isActive !== false ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
+                                      <ToggleRight className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  {can('PERMISSIONS_DELETE') && (
+                                    <button onClick={() => setDeleteId(firstPerm.id)} className="p-1 text-text-muted hover:text-error rounded hover:bg-error/10">
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {others.length > 0 && (
+                  <div className="px-4 py-2 border-t border-border">
+                    <p className="text-[10px] text-text-muted uppercase tracking-wider mb-1">Other</p>
+                    <div className="flex flex-wrap gap-1">
+                      {others.map(p => (
+                        <Badge key={p.id} variant={p.isActive !== false ? 'success' : 'danger'} className="text-[10px]">
+                          {p.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })
       )}
 
       {can('PERMISSIONS_CREATE') && (
         <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create Permission">
           <form onSubmit={handleCreate} className="space-y-4">
-            <Input label="Name" required placeholder="e.g. Purchase Orders View" value={createForm.name}
+            <Input label="Name" required placeholder="e.g. Quality Plan View" value={createForm.name}
               onChange={e => setCreateForm({ ...createForm, name: e.target.value })} />
             <Input label="Slug" placeholder="Auto-generated if empty" value={createForm.slug}
               onChange={e => setCreateForm({ ...createForm, slug: e.target.value })} />
-            <Input label="Module" required placeholder="e.g. Material Management" value={createForm.module}
+            <Input label="Module" required placeholder="e.g. Quality / Quality Plan" value={createForm.module}
               onChange={e => setCreateForm({ ...createForm, module: e.target.value })} />
             <Input label="Description" value={createForm.description}
               onChange={e => setCreateForm({ ...createForm, description: e.target.value })} />
