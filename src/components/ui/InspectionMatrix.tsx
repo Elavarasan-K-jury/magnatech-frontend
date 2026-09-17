@@ -50,6 +50,7 @@ export default function InspectionMatrix({ lines, serials, readings, editable, l
             <th className="px-2 py-2 text-left font-medium text-text-muted">Dimn Desc</th>
             <th className="px-2 py-2 text-left font-medium text-text-muted">Characteristic</th>
             <th className="px-2 py-2 text-left font-medium text-text-muted">Basic Dimn</th>
+            <th className="px-2 py-2 text-left font-medium text-text-muted">Unit</th>
             <th className="px-2 py-2 text-left font-medium text-text-muted">Tol Lower</th>
             <th className="px-2 py-2 text-left font-medium text-text-muted">Tol Upper</th>
             <th className="px-2 py-2 text-left font-medium text-text-muted">Instrument</th>
@@ -77,6 +78,7 @@ export default function InspectionMatrix({ lines, serials, readings, editable, l
               <td className="px-2 py-2 text-text-primary max-w-[160px] truncate" title={line.dimnDesc || ''}>{line.dimnDesc || '-'}</td>
               <td className="px-2 py-2 text-text-primary font-medium">{line.characteristic}</td>
               <td className="px-2 py-2 text-text-primary">{line.basicDimn || '-'}</td>
+              <td className="px-2 py-2 text-text-muted">{line.unit || '-'}</td>
               <td className="px-2 py-2 text-text-muted whitespace-nowrap">{line.tolLower ?? '-'}</td>
               <td className="px-2 py-2 text-text-muted whitespace-nowrap">{line.tolUpper ?? '-'}</td>
               <td className="px-2 py-2 text-text-muted">{line.instrumentRequired || '-'}</td>

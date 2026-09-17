@@ -1122,6 +1122,7 @@ export interface QualityPlanLine {
   dimnDesc: string
   characteristic: string
   basicDimn: string
+  unit: string
   tolLower: string
   tolUpper: string
   instrumentRequired: string

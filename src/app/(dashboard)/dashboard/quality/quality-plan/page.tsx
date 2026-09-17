@@ -27,6 +27,7 @@ interface LineForm {
   dimnDesc: string
   characteristic: string
   basicDimn: string
+  unit: string
   tolLower: string
   tolUpper: string
   instrumentRequired: string
@@ -47,7 +48,7 @@ type Errors = Partial<Record<'productPartNo' | 'processId' | 'lines' | 'samplesR
 
 const emptyLine = (): LineForm => ({
   balloonNo: '', zone: '', dimnDesc: '', characteristic: '',
-  basicDimn: '', tolLower: '', tolUpper: '', instrumentRequired: '',
+  basicDimn: '', unit: '', tolLower: '', tolUpper: '', instrumentRequired: '',
 })
 
 const emptyForm: FormData = {
@@ -55,14 +56,48 @@ const emptyForm: FormData = {
   processId: '', processName: '', samplesRequired: '', lines: [emptyLine()],
 }
 
-const CSV_HEADERS = ['BalloonNo', 'Zone', 'DimnDesc', 'Characteristic', 'BasicDimn', 'TolLower', 'TolUpper', 'Instrument']
+const CSV_HEADERS = ['BalloonNo', 'Zone', 'DimnDesc', 'Characteristic', 'BasicDimn', 'Unit', 'TolLower', 'TolUpper', 'Instrument']
+
+const UNITS = [
+  { value: '', label: 'Select...' },
+  { value: 'mm', label: 'mm (Millimeter)' },
+  { value: 'cm', label: 'cm (Centimeter)' },
+  { value: 'm', label: 'm (Meter)' },
+  { value: 'in', label: 'in (Inch)' },
+  { value: 'ft', label: 'ft (Foot)' },
+  { value: 'um', label: 'um (Micrometer)' },
+  { value: 'nm', label: 'nm (Nanometer)' },
+  { value: 'deg', label: 'deg (Degree)' },
+  { value: 'rad', label: 'rad (Radian)' },
+  { value: 'g', label: 'g (Gram)' },
+  { value: 'kg', label: 'kg (Kilogram)' },
+  { value: 'mg', label: 'mg (Milligram)' },
+  { value: 'ton', label: 'ton (Metric Ton)' },
+  { value: 'N', label: 'N (Newton)' },
+  { value: 'kN', label: 'kN (Kilonewton)' },
+  { value: 'lb', label: 'lb (Pound)' },
+  { value: 'oz', label: 'oz (Ounce)' },
+  { value: 'MPa', label: 'MPa (Megapascal)' },
+  { value: 'GPa', label: 'GPa (Gigapascal)' },
+  { value: 'psi', label: 'psi (Pounds per sq inch)' },
+  { value: 'bar', label: 'bar (Bar)' },
+  { value: 'C', label: 'C (Celsius)' },
+  { value: 'F', label: 'F (Fahrenheit)' },
+  { value: 'K', label: 'K (Kelvin)' },
+  { value: 'ohm', label: 'ohm (Ohm)' },
+  { value: 'V', label: 'V (Volt)' },
+  { value: 'A', label: 'A (Ampere)' },
+  { value: 'Hz', label: 'Hz (Hertz)' },
+  { value: 'RMS', label: 'RMS (Root Mean Square)' },
+  { value: 'no unit', label: 'No Unit (Dimensionless)' },
+]
 
 const SAMPLE_CSV = [
   CSV_HEADERS.join(','),
-  '1,A,Outer Diameter,Diameter,25.40,-0.05,+0.05,Vernier Caliper',
-  '2,B,Hole Position,Position,10.00,-0.02,+0.02,CMM',
-  '3,A,Surface Finish,Roughness,3.20,0,0,Roughness Tester',
-  '4,C,Length,Overall Length,100.00,-0.10,+0.10,Vernier Caliper',
+  '1,A,Outer Diameter,Diameter,25.40,mm,-0.05,+0.05,Vernier Caliper',
+  '2,B,Hole Position,Position,10.00,mm,-0.02,+0.02,CMM',
+  '3,A,Surface Finish,Roughness,3.20,um,0,0,Roughness Tester',
+  '4,C,Length,Overall Length,100.00,mm,-0.10,+0.10,Vernier Caliper',
 ].join('\n')
 
 const HEADER_MAP: Record<string, keyof LineForm> = {
@@ -71,6 +106,7 @@ const HEADER_MAP: Record<string, keyof LineForm> = {
   dimndesc: 'dimnDesc', dimensiondesc: 'dimnDesc', dimensiondescription: 'dimnDesc',
   characteristic: 'characteristic', char: 'characteristic',
   basicdimn: 'basicDimn', basicdimension: 'basicDimn', basic: 'basicDimn',
+  unit: 'unit',
   tollower: 'tolLower', tolower: 'tolLower', tolerancelower: 'tolLower',
   tolupper: 'tolUpper', toupper: 'tolUpper', toleranceupper: 'tolUpper',
   instrument: 'instrumentRequired', instrumentrequired: 'instrumentRequired',
@@ -361,7 +397,7 @@ export default function QualityPlanPage() {
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       lines: (item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
-        characteristic: l.characteristic, basicDimn: l.basicDimn || '',
+        characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
         tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
       })),
     })
@@ -382,7 +418,7 @@ export default function QualityPlanPage() {
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       lines: (item.lines || []).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
-        characteristic: l.characteristic, basicDimn: l.basicDimn || '',
+        characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
         tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
       })),
     })
@@ -409,7 +445,7 @@ export default function QualityPlanPage() {
       .filter((l) => l.characteristic.trim() !== '')
       .map((l) => ({
         balloonNo: l.balloonNo, zone: l.zone, dimnDesc: l.dimnDesc,
-        characteristic: l.characteristic, basicDimn: l.basicDimn,
+        characteristic: l.characteristic, basicDimn: l.basicDimn, unit: l.unit,
         tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
       }))
     try {
@@ -444,7 +480,7 @@ export default function QualityPlanPage() {
   function openLinesViewer(item: typeof qualityPlans[0]) {
     setViewLines((item.lines || []).map((l) => ({
       balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
-      characteristic: l.characteristic, basicDimn: l.basicDimn || '',
+      characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
       tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
     })))
     setEditingRow(null)
@@ -471,7 +507,7 @@ export default function QualityPlanPage() {
       header: {},
       lines: viewLines.map((l) => ({
         balloonNo: l.balloonNo, zone: l.zone, dimnDesc: l.dimnDesc,
-        characteristic: l.characteristic, basicDimn: l.basicDimn,
+        characteristic: l.characteristic, basicDimn: l.basicDimn, unit: l.unit,
         tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
       })),
     })
@@ -674,17 +710,18 @@ export default function QualityPlanPage() {
                       <th className="px-2 py-2 text-left font-medium text-text-muted">Dimn Desc</th>
                       <th className="px-2 py-2 text-left font-medium text-text-muted">Characteristic *</th>
                       <th className="px-2 py-2 text-left font-medium text-text-muted">Basic Dimn</th>
+                      <th className="px-2 py-2 text-left font-medium text-text-muted">Unit</th>
                       <th className="px-2 py-2 text-left font-medium text-text-muted">Tol Lower</th>
                       <th className="px-2 py-2 text-left font-medium text-text-muted">Tol Upper</th>
                       <th className="px-2 py-2 text-left font-medium text-text-muted min-w-[180px]">Instrument</th>
                       {!isView && <th className="px-2 py-2 text-right font-medium text-text-muted w-16">Actions</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                   <tbody className="divide-y divide-border">
                     {form.lines.map((line, idx) => (
                       <tr key={idx} className="hover:bg-sidebar-hover">
                         <td className="px-2 py-1.5 text-text-muted">{idx + 1}</td>
-                        {(['balloonNo', 'zone', 'dimnDesc', 'characteristic', 'basicDimn', 'tolLower', 'tolUpper'] as const).map((key) => (
+                        {(['balloonNo', 'zone', 'dimnDesc', 'characteristic', 'basicDimn'] as const).map((key) => (
                           <td key={key} className="px-2 py-1.5">
                             {isView ? (
                               <span className={line[key] || 'text-text-muted'}>{line[key] || '-'}</span>
@@ -693,6 +730,34 @@ export default function QualityPlanPage() {
                                 className={lineInputCls}
                                 value={line[key]}
                                 placeholder={key === 'characteristic' ? 'required' : ''}
+                                onChange={(e) => setLine(idx, key, e.target.value)}
+                              />
+                            )}
+                          </td>
+                        ))}
+                        <td className="px-2 py-1.5">
+                          {isView ? (
+                            <span className={line.unit || 'text-text-muted'}>{line.unit || '-'}</span>
+                          ) : (
+                            <select
+                              className={lineInputCls}
+                              value={line.unit}
+                              onChange={(e) => setLine(idx, 'unit', e.target.value)}
+                            >
+                              {UNITS.map((u) => (
+                                <option key={u.value} value={u.value}>{u.label}</option>
+                              ))}
+                            </select>
+                          )}
+                        </td>
+                        {(['tolLower', 'tolUpper'] as const).map((key) => (
+                          <td key={key} className="px-2 py-1.5">
+                            {isView ? (
+                              <span className={line[key] || 'text-text-muted'}>{line[key] || '-'}</span>
+                            ) : (
+                              <input
+                                className={lineInputCls}
+                                value={line[key]}
                                 onChange={(e) => setLine(idx, key, e.target.value)}
                               />
                             )}
@@ -768,17 +833,46 @@ export default function QualityPlanPage() {
                       <th className="px-3 py-2 text-left font-medium text-text-muted">Dimn Desc</th>
                       <th className="px-3 py-2 text-left font-medium text-text-muted">Characteristic</th>
                       <th className="px-3 py-2 text-left font-medium text-text-muted">Basic Dimn</th>
+                      <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                       <th className="px-3 py-2 text-left font-medium text-text-muted">Tol Lower</th>
                       <th className="px-3 py-2 text-left font-medium text-text-muted">Tol Upper</th>
                       <th className="px-3 py-2 text-left font-medium text-text-muted min-w-[180px]">Instrument</th>
                       <th className="px-3 py-2 text-right font-medium text-text-muted w-16">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                   <tbody className="divide-y divide-border">
                     {viewLines.map((l, i) => (
                       <tr key={i} className="hover:bg-sidebar-hover transition-colors">
                         <td className="px-3 py-2 text-text-muted">{i + 1}</td>
-                        {(['balloonNo', 'zone', 'dimnDesc', 'characteristic', 'basicDimn', 'tolLower', 'tolUpper'] as const).map((key) => (
+                        {(['balloonNo', 'zone', 'dimnDesc', 'characteristic', 'basicDimn'] as const).map((key) => (
+                          <td key={key} className="px-3 py-2">
+                            {editingRow === i ? (
+                              <input
+                                className="h-8 w-full min-w-16 rounded-md border border-border bg-background px-2 text-xs text-text-primary outline-none focus:border-primary focus:ring-1 focus:ring-primary/40"
+                                value={l[key]}
+                                onChange={(e) => setViewLine(i, key, e.target.value)}
+                              />
+                            ) : (
+                              <span className={l[key] || 'text-text-muted'}>{l[key] || '-'}</span>
+                            )}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2">
+                          {editingRow === i ? (
+                            <select
+                              className="h-8 w-full min-w-16 rounded-md border border-border bg-background px-2 text-xs text-text-primary outline-none focus:border-primary focus:ring-1 focus:ring-primary/40"
+                              value={l.unit}
+                              onChange={(e) => setViewLine(i, 'unit', e.target.value)}
+                            >
+                              {UNITS.map((u) => (
+                                <option key={u.value} value={u.value}>{u.label}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className={l.unit || 'text-text-muted'}>{l.unit || '-'}</span>
+                          )}
+                        </td>
+                        {(['tolLower', 'tolUpper'] as const).map((key) => (
                           <td key={key} className="px-3 py-2">
                             {editingRow === i ? (
                               <input
