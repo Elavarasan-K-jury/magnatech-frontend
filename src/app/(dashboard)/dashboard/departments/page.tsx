@@ -96,6 +96,11 @@ export default function DepartmentsPage() {
 
       <Card>
         <CardContent className="p-0">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="text-text-muted text-sm">Loading departments...</div>
+            </div>
+          ) : (
           <Table
             columns={[
               { key: 'name', header: 'Name' },
@@ -107,7 +112,7 @@ export default function DepartmentsPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (d: Department) => (
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                    {can('DEPARTMENTS_EDIT') && (
+                    {can('DEPARTMENTS_VIEW') && (
                       <button onClick={() => openView(d)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                         <Eye className="w-4 h-4" />
                       </button>
@@ -135,6 +140,7 @@ export default function DepartmentsPage() {
             ]}
             data={depts}
           />
+          )}
         </CardContent>
       </Card>
 

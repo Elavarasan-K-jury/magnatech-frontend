@@ -10,7 +10,7 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail,
+  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -22,6 +22,7 @@ const adminItems = [
   { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS', featureKey: '' },
   { href: '/dashboard/departments', label: 'Departments', icon: Building2, modulePrefix: 'DEPARTMENTS', featureKey: '' },
   { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES', featureKey: '' },
+  { href: '/dashboard/permissions', label: 'Permissions', icon: KeyRound, modulePrefix: 'PERMISSIONS', featureKey: '' },
   { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
 ]
 

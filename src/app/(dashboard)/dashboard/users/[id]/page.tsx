@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/Badge'
 import { useAuthStore } from '@/store/authStore'
 import { getUser, updateUser, toggleUserStatus, getDepartments, getRoles, getUserPermissionActions, updateUserPermissions, resetUserPassword } from '@/lib/api'
 import type { User } from '@/types'
-import { ArrowLeft, Save, ToggleRight, Check, KeyRound } from 'lucide-react'
+import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2 } from 'lucide-react'
+import { toast } from '@/components/ui/Toast'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
 const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
@@ -118,8 +119,13 @@ export default function EditUserPage() {
   }
 
   async function handleToggle() {
-    const updated = await toggleUserStatus(id)
-    setUser(updated)
+    try {
+      const updated = await toggleUserStatus(id)
+      setUser(updated)
+      toast.success('User status updated')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to toggle status')
+    }
   }
 
   async function handleResetPassword() {
@@ -129,6 +135,9 @@ export default function EditUserPage() {
       await resetUserPassword(id, resetPwdForm.password)
       setShowResetPwd(false)
       setResetPwdForm({ password: '', confirm: '' })
+      toast.success('Password reset successfully')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to reset password')
     } finally {
       setResettingPwd(false)
     }
@@ -154,7 +163,12 @@ export default function EditUserPage() {
     }
   }
 
-  if (loading) return <div className="text-text-muted">Loading...</div>
+  if (loading) return (
+    <div className="flex items-center justify-center py-20">
+      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      <span className="ml-3 text-sm text-text-muted">Loading user...</span>
+    </div>
+  )
   if (!user) return <div className="text-error">User not found</div>
 
   return (

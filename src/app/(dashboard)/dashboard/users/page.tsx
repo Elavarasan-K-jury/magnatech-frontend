@@ -263,7 +263,7 @@ export default function UsersPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (u: User) => (
                 <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                  {can('USERS_EDIT') && (
+                  {can('USERS_VIEW') && (
                     <button onClick={() => openView(u)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                       <Eye className="w-4 h-4" />
                     </button>

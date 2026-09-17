@@ -273,6 +273,11 @@ export default function RolesPage() {
 
       <Card>
         <CardContent className="p-0">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="text-text-muted text-sm">Loading roles...</div>
+            </div>
+          ) : (
           <Table
             columns={[
               { key: 'name', header: 'Name' },
@@ -284,7 +289,7 @@ export default function RolesPage() {
               {
                 key: 'actions' as const, header: '' as const, render: (r: Role) => (
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                    {can('ROLES_EDIT') && (
+                    {can('ROLES_VIEW') && (
                       <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                         <Eye className="w-4 h-4" />
                       </button>
@@ -312,6 +317,7 @@ export default function RolesPage() {
             ]}
             data={roles}
           />
+          )}
         </CardContent>
       </Card>
 
