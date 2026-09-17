@@ -87,6 +87,7 @@ export default function MachineSchedulePage() {
   const [errors, setErrors] = useState<Errors>({})
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [saving, setSaving] = useState(false)
 
   const selectedRouteCard = useMemo(() => routeCards.find((r) => r.routeCardNo === routeCardNo) || null, [routeCards, routeCardNo])
   const selectedBatch = useMemo(
@@ -232,6 +233,7 @@ export default function MachineSchedulePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         const row = rows[0]
@@ -269,6 +271,8 @@ export default function MachineSchedulePage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -383,7 +387,7 @@ export default function MachineSchedulePage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create Schedules'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create Schedules'}</Button>}
           </div>
         }
       >

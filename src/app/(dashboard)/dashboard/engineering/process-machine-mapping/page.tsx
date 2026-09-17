@@ -79,6 +79,7 @@ export default function ProcessMachineMappingPage() {
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -185,6 +186,7 @@ export default function ProcessMachineMappingPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       const mapped = form.boxes.filter((b) => b.machineName.trim())
       for (const box of mapped) {
@@ -205,6 +207,8 @@ export default function ProcessMachineMappingPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save mapping')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -463,7 +467,7 @@ export default function ProcessMachineMappingPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

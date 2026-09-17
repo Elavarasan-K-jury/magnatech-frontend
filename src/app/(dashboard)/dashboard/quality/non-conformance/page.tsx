@@ -100,6 +100,7 @@ export default function NonConformancePage() {
   const [paDeleteId, setPaDeleteId] = useState<string | null>(null)
   const [currentItem, setCurrentItem] = useState<typeof nonConformanceReports[0] | null>(null)
   const [users, setUsers] = useState<User[]>([])
+  const [saving, setSaving] = useState(false)
 
   const isIncomingSource = form.source === 'incoming_inspection'
   const isInprocessOrFinal = form.source === 'inprocess_inspection' || form.source === 'final_inspection'
@@ -168,6 +169,7 @@ export default function NonConformancePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId && mode === 'edit') {
         await updateNonConformanceReport(editId, form)
@@ -192,6 +194,8 @@ export default function NonConformancePage() {
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -451,7 +455,7 @@ export default function NonConformancePage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

@@ -55,6 +55,7 @@ export default function PartDetailPage() {
   const del = useDeleteConfirmation({ service: 'engineering', model: 'part', recordName: '', recordType: 'Part' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -126,15 +127,16 @@ export default function PartDetailPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const makes = form.rows.map((r) => r.make.trim()).filter(Boolean)
-    const mfgs = form.rows.map((r) => r.manufacturingNo.trim()).filter(Boolean)
-    const payload = {
-      partNo: form.partNo, name: form.name, revision: form.revision || null,
-      drawingNo: form.drawingNo || null, drawingRevision: form.drawingRevision || null,
-      make: makes.length > 0 ? makes : null,
-      manufacturingNo: mfgs.length > 0 ? mfgs : null,
-    }
+    setSaving(true)
     try {
+      const makes = form.rows.map((r) => r.make.trim()).filter(Boolean)
+      const mfgs = form.rows.map((r) => r.manufacturingNo.trim()).filter(Boolean)
+      const payload = {
+        partNo: form.partNo, name: form.name, revision: form.revision || null,
+        drawingNo: form.drawingNo || null, drawingRevision: form.drawingRevision || null,
+        make: makes.length > 0 ? makes : null,
+        manufacturingNo: mfgs.length > 0 ? mfgs : null,
+      }
       if (editId) {
         await updatePart(editId, payload)
       } else {
@@ -145,6 +147,8 @@ export default function PartDetailPage() {
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to save part'
       toast.error(typeof msg === 'string' ? msg : 'Failed to save part. Please check all fields.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -352,7 +356,7 @@ export default function PartDetailPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

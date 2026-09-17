@@ -61,6 +61,7 @@ export default function FinalInspectionPage() {
   const [serialInput, setSerialInput] = useState('')
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => o.label.includes(form.partNumber)) : batchOpts, [batchOpts, form.partNumber])
@@ -299,6 +300,7 @@ export default function FinalInspectionPage() {
       workOrderId: form.workOrderId || null,
       status: statusFlag, lines,
     }
+    setSaving(true)
     try {
       if (editId) {
         await updateFinalInspection(editId, payload)
@@ -308,6 +310,8 @@ export default function FinalInspectionPage() {
       setShowForm(false)
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection. Please try again.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -446,7 +450,7 @@ export default function FinalInspectionPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setShowForm(false)}>{mode === 'view' ? 'Close' : 'Cancel'}</Button>
-                {editing && <><Button variant="secondary" size="sm" onClick={() => handleSave('Draft')}>Save Draft</Button><Button size="sm" onClick={() => handleSave('Completed')}>Complete</Button></>}
+                {editing && <><Button variant="secondary" size="sm" onClick={() => handleSave('Draft')} loading={saving}>Save Draft</Button><Button size="sm" onClick={() => handleSave('Completed')} loading={saving}>Complete</Button></>}
                 <button onClick={() => setShowForm(false)} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover"><X className="w-4 h-4" /></button>
               </div>
             </div>

@@ -59,6 +59,7 @@ export default function UsersPage() {
   const [rolePerms, setRolePerms] = useState<Permission[]>([])
   const [roleHasAll, setRoleHasAll] = useState(false)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
+  const [saving, setSaving] = useState(false)
 
   const filteredRoles = allRoles
     .filter(r => !createForm.departmentId || r.departmentId === createForm.departmentId)
@@ -161,6 +162,7 @@ export default function UsersPage() {
     if (!roleHasAll && Object.keys(actionSelections).length > 0) {
       payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
     }
+    setSaving(true)
     try {
       await createUser(payload as Parameters<typeof createUser>[0])
       setShowCreate(false)
@@ -171,6 +173,8 @@ export default function UsersPage() {
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -208,12 +212,15 @@ export default function UsersPage() {
   async function handleEditSave() {
     if (!editUser) return
     const { employeeCode, ...rest } = editForm
+    setSaving(true)
     try {
       await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined })
       setEditUser(null)
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -300,7 +307,7 @@ export default function UsersPage() {
           footer={
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit" form="create-user-form">Create</Button>
+              <Button type="submit" form="create-user-form" loading={saving}>Create</Button>
             </div>
           }>
           <form id="create-user-form" onSubmit={handleCreate} className="space-y-4">
@@ -461,7 +468,7 @@ export default function UsersPage() {
             <Select label="Role" options={allRoles.map(r => ({ value: r.id, label: r.name }))} placeholder="Select role" value={editForm.roleId} onChange={e => setEditForm({ ...editForm, roleId: e.target.value })} />
             <div className="flex justify-end gap-3 pt-2 border-t border-border">
               <Button variant="secondary" onClick={() => setEditUser(null)}>Cancel</Button>
-              <Button onClick={handleEditSave}>Save</Button>
+              <Button onClick={handleEditSave} loading={saving}>Save</Button>
             </div>
           </div>
         </Modal>

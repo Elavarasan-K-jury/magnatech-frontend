@@ -38,6 +38,7 @@ export default function MachineTypePage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const statusFilterOpts = [
     { value: '', label: 'All Statuses' },
@@ -89,13 +90,16 @@ export default function MachineTypePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = { name: form.name.trim(), description: form.description.trim() || null, isActive: form.isActive }
+    setSaving(true)
     try {
+      const payload = { name: form.name.trim(), description: form.description.trim() || null, isActive: form.isActive }
       if (editId) await updateMachineType(editId, payload)
       else await addMachineType(payload)
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -188,7 +192,7 @@ export default function MachineTypePage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

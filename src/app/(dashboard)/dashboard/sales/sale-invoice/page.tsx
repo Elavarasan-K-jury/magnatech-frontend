@@ -43,6 +43,7 @@ export default function SaleInvoicePage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
   const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: w.workOrderBatchNumber }))
@@ -103,6 +104,7 @@ function openView(item: SaleInvoice) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         await updateSaleInvoice(editId, form)
@@ -113,6 +115,8 @@ function openView(item: SaleInvoice) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save invoice')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -211,7 +215,7 @@ function openView(item: SaleInvoice) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

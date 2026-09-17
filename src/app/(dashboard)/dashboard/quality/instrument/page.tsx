@@ -44,6 +44,7 @@ export default function InstrumentPage() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const planOf = (inst: typeof instruments[0]) => calibrationPlans.find((p) => p.instrumentId === inst.id)
 
@@ -115,6 +116,7 @@ export default function InstrumentPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       const payload = { ...form, calibrationFrequency: normalizeFrequency(form.calibrationFrequency) }
       if (editId) {
@@ -125,6 +127,8 @@ export default function InstrumentPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save instrument')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -277,7 +281,7 @@ export default function InstrumentPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

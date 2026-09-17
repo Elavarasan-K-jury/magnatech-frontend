@@ -87,6 +87,7 @@ export default function PurchaseOrderPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm, date: today(), lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [saving, setSaving] = useState(false)
 
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
 
@@ -237,36 +238,37 @@ export default function PurchaseOrderPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const header = {
-      poNumber: form.poNumber, date: form.date || null,
-      supplierId: form.supplierId, supplierName: form.supplierName,
-      supplierReference: form.supplierReference || null,
-      supplierReferenceDate: form.supplierReferenceDate || null,
-      currency: form.currency || null, notes: null,
-      cgst: form.cgst ?? 0, sgst: form.sgst ?? 0, igst: form.igst ?? 0,
-      totalPayableAmount: form.totalPayableAmount ?? 0,
-      selectedTermIds: form.selectedTermIds,
-      sameBillingShipping: form.sameBillingShipping,
-      shippingAddressLine1: form.shippingAddressLine1 || null,
-      shippingAddressLine2: form.shippingAddressLine2 || null,
-      shippingAddressLine3: form.shippingAddressLine3 || null,
-      shippingAddressLine4: form.shippingAddressLine4 || null,
-      shippingState: form.shippingState || null,
-      shippingStateCode: form.shippingStateCode || null,
-      shippingGstin: form.shippingGstin || null,
-      deliveryNote: form.deliveryNote || null,
-      transportMode: form.transportMode || null,
-      paymentTerms: form.paymentTerms || null,
-      status: status || 'approved',
-    }
-    const lines = form.lines.map((l) => ({
-      partNumber: l.partNumber, description: l.description || null,
-      revision: l.revision || null, quantity: Number(l.quantity) || 0, requiredDate: l.requiredDate || null,
-      note: l.note || null,
-      unitPrice: l.unitPrice != null ? Number(l.unitPrice) : null, discount: Number(l.discount) || 0, taxableAmount: l.taxableAmount != null ? Number(l.taxableAmount) : null,
-      make: l.make || null, manufacturer: l.manufacturer || null,
-    }))
+    setSaving(true)
     try {
+      const header = {
+        poNumber: form.poNumber, date: form.date || null,
+        supplierId: form.supplierId, supplierName: form.supplierName,
+        supplierReference: form.supplierReference || null,
+        supplierReferenceDate: form.supplierReferenceDate || null,
+        currency: form.currency || null, notes: null,
+        cgst: form.cgst ?? 0, sgst: form.sgst ?? 0, igst: form.igst ?? 0,
+        totalPayableAmount: form.totalPayableAmount ?? 0,
+        selectedTermIds: form.selectedTermIds,
+        sameBillingShipping: form.sameBillingShipping,
+        shippingAddressLine1: form.shippingAddressLine1 || null,
+        shippingAddressLine2: form.shippingAddressLine2 || null,
+        shippingAddressLine3: form.shippingAddressLine3 || null,
+        shippingAddressLine4: form.shippingAddressLine4 || null,
+        shippingState: form.shippingState || null,
+        shippingStateCode: form.shippingStateCode || null,
+        shippingGstin: form.shippingGstin || null,
+        deliveryNote: form.deliveryNote || null,
+        transportMode: form.transportMode || null,
+        paymentTerms: form.paymentTerms || null,
+        status: status || 'approved',
+      }
+      const lines = form.lines.map((l) => ({
+        partNumber: l.partNumber, description: l.description || null,
+        revision: l.revision || null, quantity: Number(l.quantity) || 0, requiredDate: l.requiredDate || null,
+        note: l.note || null,
+        unitPrice: l.unitPrice != null ? Number(l.unitPrice) : null, discount: Number(l.discount) || 0, taxableAmount: l.taxableAmount != null ? Number(l.taxableAmount) : null,
+        make: l.make || null, manufacturer: l.manufacturer || null,
+      }))
       if (editId) {
         await updatePurchaseOrder(editId, { header, lines, termIds: form.selectedTermIds })
         toast.success('Purchase order updated')
@@ -277,6 +279,8 @@ export default function PurchaseOrderPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -731,8 +735,8 @@ export default function PurchaseOrderPage() {
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
             {mode !== 'view' && (
               <>
-                <Button variant="secondary" onClick={() => handleSave('draft')}>{editId ? 'Save as Draft' : 'Save as Draft'}</Button>
-                <Button onClick={() => handleSave()}>Save</Button>
+                <Button variant="secondary" loading={saving} onClick={() => handleSave('draft')}>{editId ? 'Save as Draft' : 'Save as Draft'}</Button>
+                <Button loading={saving} onClick={() => handleSave()}>Save</Button>
               </>
             )}
           </div>

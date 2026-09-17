@@ -80,6 +80,7 @@ export default function RouteCardPage() {
   const [viewingLine, setViewingLine] = useState<{ routeCard: RouteCard; line: RouteCardLine } | null>(null)
   const [lineForm, setLineForm] = useState<Partial<RouteCardLine>>({})
   const [lineSaving, setLineSaving] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const revisionsByProduct = useMemo(() => {
     const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
@@ -367,40 +368,41 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const headerStatus = form.lines.every((l) => l.status === 'Completed')
-      ? 'Completed'
-      : form.lines.some((l) => l.status === 'In Progress')
-        ? 'In Progress'
-        : form.lines.some((l) => l.status === 'On Hold')
-          ? 'On Hold'
-          : 'Pending'
-    const header = {
-      routeCardNo: form.routeCardNo, workOrderId: form.workOrderId,
-      batchId: form.batchId || null, productId: form.productId || null,
-      workOrderBatchNumber: form.workOrderBatchNumber || null,
-      partNumberName: form.partNumberName || null, revision: form.revision || null,
-      dateCreated: form.dateCreated || null, totalOperations: form.lines.length,
-      status: headerStatus,
-    }
-    const lines = form.lines.map((l, i) => ({
-      id: l.id || undefined,
-      sequenceNo: i + 1, operationDetail: l.operationDetail,
-      description: l.description || null, fixtureUsed: l.fixtureUsed || null,
-      fixtureIds: l.fixtureIds.length > 0 ? l.fixtureIds : null, toolList: l.toolList || null,
-      machineAssigned: l.machineAssigned || null,
-      alternateMachines: l.alternateMachines.filter(Boolean).length > 0 ? l.alternateMachines.filter(Boolean) : null,
-      toolIds: l.toolIds.length > 0 ? l.toolIds : null,
-      setupTime: l.setupTime || null, machineTime: l.machineTime || null,
-      ncProgram: l.ncProgram || null,
-      operationImages: l.operationImages.length > 0 ? l.operationImages : null,
-      status: l.status || 'Pending',
-      acceptedQty: l.acceptedQty || null,
-      rejectedQty: l.rejectedQty || null,
-      rejectionRemarks: l.rejectionRemarks || null,
-      nonConformingQty: l.nonConformingQty || null,
-      nonConformingRemarks: l.nonConformingRemarks || null,
-    }))
+    setSaving(true)
     try {
+      const headerStatus = form.lines.every((l) => l.status === 'Completed')
+        ? 'Completed'
+        : form.lines.some((l) => l.status === 'In Progress')
+          ? 'In Progress'
+          : form.lines.some((l) => l.status === 'On Hold')
+            ? 'On Hold'
+            : 'Pending'
+      const header = {
+        routeCardNo: form.routeCardNo, workOrderId: form.workOrderId,
+        batchId: form.batchId || null, productId: form.productId || null,
+        workOrderBatchNumber: form.workOrderBatchNumber || null,
+        partNumberName: form.partNumberName || null, revision: form.revision || null,
+        dateCreated: form.dateCreated || null, totalOperations: form.lines.length,
+        status: headerStatus,
+      }
+      const lines = form.lines.map((l, i) => ({
+        id: l.id || undefined,
+        sequenceNo: i + 1, operationDetail: l.operationDetail,
+        description: l.description || null, fixtureUsed: l.fixtureUsed || null,
+        fixtureIds: l.fixtureIds.length > 0 ? l.fixtureIds : null, toolList: l.toolList || null,
+        machineAssigned: l.machineAssigned || null,
+        alternateMachines: l.alternateMachines.filter(Boolean).length > 0 ? l.alternateMachines.filter(Boolean) : null,
+        toolIds: l.toolIds.length > 0 ? l.toolIds : null,
+        setupTime: l.setupTime || null, machineTime: l.machineTime || null,
+        ncProgram: l.ncProgram || null,
+        operationImages: l.operationImages.length > 0 ? l.operationImages : null,
+        status: l.status || 'Pending',
+        acceptedQty: l.acceptedQty || null,
+        rejectedQty: l.rejectedQty || null,
+        rejectionRemarks: l.rejectionRemarks || null,
+        nonConformingQty: l.nonConformingQty || null,
+        nonConformingRemarks: l.nonConformingRemarks || null,
+      }))
       if (editId) {
         await updateRouteCard(editId, { header, lines })
       } else {
@@ -410,6 +412,8 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -601,7 +605,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

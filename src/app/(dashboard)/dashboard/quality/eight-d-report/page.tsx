@@ -74,6 +74,7 @@ export default function EightDReportPage() {
   const [employeeOpts, setEmployeeOpts] = useState<{ value: string; label: string }[]>([])
   const [employeeMap, setEmployeeMap] = useState<Map<string, { name: string; department: string; role: string }>>(new Map())
   const [productOpts, setProductOpts] = useState<{ value: string; label: string }[]>([])
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     fetchEightDReports()
@@ -198,10 +199,12 @@ export default function EightDReportPage() {
         return
       }
     }
+    setSaving(true)
     try {
       if (editId) { await updateEightDReport(editId, form); toast.success('Updated') }
       else { const r = await addEightDReport(form); setEditId(r.id); setMode('edit'); setForm(r); toast.success('Created') }
     } catch (e: any) { toast.error(e?.message || 'Failed to save') }
+    finally { setSaving(false) }
   }
 
   const handleDelete = async (id: string) => {
@@ -230,7 +233,7 @@ export default function EightDReportPage() {
   const panelFooter = (
     <div className="flex justify-end gap-3">
       <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-      {!ro && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+      {!ro && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
     </div>
   )
 

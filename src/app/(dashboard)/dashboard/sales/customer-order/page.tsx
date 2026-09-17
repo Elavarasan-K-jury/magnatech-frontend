@@ -68,6 +68,7 @@ export default function CustomerOrderPage() {
   const del = useDeleteConfirmation({ service: 'sales', model: 'customerorder', recordName: 'Customer Order', recordType: 'Customer Order' })
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
 
@@ -270,6 +271,7 @@ export default function CustomerOrderPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       for (const line of form.lines) {
         const payload = {
@@ -301,6 +303,8 @@ export default function CustomerOrderPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -396,7 +400,7 @@ export default function CustomerOrderPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

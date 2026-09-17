@@ -78,6 +78,7 @@ export default function LogEntryPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [saving, setSaving] = useState(false)
 
   const viewed = viewId ? logEntries.find((e) => e.id === viewId) || null : null
 
@@ -221,6 +222,7 @@ export default function LogEntryPage() {
       const e = validateQA()
       setErrors(e)
       if (Object.keys(e).length > 0 || !viewId) return
+      setSaving(true)
       try {
         await updateLogEntry(viewId, {
           acceptedQty: form.acceptableQty ?? null,
@@ -235,12 +237,15 @@ export default function LogEntryPage() {
         setShowForm(false)
       } catch (err: any) {
         toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+      } finally {
+        setSaving(false)
       }
       return
     }
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       await addLogEntry({
         logNo: form.logNo,
@@ -264,6 +269,8 @@ export default function LogEntryPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -384,8 +391,8 @@ export default function LogEntryPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode === 'create' && <Button onClick={handleSave}>Save Entry</Button>}
-            {mode === 'qa' && <Button onClick={handleSave}>{form.acceptableQty != null || form.rejectedQty != null || form.remarks ? (qaDone ? 'Update QA' : 'Submit QA') : 'Submit QA'}</Button>}
+            {mode === 'create' && <Button onClick={handleSave} loading={saving}>Save Entry</Button>}
+            {mode === 'qa' && <Button onClick={handleSave} loading={saving}>{form.acceptableQty != null || form.rejectedQty != null || form.remarks ? (qaDone ? 'Update QA' : 'Submit QA') : 'Submit QA'}</Button>}
           </div>
         }
       >

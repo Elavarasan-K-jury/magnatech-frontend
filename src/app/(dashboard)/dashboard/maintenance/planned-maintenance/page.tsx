@@ -87,6 +87,7 @@ export default function PlannedMaintenancePage() {
   const [jumpId, setJumpId] = useState('')
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const machineOpts = machines.map((m) => ({ value: m.id, label: `${m.machineName}${m.machineId ? ` (${m.machineId})` : ''}` }))
   const machineById = useMemo(() => new Map(machines.map((m) => [m.id, m])), [machines])
@@ -190,6 +191,7 @@ export default function PlannedMaintenancePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       const checkpoints = form.checkpoints
         .filter((c) => c.text.trim())
@@ -216,6 +218,8 @@ export default function PlannedMaintenancePage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save planned maintenance')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -413,7 +417,7 @@ export default function PlannedMaintenancePage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

@@ -54,6 +54,7 @@ export default function SparesManagementPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const machineOpts = machines.map((m) => ({ value: m.id, label: m.machineName }))
   const sparesSuppliers = suppliers.filter((s) => s.isSupplierActive && s.supplierScope === 'Spares Supplier')
@@ -120,16 +121,17 @@ function openView(item: typeof spares[0]) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      sparePartId: form.sparePartId, sparePartName: form.sparePartName,
-      linkedMachineId: form.linkedMachineId || null,
-      linkedMachineName: form.linkedMachineName || null,
-      quantityInStock: form.quantityInStock ? parseInt(form.quantityInStock) : null,
-      unit: form.unit, reorderLevel: form.reorderLevel ? parseInt(form.reorderLevel) : null,
-      supplierName: form.supplierName || null, lastPurchaseDate: form.lastPurchaseDate || null,
-      storageLocation: form.storageLocation || null, remarks: form.remarks || null,
-    }
+    setSaving(true)
     try {
+      const payload = {
+        sparePartId: form.sparePartId, sparePartName: form.sparePartName,
+        linkedMachineId: form.linkedMachineId || null,
+        linkedMachineName: form.linkedMachineName || null,
+        quantityInStock: form.quantityInStock ? parseInt(form.quantityInStock) : null,
+        unit: form.unit, reorderLevel: form.reorderLevel ? parseInt(form.reorderLevel) : null,
+        supplierName: form.supplierName || null, lastPurchaseDate: form.lastPurchaseDate || null,
+        storageLocation: form.storageLocation || null, remarks: form.remarks || null,
+      }
       if (editId) {
         await updateSpare(editId, payload)
       } else {
@@ -138,6 +140,8 @@ function openView(item: typeof spares[0]) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -234,7 +238,7 @@ function openView(item: typeof spares[0]) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

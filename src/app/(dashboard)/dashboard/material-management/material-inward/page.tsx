@@ -111,6 +111,7 @@ export default function MaterialInwardPage() {
   const [selectedPartId, setSelectedPartId] = useState('')
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const openPOs = useMemo(() => {
     return purchaseOrders.filter((po) => {
@@ -424,12 +425,14 @@ export default function MaterialInwardPage() {
         requiredDate: l.requiredDate || null,
       })),
     }
+    setSaving(true)
     const promise = editId
       ? updateMaterialInward(editId, payload as any)
       : addMaterialInward(payload as any)
     promise
       .then(() => { toast.success(editId ? 'Material inward updated' : 'Material inward created') })
       .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material inward') })
+      .finally(() => { setSaving(false) })
     return true
   }
 
@@ -622,7 +625,7 @@ export default function MaterialInwardPage() {
             {mode === 'view' ? (
               <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
             ) : (
-              <Button onClick={openDraftPreview}>{editId ? 'Update' : 'Submit'}</Button>
+              <Button onClick={openDraftPreview} loading={saving}>{editId ? 'Update' : 'Submit'}</Button>
             )}
           </div>
         }
@@ -736,7 +739,7 @@ export default function MaterialInwardPage() {
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Material Inward Preview - ${preview?.orderNumber || ''}`} size="lg" footer={
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setPreview(null)}>Close</Button>
-          {previewDraft && <Button onClick={submitFromPreview}>Submit</Button>}
+          {previewDraft && <Button onClick={submitFromPreview} loading={saving}>Submit</Button>}
           <Button onClick={() => preview && handlePrint(preview, previewDraft)}><Printer className="w-4 h-4 mr-1" />Print</Button>
         </div>
       }>

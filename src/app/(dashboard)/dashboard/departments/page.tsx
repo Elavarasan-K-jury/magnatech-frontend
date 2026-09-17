@@ -32,9 +32,11 @@ export default function DepartmentsPage() {
   const [viewDept, setViewDept] = useState<Department | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    setSaving(true)
     try {
       await createDepartment({ ...createForm, description: createForm.description || null })
       setShowCreate(false)
@@ -42,6 +44,8 @@ export default function DepartmentsPage() {
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -56,12 +60,15 @@ export default function DepartmentsPage() {
 
   async function handleEditSave() {
     if (!editDept) return
+    setSaving(true)
     try {
       await updateDepartment(editDept.id, editForm)
       setEditDept(null)
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -152,7 +159,7 @@ export default function DepartmentsPage() {
             <Input label="Description" value={createForm.description} onChange={e => setCreateForm({ ...createForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit">Create</Button>
+              <Button type="submit" loading={saving}>Create</Button>
             </div>
           </form>
         </Modal>
@@ -165,7 +172,7 @@ export default function DepartmentsPage() {
             <Input label="Description" value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setEditDept(null)}>Cancel</Button>
-              <Button onClick={handleEditSave}>Save</Button>
+              <Button onClick={handleEditSave} loading={saving}>Save</Button>
             </div>
           </div>
         </Modal>

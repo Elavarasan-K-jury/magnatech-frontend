@@ -65,6 +65,7 @@ export default function InprocessInspectionPage() {
   const [serialInput, setSerialInput] = useState('')
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   interface Row {
     key: string
@@ -296,6 +297,7 @@ export default function InprocessInspectionPage() {
       workOrderId: form.workOrderId || null,
       status: statusFlag, lines,
     }
+    setSaving(true)
     try {
       if (editId) {
         await updateInprocessInspection(editId, payload)
@@ -305,6 +307,8 @@ export default function InprocessInspectionPage() {
       setShowForm(false)
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection. Please try again.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -435,7 +439,7 @@ export default function InprocessInspectionPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setShowForm(false)}>{mode === 'view' ? 'Close' : 'Cancel'}</Button>
-                {editing && <><Button variant="secondary" size="sm" onClick={() => handleSave('Draft')}>Save Draft</Button><Button size="sm" onClick={() => handleSave('Completed')}>Complete</Button></>}
+                {editing && <><Button variant="secondary" size="sm" onClick={() => handleSave('Draft')} loading={saving}>Save Draft</Button><Button size="sm" onClick={() => handleSave('Completed')} loading={saving}>Complete</Button></>}
                 <button onClick={() => setShowForm(false)} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover"><X className="w-4 h-4" /></button>
               </div>
             </div>

@@ -173,6 +173,7 @@ export default function RolesPage() {
   const [viewRole, setViewRole] = useState<Role | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     getModulesWithActions().then(setModGroups)
@@ -209,6 +210,7 @@ export default function RolesPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     const permissionIds = actionsToPermIds(createActions, modGroups)
+    setSaving(true)
     try {
       await createRole({ ...createForm, description: createForm.description || null, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
       setShowCreate(false)
@@ -217,6 +219,8 @@ export default function RolesPage() {
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -233,12 +237,15 @@ export default function RolesPage() {
   async function handleEditSave() {
     if (!editRole) return
     const permissionIds = actionsToPermIds(editActions, modGroups)
+    setSaving(true)
     try {
       await updateRole(editRole.id, { ...editForm, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
       setEditRole(null)
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -326,7 +333,7 @@ export default function RolesPage() {
           footer={
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit" form="create-role-form">Create Role</Button>
+              <Button type="submit" form="create-role-form" loading={saving}>Create Role</Button>
             </div>
           }>
           <form id="create-role-form" onSubmit={handleCreate} className="space-y-4">
@@ -351,7 +358,7 @@ export default function RolesPage() {
           footer={
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setEditRole(null)}>Cancel</Button>
-              <Button onClick={handleEditSave}>Save</Button>
+              <Button onClick={handleEditSave} loading={saving}>Save</Button>
             </div>
           }>
           <div className="space-y-4">

@@ -75,6 +75,7 @@ export default function MaterialReturnedPage() {
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [deleteGroup, setDeleteGroup] = useState<{ key: string; records: MaterialReturn[] } | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [saving, setSaving] = useState(false)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -243,6 +244,7 @@ export default function MaterialReturnedPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return false
+    setSaving(true)
     if (editId) {
       const row = rows[0]
       updateMaterialReturn(editId, {
@@ -258,6 +260,7 @@ export default function MaterialReturnedPage() {
         refreshReturns(); fetchMaterialReturnedNotes(); fetchStockRegister()
         toast.success('Material return updated')
       }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
+        .finally(() => { setSaving(false) })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -277,6 +280,7 @@ export default function MaterialReturnedPage() {
       fetchStockRegister()
       toast.success('Material return created')
     }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
+      .finally(() => { setSaving(false) })
     return true
   }
 
@@ -496,9 +500,9 @@ export default function MaterialReturnedPage() {
             {mode === 'view' ? (
               <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
             ) : editId ? (
-              <Button onClick={() => { if (doSave()) setShowForm(false) }}>{'Update'}</Button>
+              <Button onClick={() => { if (doSave()) setShowForm(false) }} loading={saving}>{'Update'}</Button>
             ) : (
-              <Button onClick={submitAndPrint}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
+              <Button onClick={submitAndPrint} loading={saving}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
             )}
           </div>
         }

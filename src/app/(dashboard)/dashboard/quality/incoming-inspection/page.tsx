@@ -71,6 +71,7 @@ export default function IncomingInspectionPage() {
   const [serialInput, setSerialInput] = useState('')
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const inwards = materialInwards as unknown as PurchaseInward[]
   const pendingLines = useMemo(
@@ -254,6 +255,7 @@ function openView(item: typeof incomingInspections[0]) {
       rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
       result: form.result, lines,
     }
+    setSaving(true)
     try {
       if (editId) {
         await updateIncomingInspection(editId, payload)
@@ -263,6 +265,8 @@ function openView(item: typeof incomingInspections[0]) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -324,28 +328,33 @@ function openView(item: typeof incomingInspections[0]) {
     if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)})`
     setInspectErrors(e)
     if (Object.keys(e).length > 0) return
-    await inspectPurchaseInward(inward.id, {
-      inspectedBy: inspectForm.inspectedBy.trim(),
-      lines: [{
-        purchaseInwardLineId: line.id,
-        quantityAccepted: accepted,
-        quantityRejected: rejected,
+    setSaving(true)
+    try {
+      await inspectPurchaseInward(inward.id, {
+        inspectedBy: inspectForm.inspectedBy.trim(),
+        lines: [{
+          purchaseInwardLineId: line.id,
+          quantityAccepted: accepted,
+          quantityRejected: rejected,
+          rejectionReason: inspectForm.rejectionReason.trim() || null,
+        }],
+      })
+      const result = rejected === 0 ? 'Accepted' : accepted === 0 ? 'Rejected' : 'Accepted with Deviation'
+      await addIncomingInspection({
+        inspectionNo: inspectForm.inspectionNo, date: new Date().toISOString().slice(0, 10),
+        supplierName: inward.supplierName, orderNumber: inward.orderNumber || null,
+        partNumber: line.partNumber || '', qpRef: null,
+        quantityInspected: received, quantityAccepted: accepted, quantityRejected: rejected,
         rejectionReason: inspectForm.rejectionReason.trim() || null,
-      }],
-    })
-    const result = rejected === 0 ? 'Accepted' : accepted === 0 ? 'Rejected' : 'Accepted with Deviation'
-    await addIncomingInspection({
-      inspectionNo: inspectForm.inspectionNo, date: new Date().toISOString().slice(0, 10),
-      supplierName: inward.supplierName, orderNumber: inward.orderNumber || null,
-      partNumber: line.partNumber || '', qpRef: null,
-      quantityInspected: received, quantityAccepted: accepted, quantityRejected: rejected,
-      rejectionReason: inspectForm.rejectionReason.trim() || null,
-      inspectedBy: inspectForm.inspectedBy.trim() || null,
-      result,
-    })
-    setInspectTarget(null)
-    fetchMaterialInwards()
-    fetchIncomingInspections()
+        inspectedBy: inspectForm.inspectedBy.trim() || null,
+        result,
+      })
+      setInspectTarget(null)
+      fetchMaterialInwards()
+      fetchIncomingInspections()
+    } finally {
+      setSaving(false)
+    }
   }
 
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
@@ -508,7 +517,7 @@ function openView(item: typeof incomingInspections[0]) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >
@@ -608,7 +617,7 @@ function openView(item: typeof incomingInspections[0]) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setInspectTarget(null)}>Cancel</Button>
-            <Button onClick={saveInspect}>Save Inspection</Button>
+            <Button onClick={saveInspect} loading={saving}>Save Inspection</Button>
           </div>
         }
       >

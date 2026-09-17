@@ -32,6 +32,7 @@ export default function PurchaseOrderTermsPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -77,8 +78,9 @@ export default function PurchaseOrderTermsPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = { text: form.text.trim(), isDefault: form.isDefault, isActive: form.isActive }
+    setSaving(true)
     try {
+      const payload = { text: form.text.trim(), isDefault: form.isDefault, isActive: form.isActive }
       if (editId) await updatePOTerm(editId, payload)
       else await createPOTerm(payload)
       setShowForm(false)
@@ -86,6 +88,8 @@ export default function PurchaseOrderTermsPage() {
       toast.success(editId ? 'Term updated' : 'Term created')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save term')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -186,7 +190,7 @@ export default function PurchaseOrderTermsPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

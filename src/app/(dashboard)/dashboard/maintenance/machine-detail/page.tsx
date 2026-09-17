@@ -94,6 +94,7 @@ export default function MachineDetailPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const typeOpts = machineTypes.filter((mt) => mt.isActive).map((mt) => ({ value: mt.name, label: mt.name }))
 
@@ -217,6 +218,7 @@ export default function MachineDetailPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         await updateMachine(editId, { ...form, lastMaintenanceDate: form.lastMaintenanceDate || null } as Partial<MachineDetail>)
@@ -227,6 +229,8 @@ export default function MachineDetailPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -446,7 +450,7 @@ export default function MachineDetailPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

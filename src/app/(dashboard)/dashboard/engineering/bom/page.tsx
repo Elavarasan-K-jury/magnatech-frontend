@@ -103,6 +103,7 @@ export default function BOMPage() {
   const [groupEditIds, setGroupEditIds] = useState<string[]>([])
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -310,6 +311,7 @@ export default function BOMPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       const presentIds: string[] = []
       for (const line of form.lines) {
@@ -340,6 +342,8 @@ export default function BOMPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save BOM')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -524,7 +528,7 @@ export default function BOMPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

@@ -85,6 +85,7 @@ export default function RejectionReturnPage() {
   const [panelDenote, setPanelDenote] = useState('')
   const [panelErrors, setPanelErrors] = useState<Record<string, string>>({})
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const returnedByLine = useMemo(() => {
     const map = new Map<string, RejectionReturn>()
@@ -222,6 +223,7 @@ export default function RejectionReturnPage() {
   async function doSubmit() {
     const v = validateEntries()
     if (!v || !panel) return
+    setSaving(true)
     try {
       await executeReturns(panel, v.entries)
       toast.success('Rejection return submitted successfully')
@@ -229,6 +231,8 @@ export default function RejectionReturnPage() {
     } catch (err: any) {
       console.error('Failed to submit rejection return:', err)
       toast.error('Failed to submit rejection return. Please try again.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -270,6 +274,7 @@ export default function RejectionReturnPage() {
 
   async function previewSubmit() {
     if (!preview) return
+    setSaving(true)
     try {
       await executeReturns(preview.group, preview.entries)
       handlePrintPdf(preview.group, preview.denote, preview.entries, new Date().toLocaleDateString())
@@ -279,6 +284,8 @@ export default function RejectionReturnPage() {
     } catch (err: any) {
       console.error('Failed to process rejection return:', err)
       toast.error('Failed to process rejection return. Please try again.')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -486,8 +493,8 @@ export default function RejectionReturnPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setPanel(null)}>Cancel</Button>
-            <Button variant="secondary" onClick={doSubmit}>Submit</Button>
-            <Button onClick={openPreview}><Printer className="w-4 h-4 mr-1" />Print &amp; Return</Button>
+            <Button variant="secondary" onClick={doSubmit} loading={saving}>Submit</Button>
+            <Button onClick={openPreview} loading={saving}><Printer className="w-4 h-4 mr-1" />Print &amp; Return</Button>
           </div>
         }
       >
@@ -565,7 +572,7 @@ export default function RejectionReturnPage() {
       <Modal open={!!preview} onClose={() => setPreview(null)} title={`Rejection Return Preview - ${preview?.denote || ''}`} size="lg" footer={
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setPreview(null)}>Cancel</Button>
-          <Button onClick={previewSubmit}><Printer className="w-4 h-4 mr-1" />Print &amp; Mark Returned</Button>
+          <Button onClick={previewSubmit} loading={saving}><Printer className="w-4 h-4 mr-1" />Print &amp; Mark Returned</Button>
         </div>
       }>
         {preview && (

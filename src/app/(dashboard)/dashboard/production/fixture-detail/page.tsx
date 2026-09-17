@@ -52,6 +52,7 @@ export default function FixtureDetailPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [saving, setSaving] = useState(false)
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -116,6 +117,7 @@ function openView(item: FixtureDetail) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         await updateFixtureDetail(editId, form)
@@ -126,6 +128,8 @@ function openView(item: FixtureDetail) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save fixture')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -225,7 +229,7 @@ function openView(item: FixtureDetail) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

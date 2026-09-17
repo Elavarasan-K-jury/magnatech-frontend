@@ -78,6 +78,7 @@ export default function MaterialIssuePage() {
   const [rows, setRows] = useState<IssueRow[]>([])
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [saving, setSaving] = useState(false)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -234,6 +235,7 @@ export default function MaterialIssuePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return false
+    setSaving(true)
     if (editId) {
       const row = rows[0]
       updateMaterialIssue(editId, {
@@ -245,6 +247,7 @@ export default function MaterialIssuePage() {
       })
         .then(() => { toast.success('Material issue updated') })
         .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
+        .finally(() => { setSaving(false) })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -261,6 +264,7 @@ export default function MaterialIssuePage() {
         .then((res) => setRequisitions(res.data))
         .catch(() => {})
     }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
+      .finally(() => { setSaving(false) })
     return true
   }
 
@@ -472,9 +476,9 @@ export default function MaterialIssuePage() {
             {mode === 'view' ? (
               <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
             ) : editId ? (
-              <Button onClick={() => { if (doSave()) setShowForm(false) }}>{'Update'}</Button>
+              <Button onClick={() => { if (doSave()) setShowForm(false) }} loading={saving}>{'Update'}</Button>
             ) : (
-              <Button onClick={submitAndPrint}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
+              <Button onClick={submitAndPrint} loading={saving}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
             )}
           </div>
         }

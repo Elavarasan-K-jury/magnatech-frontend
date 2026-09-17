@@ -49,6 +49,7 @@ export default function SalesCustomerDetailPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
 
   const activeSegments = customerSegments.filter((s) => s.isActive)
   const segmentOpts = activeSegments.map((s) => ({ value: s.name, label: s.name }))
@@ -129,6 +130,7 @@ function openView(item: SalesCustomer) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         await updateCustomer(editId, form)
@@ -139,6 +141,8 @@ function openView(item: SalesCustomer) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save customer')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -237,7 +241,7 @@ function openView(item: SalesCustomer) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

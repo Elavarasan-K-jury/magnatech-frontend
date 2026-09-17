@@ -65,6 +65,7 @@ export default function PermissionsPage() {
   const [viewPerm, setViewPerm] = useState<Permission | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   function autoSlug(name: string) {
     return name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '')
@@ -72,6 +73,7 @@ export default function PermissionsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    setSaving(true)
     try {
       await createPermission({
         name: createForm.name,
@@ -85,6 +87,8 @@ export default function PermissionsPage() {
       toast.success('Permission created')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -99,6 +103,7 @@ export default function PermissionsPage() {
 
   async function handleEditSave() {
     if (!editPerm) return
+    setSaving(true)
     try {
       await updatePermission(editPerm.id, editForm)
       setEditPerm(null)
@@ -106,6 +111,8 @@ export default function PermissionsPage() {
       toast.success('Permission updated')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -294,7 +301,7 @@ export default function PermissionsPage() {
               onChange={e => setCreateForm({ ...createForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
               <Button type="button" variant="secondary" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit">Create</Button>
+              <Button type="submit" loading={saving}>Create</Button>
             </div>
           </form>
         </Modal>
@@ -307,7 +314,7 @@ export default function PermissionsPage() {
             <Input label="Description" value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setEditPerm(null)}>Cancel</Button>
-              <Button onClick={handleEditSave}>Save</Button>
+              <Button onClick={handleEditSave} loading={saving}>Save</Button>
             </div>
           </div>
         </Modal>

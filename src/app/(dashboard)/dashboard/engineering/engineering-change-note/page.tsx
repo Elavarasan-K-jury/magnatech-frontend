@@ -71,6 +71,7 @@ export default function EngineeringChangeNotePage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [boxErrors, setBoxErrors] = useState<Record<number, { action?: string; employeeId?: string }>>({})
+  const [saving, setSaving] = useState(false)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -148,6 +149,7 @@ export default function EngineeringChangeNotePage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0 || !validateBoxes()) return
+    setSaving(true)
     try {
       const payload: EngineeringChangeNoteInput = {
         ecnNo: form.ecnNo, date: form.date || null,
@@ -165,6 +167,8 @@ export default function EngineeringChangeNotePage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save ECN')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -405,7 +409,7 @@ export default function EngineeringChangeNotePage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

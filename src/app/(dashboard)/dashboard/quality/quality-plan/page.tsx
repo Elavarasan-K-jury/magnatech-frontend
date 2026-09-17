@@ -239,6 +239,7 @@ export default function QualityPlanPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [emptyLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [uploadError, setUploadError] = useState('')
+  const [saving, setSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const isPart = parts.some((p) => p.partNo === form.productPartNo)
@@ -451,6 +452,7 @@ export default function QualityPlanPage() {
         characteristic: l.characteristic, basicDimn: l.basicDimn, unit: l.unit,
         tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
       }))
+    setSaving(true)
     try {
       if (editId && mode === 'edit') {
         await updateQualityPlan(editId, { header, lines })
@@ -460,6 +462,8 @@ export default function QualityPlanPage() {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -506,15 +510,20 @@ export default function QualityPlanPage() {
     if (!viewPlan) return
     const invalidIdx = viewLines.findIndex((l) => !l.characteristic.trim())
     if (invalidIdx >= 0) { setViewerError(`Row ${invalidIdx + 1}: Characteristic is required`); return }
-    await updateQualityPlan(viewPlan.id, {
-      header: {},
-      lines: viewLines.map((l) => ({
-        balloonNo: l.balloonNo, zone: l.zone, dimnDesc: l.dimnDesc,
-        characteristic: l.characteristic, basicDimn: l.basicDimn, unit: l.unit,
-        tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
-      })),
-    })
-    setViewPlanId(null)
+    setSaving(true)
+    try {
+      await updateQualityPlan(viewPlan.id, {
+        header: {},
+        lines: viewLines.map((l) => ({
+          balloonNo: l.balloonNo, zone: l.zone, dimnDesc: l.dimnDesc,
+          characteristic: l.characteristic, basicDimn: l.basicDimn, unit: l.unit,
+          tolLower: l.tolLower, tolUpper: l.tolUpper, instrumentRequired: l.instrumentRequired,
+        })),
+      })
+      setViewPlanId(null)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const lineInputCls = 'h-8 w-full min-w-16 rounded-md border border-border bg-background px-2 text-xs text-text-primary outline-none focus:border-primary focus:ring-1 focus:ring-primary/40'
@@ -797,7 +806,7 @@ export default function QualityPlanPage() {
               <div className="text-xs text-text-muted">Plan: {form.planId}</div>
               <div className="flex items-center gap-3">
                 <Button variant="secondary" size="sm" onClick={() => setShowForm(false)}>Cancel</Button>
-                {!isView && <Button size="sm" onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+                {!isView && <Button size="sm" onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
               </div>
             </div>
           </div>
@@ -919,7 +928,7 @@ export default function QualityPlanPage() {
               <div className="flex items-center gap-3">
                 <span className="text-xs text-text-muted">{viewLines.length} inspection line{viewLines.length !== 1 ? 's' : ''}</span>
                 <Button variant="secondary" size="sm" onClick={() => setViewPlanId(null)}>Cancel</Button>
-                <Button variant="secondary" size="sm" onClick={saveViewerLines}>Save</Button>
+                <Button variant="secondary" size="sm" onClick={saveViewerLines} loading={saving}>Save</Button>
               </div>
             </div>
           </div>

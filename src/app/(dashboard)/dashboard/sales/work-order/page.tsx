@@ -52,6 +52,7 @@ export default function WorkOrderPage() {
   const del = useDeleteConfirmation({ service: 'sales', model: 'workorder', recordName: 'Work Order', recordType: 'Work Order' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
+  const [saving, setSaving] = useState(false)
   const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
 
   const revisionsByProduct = useMemo(() => {
@@ -199,6 +200,7 @@ function openView(item: WorkOrder) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId) {
         await updateWorkOrder(editId, form)
@@ -209,6 +211,8 @@ function openView(item: WorkOrder) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save work order')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -305,7 +309,7 @@ function openView(item: WorkOrder) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

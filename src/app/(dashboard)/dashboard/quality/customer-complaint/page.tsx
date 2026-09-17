@@ -96,6 +96,7 @@ export default function CustomerComplaintPage() {
   const [pendingPAs, setPendingPAs] = useState<{ teamMember: string; whatToChange: string; targetDate: string }[]>([])
   const [currentItem, setCurrentItem] = useState<typeof customerComplaints[0] | null>(null)
   const [users, setUsers] = useState<User[]>([])
+  const [saving, setSaving] = useState(false)
 
   const [ncrViewOpen, setNcrViewOpen] = useState(false)
   const [ncrViewItem, setNcrViewItem] = useState<NonConformanceReport | null>(null)
@@ -151,6 +152,7 @@ export default function CustomerComplaintPage() {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    setSaving(true)
     try {
       if (editId && mode === 'edit') {
         await updateCustomerComplaint(editId, form)
@@ -175,6 +177,8 @@ export default function CustomerComplaintPage() {
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -447,7 +451,7 @@ export default function CustomerComplaintPage() {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >

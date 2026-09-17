@@ -72,6 +72,7 @@ export default function ProductDetailPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [activeTab, setActiveTab] = useState<'received' | 'not_received' | 'all'>('received')
+  const [saving, setSaving] = useState(false)
 
   const orderReceivedProductIds = useMemo(() => {
     const receivedNos = new Set<string>()
@@ -326,13 +327,14 @@ function openView(item: ProductDetail) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    const payload = {
-      ...form,
-      rmWeight: form.rmWeight ? parseFloat(form.rmWeight) : null,
-      finishedGoodsWeight: form.finishedGoodsWeight ? parseFloat(form.finishedGoodsWeight) : null,
-      scrapWeight: form.scrapWeight ? parseFloat(form.scrapWeight) : null,
-    }
+    setSaving(true)
     try {
+      const payload = {
+        ...form,
+        rmWeight: form.rmWeight ? parseFloat(form.rmWeight) : null,
+        finishedGoodsWeight: form.finishedGoodsWeight ? parseFloat(form.finishedGoodsWeight) : null,
+        scrapWeight: form.scrapWeight ? parseFloat(form.scrapWeight) : null,
+      }
       if (editId) {
         await updateProduct(editId, payload)
       } else {
@@ -342,6 +344,8 @@ function openView(item: ProductDetail) {
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save product')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -566,7 +570,7 @@ function openView(item: ProductDetail) {
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
             {mode === 'view' && viewItem?.approvalStatus !== 'Approved' && viewItem?.approvalStatus !== 'Closed' && <Button onClick={handleApprove}><CheckCircle2 className="w-4 h-4 mr-1" />Approve</Button>}
-            {mode !== 'view' && <Button onClick={handleSave}>{editId ? 'Update' : 'Create'}</Button>}
+            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >
