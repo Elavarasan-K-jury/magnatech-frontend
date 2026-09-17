@@ -114,7 +114,6 @@ export default function MaterialInwardPage() {
 
   const openPOs = useMemo(() => {
     return purchaseOrders.filter((po) => {
-      if (po.status === 'draft') return false
       if (po.deliveryStatus === 'complete') return false
       const lines = purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id)
       if (lines.length === 0) return true
@@ -122,7 +121,7 @@ export default function MaterialInwardPage() {
     })
   }, [purchaseOrders, purchaseOrderLines])
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
-  const orderPOs = openPOs.filter((po) => po.supplierId === form.supplierId).map((po) => ({ value: po.id, label: po.poNumber }))
+  const orderPOs = openPOs.filter((po) => po.supplierId === form.supplierId).map((po) => ({ value: po.id, label: po.status === 'draft' ? `${po.poNumber} (Draft)` : po.poNumber }))
   const partOptions = useMemo(() => {
     const parts = purchaseOrderLines.filter(
       (l) => l.purchaseOrderId === form.purchaseOrderId && (l.pending != null ? l.pending > 0 : true)
