@@ -722,7 +722,7 @@ export default function QualityPlanPage() {
                         {(['balloonNo', 'zone', 'dimnDesc', 'characteristic', 'basicDimn'] as const).map((key) => (
                           <td key={key} className="px-2 py-1.5">
                             {isView ? (
-                              <span className={line[key] || 'text-text-muted'}>{line[key] || '-'}</span>
+                              <span className={line[key] ? '' : 'text-text-muted'}>{line[key] || '-'}</span>
                             ) : (
                               <input
                                 className={lineInputCls}
@@ -735,7 +735,7 @@ export default function QualityPlanPage() {
                         ))}
                         <td className="px-2 py-1.5">
                           {isView ? (
-                            <span className={line.unit || 'text-text-muted'}>{line.unit || '-'}</span>
+                            <span className={line.unit ? '' : 'text-text-muted'}>{line.unit || '-'}</span>
                           ) : (
                             <select
                               className={lineInputCls}
@@ -751,7 +751,7 @@ export default function QualityPlanPage() {
                         {(['tolLower', 'tolUpper'] as const).map((key) => (
                           <td key={key} className="px-2 py-1.5">
                             {isView ? (
-                              <span className={line[key] || 'text-text-muted'}>{line[key] || '-'}</span>
+                              <span className={line[key] ? '' : 'text-text-muted'}>{line[key] || '-'}</span>
                             ) : (
                               <input
                                 className={lineInputCls}
@@ -763,7 +763,7 @@ export default function QualityPlanPage() {
                         ))}
                         <td className="px-2 py-1.5">
                           {isView ? (
-                            <span className={line.instrumentRequired || 'text-text-muted'}>{line.instrumentRequired || '-'}</span>
+                            <span className={line.instrumentRequired ? '' : 'text-text-muted'}>{line.instrumentRequired || '-'}</span>
                           ) : (
                             <InstrumentPicker
                               options={instOpts}
@@ -816,7 +816,7 @@ export default function QualityPlanPage() {
                 <span className="text-xs text-text-muted">{viewPlan.productName || viewPlan.productPartNo} · Rev {viewPlan.revision || '-'} · {viewPlan.processName || '-'}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setViewLines((prev) => [...prev, emptyLine()])}><Plus className="w-3.5 h-3.5 mr-1" />Add Row</Button>
+                <Button variant="secondary" size="sm" onClick={() => setViewLines((prev) => { const next = [...prev, emptyLine()]; setTimeout(() => setEditingRow(next.length - 1), 0); return next })}><Plus className="w-3.5 h-3.5 mr-1" />Add Row</Button>
                 <button onClick={() => setViewPlanId(null)} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover"><X className="w-4 h-4" /></button>
               </div>
             </div>
@@ -851,7 +851,7 @@ export default function QualityPlanPage() {
                                 onChange={(e) => setViewLine(i, key, e.target.value)}
                               />
                             ) : (
-                              <span className={l[key] || 'text-text-muted'}>{l[key] || '-'}</span>
+                              <span className={l[key] ? '' : 'text-text-muted'}>{l[key] || '-'}</span>
                             )}
                           </td>
                         ))}
@@ -867,7 +867,7 @@ export default function QualityPlanPage() {
                               ))}
                             </select>
                           ) : (
-                            <span className={l.unit || 'text-text-muted'}>{l.unit || '-'}</span>
+                            <span className={l.unit ? '' : 'text-text-muted'}>{l.unit || '-'}</span>
                           )}
                         </td>
                         {(['tolLower', 'tolUpper'] as const).map((key) => (
@@ -879,7 +879,7 @@ export default function QualityPlanPage() {
                                 onChange={(e) => setViewLine(i, key, e.target.value)}
                               />
                             ) : (
-                              <span className={l[key] || 'text-text-muted'}>{l[key] || '-'}</span>
+                              <span className={l[key] ? '' : 'text-text-muted'}>{l[key] || '-'}</span>
                             )}
                           </td>
                         ))}
@@ -891,7 +891,7 @@ export default function QualityPlanPage() {
                               onChange={(v) => setViewLine(i, 'instrumentRequired', v)}
                             />
                           ) : (
-                            <span className={l.instrumentRequired || 'text-text-muted'}>{l.instrumentRequired || '-'}</span>
+                            <span className={l.instrumentRequired ? '' : 'text-text-muted'}>{l.instrumentRequired || '-'}</span>
                           )}
                         </td>
                         <td className="px-3 py-2">
