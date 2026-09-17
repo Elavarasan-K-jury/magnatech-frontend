@@ -190,6 +190,7 @@ function InstrumentPicker({ options, value, onChange, disabled = false }: { opti
             <input
               type="text"
               autoFocus
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search instrument..."

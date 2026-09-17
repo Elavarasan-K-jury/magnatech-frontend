@@ -88,6 +88,7 @@ export function FrequencySelect({
             <input
               type="text"
               autoFocus
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {

@@ -81,7 +81,7 @@ export default function LoginPage() {
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
               <input
-                id="email" type="email" required
+                id="email" type="email" required autoComplete="off"
                 className="block w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
                 placeholder="you@company.com"
                 value={form.email}
@@ -96,7 +96,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                 <input
-                  id="password" type="password" required
+                  id="password" type="password" required autoComplete="off"
                   className="block w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
                   placeholder="Enter your password"
                   value={form.password}
@@ -110,7 +110,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                 <input
-                  id="otp" type="text" required maxLength={6}
+                  id="otp" type="text" required maxLength={6} autoComplete="off"
                   className="block w-full pl-10 pr-3 py-2.5 bg-background border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted tracking-widest text-center text-lg font-semibold focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
                   placeholder="282828"
                   value={form.otp}

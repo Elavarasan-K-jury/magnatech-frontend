@@ -39,6 +39,7 @@ export function FilterBar({
           className={inputCls.replace('px-3', 'pl-9 pr-3')}
           placeholder={searchPlaceholder}
           value={safeSearch}
+          autoComplete="off"
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>

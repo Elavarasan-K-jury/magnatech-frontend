@@ -106,6 +106,7 @@ export default function InspectionMatrix({ lines, serials, readings, editable, l
                     <div className="flex flex-col gap-1 w-[150px]">
                       <input
                         disabled={locked}
+                        autoComplete="off"
                         className={`h-8 w-full rounded-md border px-2 text-xs outline-none ${locked ? 'bg-surface-muted/50 text-text-muted cursor-not-allowed border-border' : 'text-text-primary'} ${oot && !locked ? 'border-error/60 bg-error/5 text-error placeholder:text-error/50 focus:border-error focus:ring-1 focus:ring-error/30' : !locked ? 'border-border bg-background focus:border-primary focus:ring-1 focus:ring-primary/40' : ''}`}
                         value={r?.actualValue || ''}
                         placeholder={oot ? 'OOT value' : 'Actual'}
@@ -114,6 +115,7 @@ export default function InspectionMatrix({ lines, serials, readings, editable, l
                       {(oot || r?.remarks) && (
                         <input
                           disabled={locked}
+                          autoComplete="off"
                           className={`h-8 w-full rounded-md border px-2 text-xs ${locked ? 'bg-surface-muted/50 text-text-muted cursor-not-allowed border-border' : 'border-warning/50 bg-warning/5 text-text-primary outline-none focus:border-warning focus:ring-1 focus:ring-warning/30'}`}
                           value={r?.remarks || ''}
                           placeholder={oot ? 'Remarks required (out of tolerance)' : 'Remarks'}

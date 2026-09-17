@@ -17,6 +17,7 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
       )}
       <input
         id={id}
+        autoComplete="off"
         className={cn(
           'block w-full rounded-lg border px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-text-muted/40',
           'bg-surface text-text-primary border-border focus:border-primary focus:ring-1 focus:ring-primary',
