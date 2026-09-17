@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { getPermissions, createPermission, updatePermission, deletePermission, togglePermissionStatus } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Permission } from '@/types'
@@ -280,8 +281,15 @@ export default function PermissionsPage() {
               onChange={e => setCreateForm({ ...createForm, name: e.target.value })} />
             <Input label="Slug" placeholder="Auto-generated if empty" value={createForm.slug}
               onChange={e => setCreateForm({ ...createForm, slug: e.target.value })} />
-            <Input label="Module" required placeholder="e.g. Quality / Quality Plan" value={createForm.module}
-              onChange={e => setCreateForm({ ...createForm, module: e.target.value })} />
+            <SearchableSelect
+              label="Module"
+              placeholder="Type to search modules..."
+              options={moduleNames.map(m => ({ value: m, label: m }))}
+              value={createForm.module}
+              onChange={v => setCreateForm({ ...createForm, module: v })}
+              maxResults={30}
+              entity="module"
+            />
             <Input label="Description" value={createForm.description}
               onChange={e => setCreateForm({ ...createForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
