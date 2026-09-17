@@ -241,6 +241,8 @@ export default function QualityPlanPage() {
   const [uploadError, setUploadError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const isPart = parts.some((p) => p.partNo === form.productPartNo)
+
   const { getName } = useFeatureNames()
 
   const instOpts = instruments.map((i) => ({ value: i.instrumentId, label: `${i.instrumentName}${i.instrumentId ? ` (${i.instrumentId})` : ''}` }))
@@ -283,7 +285,7 @@ export default function QualityPlanPage() {
   function validate(): Errors {
     const e: Errors = {}
     if (!form.productPartNo.trim()) e.productPartNo = 'Select a product / part'
-    if (!form.processId) e.processId = 'Select a process'
+    if (!isPart && !form.processId) e.processId = 'Select a process'
     if (form.samplesRequired && (Number.isNaN(parseInt(form.samplesRequired, 10)) || parseInt(form.samplesRequired, 10) < 0)) e.samplesRequired = 'Enter a valid number of samples to test'
     const emptyLineIdx = form.lines.findIndex((l) => !l.characteristic.trim())
     if (form.lines.length === 0) e.lines = 'Add at least one inspection line'
@@ -438,8 +440,8 @@ export default function QualityPlanPage() {
       productPartNo: form.productPartNo,
       productName: form.productName || null,
       revision: form.revision || null,
-      processId: form.processId || null,
-      processName: form.processName || null,
+      processId: isPart ? null : (form.processId || null),
+      processName: isPart ? null : (form.processName || null),
       samplesRequired: form.samplesRequired ? parseInt(form.samplesRequired, 10) : null,
     }
     const lines = form.lines
@@ -648,7 +650,9 @@ export default function QualityPlanPage() {
           </div>
 
           <div>
-            {processOpts.length > 0 ? (
+            {isPart ? (
+              <Input id="qpProcess" label="Process (optional)" placeholder="Parts don't require a process — select one if needed" value={form.processId ? (processOpts.find((p) => p.value === form.processId)?.label || form.processId) : ''} readOnly disabled />
+            ) : processOpts.length > 0 ? (
               <Select id="qpProcess" label="Process *" options={processOpts} placeholder="Select process..." value={form.processId} onChange={(e) => setProcess(e.target.value)} disabled={isView} />
             ) : (
               <Input id="qpProcess" label="Process *" placeholder={form.productPartNo ? 'No processes found for this product' : 'Select a product to load processes'} disabled />
@@ -657,17 +661,10 @@ export default function QualityPlanPage() {
           </div>
 
           <div>
-            {form.processId ? (
-              <div className="rounded-lg border border-border bg-sidebar-hover/50 px-3 py-2.5">
-                <label className="block text-[11px] font-medium text-text-muted mb-1">Batch Selection</label>
-                <p className="text-xs text-text-muted flex items-center gap-1"><Info className="w-3.5 h-3.5 text-primary shrink-0" />This plan applies to all batches of this process — select the batch during in-process inspection.</p>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-border bg-sidebar-hover/50 px-3 py-2.5">
-                <label className="block text-[11px] font-medium text-text-muted mb-1">Batch Selection</label>
-                <p className="text-xs text-text-muted">Select a process — batch is chosen during in-process inspection.</p>
-              </div>
-            )}
+            <div className="rounded-lg border border-border bg-sidebar-hover/50 px-3 py-2.5">
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Batch Selection</label>
+              <p className="text-xs text-text-muted flex items-center gap-1"><Info className="w-3.5 h-3.5 text-primary shrink-0" />Batch is selected during in-process inspection, not at plan creation.</p>
+            </div>
           </div>
 
           <div>
