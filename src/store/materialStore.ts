@@ -66,6 +66,7 @@ function toPO(header: Partial<MaterialPurchaseOrder>, lines: Omit<MaterialPurcha
     supplierReference: header.supplierReference || null,
     supplierReferenceDate: header.supplierReferenceDate || null,
     currency: header.currency || 'Rs',
+    status: header.status || 'draft',
     notes: header.notes || null,
     cgst: header.cgst ?? 0,
     sgst: header.sgst ?? 0,
@@ -129,6 +130,7 @@ interface MaterialStore {
   addPurchaseOrder: (data: { header: Omit<MaterialPurchaseOrder, 'id' | 'createdAt' | 'updatedAt'>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[]; termIds?: string[] }) => Promise<MaterialPurchaseOrder>
   updatePurchaseOrder: (id: string, data: { header: Partial<MaterialPurchaseOrder>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[]; termIds?: string[] }) => Promise<void>
   deletePurchaseOrder: (id: string) => Promise<void>
+  approvePurchaseOrder: (id: string) => Promise<void>
 
   addMaterialInward: (data: Omit<MaterialInwardRecord, 'id' | 'createdAt' | 'updatedAt'>) => Promise<MaterialInwardRecord>
   updateMaterialInward: (id: string, data: Partial<MaterialInwardRecord>) => Promise<void>
@@ -307,6 +309,13 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   deletePurchaseOrder: async (id) => {
     await api.deletePurchaseOrder(id)
     set((s) => ({ purchaseOrders: s.purchaseOrders.filter((p) => p.id !== id) }))
+  },
+  approvePurchaseOrder: async (id) => {
+    const po = await api.approvePurchaseOrder(id) as unknown as PurchaseOrder
+    set((s) => ({
+      purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? mapPO(po) : p)),
+      purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== id), ...mapPOLine(po)],
+    }))
   },
 
   addMaterialInward: async (data) => {

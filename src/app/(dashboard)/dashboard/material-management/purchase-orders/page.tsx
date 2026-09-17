@@ -12,7 +12,7 @@ import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import * as api from '@/lib/api'
 import { getCompany } from '@/lib/api'
@@ -68,7 +68,7 @@ const currencies = [
 
 export default function PurchaseOrderPage() {
   const { getName } = useFeatureNames()
-  const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
+  const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, approvePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
   const [companyData, setCompanyData] = useState<any>(null)
@@ -257,7 +257,7 @@ export default function PurchaseOrderPage() {
       deliveryNote: form.deliveryNote || null,
       transportMode: form.transportMode || null,
       paymentTerms: form.paymentTerms || null,
-      ...(status ? { status } : {}),
+      status: status || 'approved',
     }
     const lines = form.lines.map((l) => ({
       partNumber: l.partNumber, description: l.description || null,
@@ -623,7 +623,12 @@ export default function PurchaseOrderPage() {
                               <ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} />
                             </button>
                           </td>
-                          <td className="px-3 py-2 text-text-primary font-medium">{group.poNumber}</td>
+                          <td className="px-3 py-2 text-text-primary font-medium">
+                            {group.poNumber}
+                            {latest.status === 'draft' && (
+                              <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-warning/15 text-warning">Draft</span>
+                            )}
+                          </td>
                           <td className="px-3 py-2 text-text-muted">{latest.date || '-'}</td>
                           <td className="px-3 py-2 text-text-primary">{latest.supplierName}</td>
                           <td className="px-3 py-2">
@@ -641,7 +646,12 @@ export default function PurchaseOrderPage() {
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                              {latest.status === 'draft' && (
+                                <>
+                                  <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                  <button onClick={async () => { try { await approvePurchaseOrder(latest.id); toast.success('PO approved') } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed') } }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover"><Check className="w-3.5 h-3.5" /></button>
+                                </>
+                              )}
                               <button onClick={() => handlePrint(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Printer className="w-3.5 h-3.5" /></button>
                               <button onClick={() => del.openDeleteModal(latest.id, latest.poNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
