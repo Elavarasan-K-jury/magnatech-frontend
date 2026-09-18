@@ -808,6 +808,7 @@ export interface MaterialRequirement {
   mrNumber: string | null
   workOrderId: string | null
   workOrderBatchNumber: string | null
+  batchNumber: string | null
   workOrderDate: string | null
   productPartNo: string | null
   productPartName: string | null

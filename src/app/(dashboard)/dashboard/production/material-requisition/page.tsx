@@ -14,7 +14,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders, getNextMrId } from '@/lib/api'
+import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders, getNextMrId, getProductionBatch } from '@/lib/api'
 import type { MaterialRequirement, RouteCard, BOM, WorkOrder } from '@/types'
 
 interface BomRow {
@@ -46,7 +46,7 @@ interface PreviewRecord {
 }
 
 interface HeaderData {
-  mrNumber: string; routeCardNo: string; workOrderBatchNumber: string
+  mrNumber: string; routeCardNo: string; workOrderBatchNumber: string; batchNumber: string
   productPartNo: string; productPartName: string; quantity: string
 }
 type Errors = Partial<Record<keyof HeaderData, string>> & { rows?: string }
@@ -71,7 +71,7 @@ export default function MaterialRequisitionPage() {
   const [editGroup, setEditGroup] = useState<MRGroup | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteGroup, setDeleteGroup] = useState<MRGroup | null>(null)
-  const [header, setHeader] = useState<HeaderData>({ mrNumber: '', routeCardNo: '', workOrderBatchNumber: '', productPartNo: '', productPartName: '', quantity: '' })
+  const [header, setHeader] = useState<HeaderData>({ mrNumber: '', routeCardNo: '', workOrderBatchNumber: '', batchNumber: '', productPartNo: '', productPartName: '', quantity: '' })
   const [rows, setRows] = useState<BomRow[]>([])
   const [errors, setErrors] = useState<Errors>({})
   const [loadingBom, setLoadingBom] = useState(false)
@@ -131,15 +131,23 @@ export default function MaterialRequisitionPage() {
   }, [])
 
   async function handleRouteCardChange(routeCardNo: string) {
-    setHeader((prev) => ({ ...prev, routeCardNo, workOrderBatchNumber: '', productPartNo: '', productPartName: '', quantity: '' }))
+    setHeader((prev) => ({ ...prev, routeCardNo, workOrderBatchNumber: '', batchNumber: '', productPartNo: '', productPartName: '', quantity: '' }))
     setRows([])
     setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
     const rc = routeCards.find((r) => r.routeCardNo === routeCardNo)
     if (!rc) return
     const productPartNo = productNoFromName(rc.partNumberName)
+    let batchNumber = ''
+    if (rc.batchId) {
+      try {
+        const batch = await getProductionBatch(rc.batchId)
+        batchNumber = batch?.batchNumber || ''
+      } catch { /* ignore */ }
+    }
     setHeader((prev) => ({
       ...prev,
       workOrderBatchNumber: rc.workOrderBatchNumber || '',
+      batchNumber,
       productPartNo,
       productPartName: rc.partNumberName || '',
     }))
@@ -217,7 +225,7 @@ export default function MaterialRequisitionPage() {
   }
 
   async function openCreate() {
-    setHeader({ mrNumber: '', routeCardNo: '', workOrderBatchNumber: '', productPartNo: '', productPartName: '', quantity: '' })
+    setHeader({ mrNumber: '', routeCardNo: '', workOrderBatchNumber: '', batchNumber: '', productPartNo: '', productPartName: '', quantity: '' })
     setRows([])
     setErrors({})
     setEditGroup(null)
@@ -233,6 +241,7 @@ export default function MaterialRequisitionPage() {
     const first = g.records[0]
     setHeader({
       mrNumber: g.mrNumber || '', routeCardNo: '', workOrderBatchNumber: first.workOrderBatchNumber || '',
+      batchNumber: (first as any).batchNumber || '',
       productPartNo: first.productPartNo || '', productPartName: first.productPartName || '',
       quantity: String((Number(first.quantityTotal) || 0) / (Number(first.quantityRequired) || 1)),
     })
@@ -246,6 +255,7 @@ export default function MaterialRequisitionPage() {
     const first = g.records[0]
     setHeader({
       mrNumber: g.mrNumber || '', routeCardNo: '', workOrderBatchNumber: first.workOrderBatchNumber || '',
+      batchNumber: (first as any).batchNumber || '',
       productPartNo: first.productPartNo || '', productPartName: first.productPartName || '',
       quantity: String((Number(first.quantityTotal) || 0) / (Number(first.quantityRequired) || 1)),
     })
@@ -271,6 +281,7 @@ export default function MaterialRequisitionPage() {
     const payload = rows.map((r) => ({
       mrNumber: header.mrNumber.trim(),
       workOrderBatchNumber: header.workOrderBatchNumber.trim() || null,
+      batchNumber: header.batchNumber.trim() || null,
       workOrderDate: new Date().toISOString().slice(0, 10),
       productPartNo: header.productPartNo.trim(),
       productPartName: header.productPartName.trim() || null,
@@ -306,6 +317,7 @@ export default function MaterialRequisitionPage() {
     const base = {
       mrNumber: header.mrNumber.trim(),
       workOrderBatchNumber: header.workOrderBatchNumber.trim() || null,
+      batchNumber: header.batchNumber.trim() || null,
       productPartNo: header.productPartNo.trim() || null,
       productPartName: header.productPartName.trim() || null,
     }
@@ -571,6 +583,7 @@ export default function MaterialRequisitionPage() {
                 />
               </div>
               <Input id="mrWoBatch" label="Work Order Batch Number" value={header.workOrderBatchNumber} disabled />
+              <Input id="mrBatchNumber" label="Batch Number" value={header.batchNumber} disabled placeholder={header.batchNumber ? '' : 'No batch linked'} />
               <Input id="mrWoQty" label="Work Order Quantity" type="number" placeholder="Auto from work order" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} error={errors.quantity} />
               <div className="col-span-2">
                 <Input id="mrProductPartNo" label="Product Part No (from Route Card)" value={header.productPartNo} disabled error={errors.productPartNo} />
@@ -627,6 +640,7 @@ export default function MaterialRequisitionPage() {
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="mrMrNumber" label="MR Number" value={header.mrNumber} onChange={(e) => setHeaderVal('mrNumber', e.target.value)} error={errors.mrNumber} disabled={mode === 'view'} />
               <Input id="mrWoBatch" label="Work Order Batch Number" value={header.workOrderBatchNumber} disabled />
+              <Input id="mrBatchNumber2" label="Batch Number" value={header.batchNumber} disabled />
               <Input id="mrWoQty" label="Work Order Quantity" type="number" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} disabled={mode === 'view'} error={errors.quantity} />
               <div className="col-span-2">
                 <Input id="mrProductPartNo" label="Product Part No" value={header.productPartNo} disabled />
@@ -690,6 +704,7 @@ export default function MaterialRequisitionPage() {
               <div className="text-text-primary"><span className="text-text-muted">Date:</span> {preview.date}</div>
               <div className="text-text-primary"><span className="text-text-muted">Route Card No:</span> {preview.routeCardNo}</div>
               <div className="text-text-primary"><span className="text-text-muted">Work Order Batch:</span> {preview.workOrderBatchNumber}</div>
+              <div className="text-text-primary"><span className="text-text-muted">Batch Number:</span> {header.batchNumber || '-'}</div>
               <div className="text-text-primary"><span className="text-text-muted">Product Part No:</span> {preview.productPartNo}</div>
               <div className="text-text-primary"><span className="text-text-muted">Product Part Name:</span> {preview.productPartName}</div>
               {preview.quantity != null && <div className="text-text-primary"><span className="text-text-muted">Work Order Quantity:</span> {fmtQty(preview.quantity)}</div>}
