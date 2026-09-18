@@ -124,6 +124,7 @@ export default function NonConformancePage() {
     fetchBatches()
     fetchInprocessInspections()
     fetchFinalInspections()
+    fetchIncomingInspections()
     getUsers({ isActive: 'true', limit: '500' }).then((res) => { if (Array.isArray(res.data)) setUsers(res.data) }).catch(() => {})
     fetchWorkOrders()
   }, [search, status, source, severity, page, pageSize, dateFrom, dateTo])
