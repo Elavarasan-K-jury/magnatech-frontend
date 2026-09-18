@@ -146,10 +146,6 @@ export default function InprocessInspectionPage() {
     if (!form.batchId || !selectedPlan?.processId) return { ok: true, message: '' }
     const rc = routeCards.find((r) => r.batchId === form.batchId)
     if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
-    const processName = selectedPlan.processName || ''
-    const line = (rc.lines || []).find((l) => l.operationDetail === processName)
-    if (!line) return { ok: false, message: `Route card has no line for process "${processName}". Please add it.` }
-    if (line.status === 'Completed') return { ok: false, message: `Route card process "${processName}" is already Completed. In-process inspection cannot proceed.` }
     return { ok: true, message: '' }
   }, [form.batchId, selectedPlan, routeCards])
 
