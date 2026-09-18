@@ -409,7 +409,7 @@ export default function ErpDashboard() {
 
       <section className="space-y-4">
         <SectionTitle title="At a Glance" subtitle="The headline numbers for the selected period" />
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {sales && (
             <StatCard label="Sales Value" value={salesValue > 0 ? `₹${salesValue.toLocaleString()}` : 'No invoiced value yet'} sub={salesValueLabel} icon={IndianRupee} color="text-success bg-success/10" href={sHref('customer-order')} />
           )}
