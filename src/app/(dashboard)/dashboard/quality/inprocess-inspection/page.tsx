@@ -102,18 +102,12 @@ export default function InprocessInspectionPage() {
   const procOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
-      if (q.productPartNo !== form.productNo) continue
-      const key = q.processId || `_no_process_${q.planId}`
-      if (seen.has(key)) continue
-      if (q.processId) {
-        const inspected = inspectedBatches.get(q.processId)
-        const stillAvailable = batches.some((b) => b.processId === q.processId && !inspected?.has(b.batchNumber))
-        if (!stillAvailable && !(form.qpRef && qualityPlans.some((p) => p.planId === form.qpRef && p.processId === q.processId))) continue
-      }
-      seen.set(key, { value: key, label: q.processId ? `${q.processName || q.processId} (${q.planId})` : `General - ${q.planId}` })
+      if (q.productPartNo !== form.productNo || !q.processId) continue
+      if (seen.has(q.processId)) continue
+      seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
     }
     return [...seen.values()]
-  }, [qualityPlans, form.productNo, form.qpRef, batches, inspectedBatches])
+  }, [qualityPlans, form.productNo])
   const qpOpts = useMemo(
     () => qualityPlans.filter((q) => q.productPartNo === form.productNo).map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` })),
     [qualityPlans, form.productNo]
@@ -490,13 +484,13 @@ export default function InprocessInspectionPage() {
             )}
             {selectedPlan ? (
               panelBatchOpts.length > 0 ? (
-                <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="Batches under this process (already-inspected hidden)..." value={form.batchId} onChange={(e) => {
+                <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="Select batch..." value={form.batchId} onChange={(e) => {
                   const b = batches.find((x) => x.id === e.target.value)
                   setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '', workOrderId: b?.workOrderId || '', operationDetail: b?.processName || prev.operationDetail }))
                   setSerialInput(''); setSerialError(''); setFormError('')
                 }} disabled={!editing} />
               ) : (
-                <Input id="ipiBatch" label="Batch *" placeholder="No batches left under this process — all already inspected" disabled value={form.batchId} />
+                <Input id="ipiBatch" label="Batch *" placeholder="No batches created for this process yet" disabled value="" />
               )
             ) : (
               <Input id="ipiBatch" label="Batch" placeholder="Select a process first" disabled value={form.batchId} />
