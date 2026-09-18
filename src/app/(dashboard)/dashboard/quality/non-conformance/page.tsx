@@ -172,11 +172,12 @@ export default function NonConformancePage() {
     setSaving(true)
     try {
       if (editId && mode === 'edit') {
-        await updateNonConformanceReport(editId, form)
+        const payload = { ...form, workOrderId: form.workOrderId || null, sourceReferenceId: form.sourceReferenceId || null }
+        await updateNonConformanceReport(editId, payload)
         fetchNonConformanceReports({ search, status, source, severity, page: String(page), limit: String(pageSize), dateFrom, dateTo })
         setShowForm(false)
       } else {
-        const payload: Partial<NonConformanceReport> = { ...form }
+        const payload: Partial<NonConformanceReport> = { ...form, workOrderId: form.workOrderId || null, sourceReferenceId: form.sourceReferenceId || null }
         if (pendingPAs.length > 0) (payload as any).preventiveActions = pendingPAs
         const created = await addNonConformanceReport(payload as any)
         if (created?.id) {
@@ -542,7 +543,6 @@ export default function NonConformancePage() {
           {isInprocessOrFinal && form.sourceReferenceNo && (
             <>
               <Input id="ncrSrcRefNo" label="Linked Inspection No" placeholder="Auto-filled" value={form.sourceReferenceNo} disabled />
-              <Input id="ncrSrcRefId" label="Linked Inspection ID" placeholder="Auto-filled" value={form.sourceReferenceId} disabled />
             </>
           )}
           {!isIncomingSource && !isInprocessOrFinal && (
