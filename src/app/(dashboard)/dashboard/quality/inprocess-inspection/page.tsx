@@ -24,13 +24,14 @@ interface FormData {
   inspectionNo: string; date: string; operationDetail: string
   partNumber: string; qpRef: string; inspectedBy: string; batchId: string; batchNumber: string
   productNo: string; customerName: string; orderNumber: string; workOrderId: string
+  revision: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   inspectionNo: '', date: '', operationDetail: '',
   partNumber: '', qpRef: '', inspectedBy: '', batchId: '', batchNumber: '',
-  productNo: '', customerName: '', orderNumber: '', workOrderId: '',
+  productNo: '', customerName: '', orderNumber: '', workOrderId: '', revision: '',
 }
 
 const draftOpts = [
@@ -223,6 +224,7 @@ export default function InprocessInspectionPage() {
       productNo: item.partNumber || plan?.productPartNo || '',
       customerName: (item as any).customerName || '', orderNumber: (item as any).orderNumber || '',
       workOrderId: (item as any).workOrderId || '',
+      revision: (item as any).revision || '',
     })
     setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
@@ -294,6 +296,7 @@ export default function InprocessInspectionPage() {
       inspectedBy: form.inspectedBy || null,
       customerName: form.customerName || null, orderNumber: form.orderNumber || null,
       workOrderId: form.workOrderId || null,
+      revision: form.revision || null,
       status: statusFlag, lines,
     }
     setSaving(true)
@@ -389,6 +392,7 @@ export default function InprocessInspectionPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Serials</th>
 <th className="px-3 py-2 text-left font-medium text-text-muted">Failed</th>
                  <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
@@ -406,6 +410,7 @@ export default function InprocessInspectionPage() {
                       <td className="px-3 py-2 text-text-primary">{row.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.processName || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.batchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{(row.insp as any)?.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.serials}</td>
 <td className="px-3 py-2">{row.failed ? <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-error/10 text-error">{row.failed}</span> : <span className="text-text-muted">0</span>}</td>
                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.status === 'Completed' ? 'bg-success/10 text-success' : row.status === 'Draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{row.status}</span></td>
@@ -483,7 +488,7 @@ export default function InprocessInspectionPage() {
               panelBatchOpts.length > 0 ? (
                 <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="Select batch..." value={form.batchId} onChange={(e) => {
                   const b = batches.find((x) => x.id === e.target.value)
-                  setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '', workOrderId: b?.workOrderId || '', operationDetail: b?.processName || prev.operationDetail }))
+                  setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '', workOrderId: b?.workOrderId || '', operationDetail: b?.processName || prev.operationDetail, revision: b?.revision || prev.revision }))
                   setSerialInput(''); setSerialError(''); setFormError('')
                 }} disabled={!editing} />
               ) : (
@@ -504,7 +509,7 @@ export default function InprocessInspectionPage() {
             <div className="bg-sidebar-hover/50 rounded-lg px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
-              <span>{selectedPlan.productPartNo} · Rev {selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.batchNumber || '-'}</span>
+              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.batchNumber || '-'}</span>
               <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
             </div>
           )}

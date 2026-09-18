@@ -1211,6 +1211,7 @@ export interface InprocessInspection {
   rejectionReason: string | null
   inspectedBy: string | null
   result: string
+  revision: string | null
   status: string
   readings?: InspectionReading[]
   lines?: InspectionReadingInput[]
@@ -1231,6 +1232,7 @@ export interface FinalInspection {
   rejectionReason: string | null
   inspectedBy: string | null
   result: string
+  revision: string | null
   status: string
   readings?: InspectionReading[]
   lines?: InspectionReadingInput[]
