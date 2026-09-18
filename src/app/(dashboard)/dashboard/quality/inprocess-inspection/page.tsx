@@ -42,13 +42,13 @@ const draftOpts = [
 
 export default function InprocessInspectionPage() {
   const { inprocessInspections, qualityPlans, addInprocessInspection, updateInprocessInspection, deleteInprocessInspection, fetchQualityPlans, fetchInprocessInspections } = useQualityStore()
-  const { batches, fetchBatches } = useProductionStore()
+  const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
   const { products, parts, fetchProducts, fetchParts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders() }, [])
+  useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards() }, [])
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -141,6 +141,17 @@ export default function InprocessInspectionPage() {
   const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
   const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
   const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
+
+  const routeCardCheck = useMemo(() => {
+    if (!form.batchId || !selectedPlan?.processId) return { ok: true, message: '' }
+    const rc = routeCards.find((r) => r.batchId === form.batchId)
+    if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
+    const processName = selectedPlan.processName || ''
+    const line = (rc.lines || []).find((l) => l.operationDetail === processName)
+    if (!line) return { ok: false, message: `Route card has no line for process "${processName}". Please add it.` }
+    if (line.status === 'Completed') return { ok: false, message: `Route card process "${processName}" is already Completed. In-process inspection cannot proceed.` }
+    return { ok: true, message: '' }
+  }, [form.batchId, selectedPlan, routeCards])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -274,6 +285,7 @@ export default function InprocessInspectionPage() {
     if (!form.productNo) return 'Search and select a Product first'
     if (!form.qpRef) return 'Select a Process to auto-load its quality plan lines'
     if (!form.batchId) return 'Select a Batch under this process to record serial-wise readings'
+    if (!routeCardCheck.ok) return routeCardCheck.message
     if (!form.inspectionNo.trim()) return 'Inspection No is required'
     if (!form.date.trim()) return 'Date is required'
     if (!serials.length) return 'Add at least one serial number'
@@ -537,6 +549,13 @@ export default function InprocessInspectionPage() {
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
               <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.batchNumber || '-'}</span>
               <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
+            </div>
+          )}
+
+          {form.batchId && selectedPlan && !routeCardCheck.ok && (
+            <div className="bg-warning/10 border border-warning/30 rounded-lg px-4 py-3 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+              <span className="text-warning font-medium">{routeCardCheck.message}</span>
             </div>
           )}
 

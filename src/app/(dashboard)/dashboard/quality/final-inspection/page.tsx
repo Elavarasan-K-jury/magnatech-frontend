@@ -39,14 +39,14 @@ const draftOpts = [
 
 export default function FinalInspectionPage() {
   const { finalInspections, qualityPlans, inprocessInspections, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections, fetchInprocessInspections } = useQualityStore()
-  const { batches, fetchBatches } = useProductionStore()
+  const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { parts, fetchParts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders() }, [])
+  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
@@ -97,6 +97,21 @@ export default function FinalInspectionPage() {
     }
     return warnings
   }, [serials, inprocessInspections, form.qpRef, form.workOrderBatchNumber])
+
+  const routeCardCheck = useMemo(() => {
+    if (!form.workOrderBatchNumber || !form.qpRef) return { ok: true, message: '' }
+    const batch = batches.find((b) => b.batchNumber === form.workOrderBatchNumber)
+    if (!batch) return { ok: true, message: '' }
+    const plan = qualityPlans.find((q) => q.planId === form.qpRef)
+    if (!plan || !plan.processId) return { ok: true, message: '' }
+    const rc = routeCards.find((r) => r.batchId === batch.id)
+    if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
+    const processName = plan.processName || ''
+    const line = (rc.lines || []).find((l) => l.operationDetail === processName)
+    if (!line) return { ok: false, message: `Route card has no line for process "${processName}". Please add it to the route card.` }
+    if (line.status !== 'Completed') return { ok: false, message: `Route card process "${processName}" is still ${line.status || 'Pending'}. Please complete it before starting final inspection.` }
+    return { ok: true, message: '' }
+  }, [form.workOrderBatchNumber, form.qpRef, batches, qualityPlans, routeCards])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -274,6 +289,7 @@ export default function FinalInspectionPage() {
     if (!form.date.trim()) return 'Date is required'
     if (!form.workOrderBatchNumber.trim()) return 'Work Order / Batch Number is required'
     if (!form.qpRef) return 'Select a Quality Plan (only plans with completed in-process inspection are available)'
+    if (!routeCardCheck.ok) return routeCardCheck.message
     if (!serials.length) return 'Add at least one serial number'
     const lines = selectedPlan?.lines || []
     if (statusFlag === 'Completed') {
@@ -512,6 +528,13 @@ export default function FinalInspectionPage() {
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
               <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'}</span>
               <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
+            </div>
+          )}
+
+          {form.qpRef && form.workOrderBatchNumber && !routeCardCheck.ok && (
+            <div className="bg-warning/10 border border-warning/30 rounded-lg px-4 py-3 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+              <span className="text-warning font-medium">{routeCardCheck.message}</span>
             </div>
           )}
 
