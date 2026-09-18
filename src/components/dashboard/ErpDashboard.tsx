@@ -443,7 +443,7 @@ export default function ErpDashboard() {
       {material && (
         <section className="space-y-4">
           <SectionTitle title="Buying" subtitle="Supplier orders, goods received and materials" />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Orders Placed" value={material.purchaseOrders.total} icon={ShoppingCart} color="text-primary bg-primary/10" href={mHref('purchase-orders')} />
             <StatCard label="Goods Received" value={material.purchaseInwards.total} icon={Truck} color="text-secondary bg-secondary/10" href={mHref('material-inward')} />
             <StatCard label="Stock Parts" value={material.stock.totalParts} icon={Warehouse} color="text-success bg-success/10" href={mHref('stock-register')} />
@@ -477,7 +477,7 @@ export default function ErpDashboard() {
       {sales && (
         <section className="space-y-4">
           <SectionTitle title="Selling" subtitle="Quotes, orders and invoices" />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Quotes Sent" value={sales.quotations.total} icon={ClipboardList} color="text-primary bg-primary/10" href={sHref('quotation')} />
             <StatCard label="Orders Won" value={sales.customerOrders.total} icon={CheckCircle2} color="text-success bg-success/10" href={sHref('customer-order')} />
             <StatCard label="Production Orders" value={sales.workOrders.total} icon={Factory} color="text-secondary bg-secondary/10" href={sHref('work-order')} />
@@ -523,7 +523,7 @@ export default function ErpDashboard() {
       {quality && (
         <section className="space-y-4">
           <SectionTitle title="Checking" subtitle="Inspections and instrument checks" />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Incoming Checks" value={quality.inspections.incoming} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('incoming-inspection')} />
             <StatCard label="In-Process Checks" value={quality.inspections.inprocess} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('inprocess-inspection')} />
             <StatCard label="Final Checks" value={quality.inspections.final} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('final-inspection')} />
