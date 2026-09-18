@@ -12,8 +12,8 @@ export interface MatrixReading {
 
 export function isOutOfTolerance(line: Pick<QualityPlanLine, 'basicDimn' | 'tolLower' | 'tolUpper'>, actual: string): boolean {
   const basic = parseFloat(line.basicDimn ?? '')
-  const lo = parseFloat(line.tolLower ?? '')
-  const up = parseFloat(line.tolUpper ?? '')
+  const lo = Math.abs(parseFloat(line.tolLower ?? ''))
+  const up = Math.abs(parseFloat(line.tolUpper ?? ''))
   const v = parseFloat(actual)
   if ([basic, lo, up, v].some((n) => Number.isNaN(n))) return false
   return v < basic - lo || v > basic + up
