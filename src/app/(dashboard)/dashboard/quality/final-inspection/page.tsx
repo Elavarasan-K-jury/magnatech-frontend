@@ -497,8 +497,6 @@ export default function FinalInspectionPage() {
                 <Input id="fiWo" label="Batch / Work Order *" placeholder="No batches yet" disabled value={form.workOrderBatchNumber} />
               )
             )}
-            <Input id="fiCustomer" label="Customer" placeholder="Auto-filled from product" disabled value={form.customerName} />
-            <Input id="fiOrderNo" label="Order Number" placeholder="Auto-filled from product" disabled value={form.orderNumber} />
             <Input id="fiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
             {qpOpts.length > 0 ? (
               <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with completed in-process inspection for this batch..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />

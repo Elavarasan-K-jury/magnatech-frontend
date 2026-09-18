@@ -499,8 +499,6 @@ export default function InprocessInspectionPage() {
             )}
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
-            <Input id="ipiCustomer" label="Customer" placeholder="Auto-filled from product" disabled value={form.customerName} />
-            <Input id="ipiOrderNo" label="Order Number" placeholder="Auto-filled from product" disabled value={form.orderNumber} />
             <Input id="ipiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
           </div>
