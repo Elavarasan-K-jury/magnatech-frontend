@@ -483,22 +483,6 @@ export default function InprocessInspectionPage() {
             ) : (
               <Input id="ipiWorkOrder" label="Work Order" placeholder="Select a product first" disabled value="" />
             )}
-            {form.productNo ? (
-              <Select id="ipiWorkOrder" label="Work Order *" options={workOrderOpts} placeholder="2. Select work order..." value={form.workOrderId} onChange={(e) => {
-                if (e.target.value === form.workOrderId) return
-                const wo = workOrders.find((w) => w.id === e.target.value)
-                setForm((prev) => ({
-                  ...prev,
-                  workOrderId: e.target.value,
-                  workOrderBatchNumber: wo?.workOrderBatchNumber || '',
-                  batchId: '', batchNumber: '',
-                  qpRef: '', operationDetail: '',
-                }))
-                setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
-              }} disabled={!editing} />
-            ) : (
-              <Input id="ipiWorkOrder" label="Work Order" placeholder="Select a product first" disabled value="" />
-            )}
             {form.workOrderId ? (
               panelBatchOpts.length > 0 ? (
                 <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="3. Select batch..." value={form.batchId} onChange={(e) => {
