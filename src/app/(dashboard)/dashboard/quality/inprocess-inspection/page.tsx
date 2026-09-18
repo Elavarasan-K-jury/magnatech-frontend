@@ -120,6 +120,15 @@ export default function InprocessInspectionPage() {
       .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}${b.processName ? ` — ${b.processName}` : ''}` }))
   }, [batches, form.workOrderId, form.productNo])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
+  const procOpts = useMemo(() => {
+    const seen = new Map<string, { value: string; label: string }>()
+    for (const q of qualityPlans) {
+      if (q.productPartNo !== form.productNo || !q.processId) continue
+      if (seen.has(q.processId)) continue
+      seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
+    }
+    return [...seen.values()]
+  }, [qualityPlans, form.productNo])
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -474,6 +483,22 @@ export default function InprocessInspectionPage() {
             ) : (
               <Input id="ipiWorkOrder" label="Work Order" placeholder="Select a product first" disabled value="" />
             )}
+            {form.productNo ? (
+              <Select id="ipiWorkOrder" label="Work Order *" options={workOrderOpts} placeholder="2. Select work order..." value={form.workOrderId} onChange={(e) => {
+                if (e.target.value === form.workOrderId) return
+                const wo = workOrders.find((w) => w.id === e.target.value)
+                setForm((prev) => ({
+                  ...prev,
+                  workOrderId: e.target.value,
+                  workOrderBatchNumber: wo?.workOrderBatchNumber || '',
+                  batchId: '', batchNumber: '',
+                  qpRef: '', operationDetail: '',
+                }))
+                setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
+              }} disabled={!editing} />
+            ) : (
+              <Input id="ipiWorkOrder" label="Work Order" placeholder="Select a product first" disabled value="" />
+            )}
             {form.workOrderId ? (
               panelBatchOpts.length > 0 ? (
                 <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="3. Select batch..." value={form.batchId} onChange={(e) => {
@@ -498,7 +523,25 @@ export default function InprocessInspectionPage() {
             ) : (
               <Input id="ipiBatch" label="Batch" placeholder="Select a work order first" disabled value="" />
             )}
-            <Input id="ipiProc" label="Process" placeholder="Auto-filled from batch" disabled value={form.operationDetail} />
+            {form.batchId ? (
+              procOpts.length > 0 ? (
+                <Select id="ipiProc" label="Process *" options={procOpts} placeholder="Select process..." value={selectedPlan?.processId || ''} onChange={(e) => {
+                  if (e.target.value === selectedPlan?.processId) return
+                  const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value)
+                  setForm((prev) => ({
+                    ...prev,
+                    qpRef: q?.planId || '',
+                    partNumber: q?.productPartNo || prev.partNumber,
+                    operationDetail: q?.processName || '',
+                  }))
+                  setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
+                }} disabled={!editing} />
+              ) : (
+                <Input id="ipiProc" label="Process" placeholder="No QA plans for this product" disabled value={form.operationDetail} />
+              )
+            ) : (
+              <Input id="ipiProc" label="Process" placeholder="Select a batch first" disabled value="" />
+            )}
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
