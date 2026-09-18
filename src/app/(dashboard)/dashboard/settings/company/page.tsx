@@ -134,7 +134,7 @@ export default function CompanyPage() {
                 <div className="relative">
                   <img src={form.logoUrl} alt="Company Logo" className="w-20 h-20 rounded-xl object-cover border border-border" />
                   <button
-                    onClick={() => setForm({ ...form, logoUrl: '' })}
+                    onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
                     className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"
                   >
                     <X className="w-3 h-3 text-white" />
@@ -153,7 +153,7 @@ export default function CompanyPage() {
                       if (!file) return
                       try {
                         const up = await uploadFile(file)
-                        setForm({ ...form, logoUrl: up.url })
+                        setForm((prev) => ({ ...prev, logoUrl: up.url }))
                         toast.success('Logo uploaded')
                       } catch {
                         toast.error('Failed to upload logo')
