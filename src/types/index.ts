@@ -912,6 +912,7 @@ export interface ProductionBatch {
   committedDate: string | null
   processId: string | null
   processName: string | null
+  revision: string | null
   createdAt: string
   updatedAt: string
 }
@@ -932,6 +933,7 @@ export interface ProductionBatchInput {
   committedDate: string | null
   processId: string | null
   processName: string | null
+  revision: string | null
 }
 
 export interface LogEntry {

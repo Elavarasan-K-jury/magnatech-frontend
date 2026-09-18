@@ -63,12 +63,9 @@ export default function FinalInspectionPage() {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+  const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => o.label.includes(form.partNumber)) : batchOpts, [batchOpts, form.partNumber])
-  const productOpts = [
-    ...products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
-    ...parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
-  ]
+  const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -462,14 +459,13 @@ export default function FinalInspectionPage() {
             <div className="col-span-2">
               <label className="block text-[11px] font-medium text-text-muted mb-1">Product Number *</label>
               <SearchableSelect id="fiProduct" entity="product" options={productOpts} placeholder="Search and select product..." value={form.partNumber} onChange={(v) => {
+                if (v === form.partNumber) return
                 const prod = products.find((p) => p.productNo === v)
-                const prodBatches = batches.filter((b) => b.productNo === v)
-                const firstBatch = prodBatches[0]
                 setForm((prev) => ({
                   ...prev,
                   partNumber: v,
                   customerName: (prod as any)?.sourceCustomer || '', orderNumber: (prod as any)?.sourceOrderNumber || '',
-                  workOrderBatchNumber: firstBatch?.batchNumber || '', workOrderId: firstBatch?.workOrderId || '',
+                  workOrderBatchNumber: '', workOrderId: '',
                   qpRef: '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError('')

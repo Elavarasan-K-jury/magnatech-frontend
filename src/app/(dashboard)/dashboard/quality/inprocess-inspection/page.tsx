@@ -83,12 +83,9 @@ export default function InprocessInspectionPage() {
     processId: string | null
   }
 
-  const batchOpts = batches.map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+  const batchOpts = batches.map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const selectedBatch = batches.find((b) => b.id === selectedBatchId) || null
-  const productOpts = [
-    ...products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
-    ...parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
-  ]
+  const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
   const inspectedBatches = useMemo(() => {
     const map = new Map<string, Set<string>>()
     for (const i of inprocessInspections) {
@@ -118,12 +115,12 @@ export default function InprocessInspectionPage() {
     if (!selectedPlan.processId) {
       return batches
         .filter((b) => b.productNo === selectedPlan.productPartNo)
-        .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+        .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
     }
     const inspected = inspectedBatches.get(selectedPlan.processId)
     return batches
       .filter((b) => b.processId === selectedPlan.processId && (!inspected?.has(b.batchNumber) || b.id === form.batchId))
-      .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+      .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   }, [batches, inspectedBatches, selectedPlan, form.batchId])
   const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
   const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
@@ -450,17 +447,16 @@ export default function InprocessInspectionPage() {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <div className="col-span-2">
               <SearchableSelect id="ipiProduct" entity="product" options={productOpts} placeholder="Search and select product..." value={form.productNo} onChange={(no) => {
+                if (no === form.productNo) return
                 const prod = products.find((p) => p.productNo === no)
-                const prodBatches = batches.filter((b) => b.productNo === no)
-                const firstBatch = prodBatches[0]
                 const prodPlans = qualityPlans.filter((q) => q.productPartNo === no)
                 const firstPlan = prodPlans[0]
                 setForm((prev) => ({
                   ...prev,
                   productNo: no, partNumber: no || '',
                   customerName: (prod as any)?.sourceCustomer || '', orderNumber: (prod as any)?.sourceOrderNumber || '',
-                  batchId: firstBatch?.id || '', batchNumber: firstBatch?.batchNumber || '',
-                  workOrderId: firstBatch?.workOrderId || '',
+                  batchId: '', batchNumber: '',
+                  workOrderId: '',
                   qpRef: firstPlan?.planId || '', operationDetail: firstPlan?.processName || '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
@@ -469,6 +465,7 @@ export default function InprocessInspectionPage() {
             </div>
             {form.productNo && procOpts.length > 0 ? (
               <Select id="ipiProc" label="Process *" options={procOpts} placeholder="Processes with quality plans only..." value={selectedPlan?.processId || ''} onChange={(e) => {
+                if (e.target.value === selectedPlan?.processId) return
                 const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value)
                 setForm((prev) => ({
                   ...prev,

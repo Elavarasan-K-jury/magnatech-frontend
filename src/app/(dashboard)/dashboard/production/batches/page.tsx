@@ -38,6 +38,7 @@ interface FormData {
   productId: string
   productNo: string
   productName: string
+  revision: string
   lines: BatchLine[]
 }
 
@@ -61,6 +62,7 @@ const emptyForm: FormData = {
   productId: '',
   productNo: '',
   productName: '',
+  revision: '',
   lines: [emptyLine()],
 }
 
@@ -193,6 +195,7 @@ export default function BatchesPage() {
       productId: item.productId,
       productNo: item.productNo || '',
       productName: item.productName || '',
+      revision: item.revision || '',
       lines: [{
         key: item.id,
         batchNumber: item.batchNumber,
@@ -217,7 +220,8 @@ export default function BatchesPage() {
   }
 
   function handleWorkOrderChange(id: string) {
-    setForm((prev) => ({ ...prev, workOrderId: id }))
+    const wo = workOrders.find((w) => w.id === id)
+    setForm((prev) => ({ ...prev, workOrderId: id, revision: wo?.revision || prev.revision }))
   }
 
   function handleProductChange(id: string) {
@@ -291,6 +295,7 @@ export default function BatchesPage() {
           committedDate: line.committedDate || null,
           processId: null,
           processName: null,
+          revision: form.revision || null,
         }
         if (editId && form.lines.length === 1) {
           await updateBatch(editId, payload)
@@ -387,11 +392,12 @@ export default function BatchesPage() {
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan={6} className="px-6 py-2 bg-surface-muted">
+                            <td colSpan={7} className="px-6 py-2 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Number</th>
                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Series</th>
+                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan No</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan Qty</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Qty</th>
@@ -404,6 +410,7 @@ export default function BatchesPage() {
                                     <tr key={b.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{b.batchNumber}</td>
                                        <td className="px-3 py-2 text-text-muted">{seriesLabel(b)}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.revision || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanNumber || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanQuantity || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.batchQuantity || '-'}</td>
