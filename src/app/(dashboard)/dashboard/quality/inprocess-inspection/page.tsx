@@ -111,19 +111,14 @@ export default function InprocessInspectionPage() {
 
   const panelBatchOpts = useMemo(() => {
     if (!form.workOrderId) return []
-    const inspected = inspectedBatches
     return batches
       .filter((b) => {
         if (b.workOrderId !== form.workOrderId) return false
         if (b.productNo !== form.productNo) return false
-        if (b.processId && inspected.has(b.processId)) {
-          const batchInspected = inspected.get(b.processId)
-          if (batchInspected?.has(b.batchNumber) && b.id !== form.batchId) return false
-        }
         return true
       })
       .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}${b.processName ? ` — ${b.processName}` : ''}` }))
-  }, [batches, form.workOrderId, form.productNo, form.batchId, inspectedBatches])
+  }, [batches, form.workOrderId, form.productNo])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
