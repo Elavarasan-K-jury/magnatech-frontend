@@ -7,9 +7,15 @@ export function Logo({ className = 'w-full' }: { className?: string }) {
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    getCompany().then((c) => {
-      if (c?.logoUrl) setLogoUrl(c.logoUrl)
-    }).catch(() => {})
+    const fetchLogo = () => {
+      getCompany().then((c) => {
+        if (c?.logoUrl) setLogoUrl(c.logoUrl)
+      }).catch(() => {})
+    }
+    fetchLogo()
+    const onFocus = () => fetchLogo()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [])
 
   if (logoUrl) {
