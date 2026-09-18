@@ -16,7 +16,7 @@ export function isOutOfTolerance(line: Pick<QualityPlanLine, 'basicDimn' | 'tolL
   const up = parseFloat(line.tolUpper ?? '')
   const v = parseFloat(actual)
   if ([basic, lo, up, v].some((n) => Number.isNaN(n))) return false
-  return v < basic + lo || v > basic + up
+  return v < basic - lo || v > basic + up
 }
 
 interface InspectionMatrixProps {

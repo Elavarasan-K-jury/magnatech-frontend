@@ -241,6 +241,13 @@ function openView(item: typeof incomingInspections[0]) {
     if (form.qpRef && serials.length === 0) { setFormError('Select a quality plan and add at least one serial number to record checkpoints'); return }
     const required = selectedPlan?.samplesRequired ? Number(selectedPlan.samplesRequired) : 0
     if (form.qpRef && required > 0 && serials.length < required) { setFormError(`Inspection cannot be completed: this quality plan requires ${required} serial number(s) to be tested (${serials.length} tested so far)`); return }
+    const ootLines = selectedPlan?.lines || []
+    const ootNoRemarks = readings.filter((r) =>
+      r.actualValue.trim() &&
+      ootLines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) &&
+      !r.remarks.trim()
+    )
+    if (ootNoRemarks.length) { setFormError(`Enter remarks for ${ootNoRemarks.length} out-of-tolerance reading(s) (red cells) before saving.`); return }
     const qtyInsp = parseInt(form.quantityInspected) || 0
     const qtyAcc = form.quantityAccepted ? parseInt(form.quantityAccepted) : null
     const qtyRej = form.quantityRejected ? parseInt(form.quantityRejected) : null
