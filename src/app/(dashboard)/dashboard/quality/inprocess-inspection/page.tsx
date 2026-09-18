@@ -90,13 +90,11 @@ export default function InprocessInspectionPage() {
 
   const workOrderOpts = useMemo(() => {
     if (!form.productNo) return []
+    const matchingProductIds = new Set<string>()
+    matchingProductIds.add(form.productNo)
+    products.filter((p) => p.productNo === form.productNo).forEach((p) => matchingProductIds.add(p.id))
     return workOrders
-      .filter((w) => {
-        if (w.productId === form.productNo) return true
-        const prod = products.find((p) => p.productNo === form.productNo)
-        if (prod && w.productId === prod.id) return true
-        return false
-      })
+      .filter((w) => w.productId != null && matchingProductIds.has(w.productId))
       .map((w) => ({ value: w.id, label: `${w.workOrderBatchNumber}${w.revision ? ` (Rev ${w.revision})` : ''}${w.quantity ? ` | Qty ${w.quantity}` : ''}` }))
   }, [workOrders, form.productNo, products])
 
