@@ -14,7 +14,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders } from '@/lib/api'
+import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders, getNextMrId } from '@/lib/api'
 import type { MaterialRequirement, RouteCard, BOM, WorkOrder } from '@/types'
 
 interface BomRow {
@@ -205,7 +205,6 @@ export default function MaterialRequisitionPage() {
 
   function validateCreate(): Errors {
     const e: Errors = {}
-    if (!header.mrNumber.trim()) e.mrNumber = 'MR Number is required'
     if (!header.routeCardNo.trim()) e.routeCardNo = 'Route Card Number is required'
     if (!header.productPartNo.trim()) e.productPartNo = 'Select a route card to load the product'
     if (!(woQty > 0)) e.quantity = 'Work Order Quantity must be greater than 0'
@@ -217,13 +216,17 @@ export default function MaterialRequisitionPage() {
     return e
   }
 
-  function openCreate() {
+  async function openCreate() {
     setHeader({ mrNumber: '', routeCardNo: '', workOrderBatchNumber: '', productPartNo: '', productPartName: '', quantity: '' })
     setRows([])
     setErrors({})
     setEditGroup(null)
     setMode('create')
     setShowForm(true)
+    try {
+      const { mrNumber } = await getNextMrId()
+      setHeader((prev) => ({ ...prev, mrNumber }))
+    } catch { /* ignore — field stays empty */ }
   }
 
   function openView(g: MRGroup) {
@@ -292,7 +295,6 @@ export default function MaterialRequisitionPage() {
 
   async function handleEditSave() {
     const e: Errors = {}
-    if (!header.mrNumber.trim()) e.mrNumber = 'MR Number is required'
     if (!(woQty > 0)) e.quantity = 'Work Order Quantity must be greater than 0'
     rows.forEach((r) => {
       if (!r.componentPartNo.trim()) e.rows = 'Component Part No is required for every row'
@@ -555,7 +557,7 @@ export default function MaterialRequisitionPage() {
         {mode === 'create' ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <Input id="mrMrNumber" label="MR Number *" placeholder="e.g. MR-001" value={header.mrNumber} onChange={(e) => setHeaderVal('mrNumber', e.target.value)} error={errors.mrNumber} />
+              <Input id="mrMrNumber" label="MR Number" value={header.mrNumber} disabled />
               <div className="col-span-2">
                 <SearchableSelect
                   id="mrRouteCard"

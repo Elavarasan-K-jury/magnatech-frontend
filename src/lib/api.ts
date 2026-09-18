@@ -846,6 +846,11 @@ export async function getMaterialRequirements(params?: Record<string, string>) {
   return data as ApiResponse<MaterialRequirement[]>
 }
 
+export async function getNextMrId() {
+  const { data } = await api.get('/materials/material-requirements/next-mr-id')
+  return data.data as { mrNumber: string }
+}
+
 export async function createMaterialRequirement(payload: Partial<MaterialRequirement>) {
   const { data } = await api.post('/materials/material-requirements', payload)
   return data.data as MaterialRequirement
