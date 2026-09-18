@@ -476,7 +476,6 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Order No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Inspected</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Accepted</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected</th>
@@ -490,7 +489,6 @@ function openView(item: typeof incomingInspections[0]) {
                       <td className="px-3 py-2 text-text-muted">{item.date ? item.date.slice(0, 10) : '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.supplierName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.partNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.orderNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityInspected ?? '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{item.quantityAccepted ?? '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityRejected ?? '-'}</td>
@@ -542,11 +540,6 @@ function openView(item: typeof incomingInspections[0]) {
               maxResults={20}
             />
           </div>
-          {inwardOpts.length > 0 ? (
-            <Select id="iiOrder" label="Order Number" options={inwardOpts} placeholder="Select order..." value={form.orderNumber} onChange={(e) => setVal('orderNumber', e.target.value)} />
-          ) : (
-            <Input id="iiOrder" label="Order Number" placeholder="No material inwards yet" disabled value={form.orderNumber} />
-          )}
           {partOpts.length > 0 ? (
             <Select id="iiPart" label="Part Number *" options={partOpts} placeholder="Select part..." value={form.partNumber} onChange={(e) => setVal('partNumber', e.target.value)} error={errors.partNumber} />
           ) : (
@@ -632,7 +625,6 @@ function openView(item: typeof incomingInspections[0]) {
           <div className="space-y-4">
             <div className="rounded-lg border border-border p-3 space-y-1 text-xs">
               <div className="flex justify-between"><span className="text-text-muted">Supplier</span><span className="text-text-primary font-medium">{inspectTarget.inward.supplierName}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Order No</span><span className="text-text-primary font-medium">{inspectTarget.inward.orderNumber}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">DC Reference</span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Part Number</span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Make</span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
