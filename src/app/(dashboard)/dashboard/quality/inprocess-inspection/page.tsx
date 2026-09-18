@@ -23,7 +23,7 @@ import { toast } from '@/components/ui/Toast'
 interface FormData {
   inspectionNo: string; date: string; operationDetail: string
   partNumber: string; qpRef: string; inspectedBy: string; batchId: string; batchNumber: string
-  productNo: string; customerName: string; orderNumber: string; workOrderId: string
+  productNo: string; workOrderId: string; workOrderBatchNumber: string
   revision: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
@@ -31,7 +31,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = {
   inspectionNo: '', date: '', operationDetail: '',
   partNumber: '', qpRef: '', inspectedBy: '', batchId: '', batchNumber: '',
-  productNo: '', customerName: '', orderNumber: '', workOrderId: '', revision: '',
+  productNo: '', workOrderId: '', workOrderBatchNumber: '', revision: '',
 }
 
 const draftOpts = [
@@ -87,6 +87,19 @@ export default function InprocessInspectionPage() {
   const batchOpts = batches.map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const selectedBatch = batches.find((b) => b.id === selectedBatchId) || null
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
+
+  const workOrderOpts = useMemo(() => {
+    if (!form.productNo) return []
+    return workOrders
+      .filter((w) => {
+        if (w.productId === form.productNo) return true
+        const prod = products.find((p) => p.productNo === form.productNo)
+        if (prod && w.productId === prod.id) return true
+        return false
+      })
+      .map((w) => ({ value: w.id, label: `${w.workOrderBatchNumber}${w.revision ? ` (Rev ${w.revision})` : ''}${w.quantity ? ` | Qty ${w.quantity}` : ''}` }))
+  }, [workOrders, form.productNo, products])
+
   const inspectedBatches = useMemo(() => {
     const map = new Map<string, Set<string>>()
     for (const i of inprocessInspections) {
@@ -97,36 +110,23 @@ export default function InprocessInspectionPage() {
     }
     return map
   }, [inprocessInspections, qualityPlans])
-  const procOpts = useMemo(() => {
-    const seen = new Map<string, { value: string; label: string }>()
-    for (const q of qualityPlans) {
-      if (q.productPartNo !== form.productNo || !q.processId) continue
-      if (seen.has(q.processId)) continue
-      seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
-    }
-    return [...seen.values()]
-  }, [qualityPlans, form.productNo])
-  const qpOpts = useMemo(
-    () => qualityPlans.filter((q) => q.productPartNo === form.productNo).map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` })),
-    [qualityPlans, form.productNo]
-  )
-  const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
-  const panelBatchOpts = useMemo(() => {
-    if (!selectedPlan) return []
-    if (!selectedPlan.processId) {
-      return batches
-        .filter((b) => b.productNo === selectedPlan.productPartNo)
-        .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
-    }
-    const inspected = inspectedBatches.get(selectedPlan.processId)
-    return batches
-      .filter((b) => b.processId === selectedPlan.processId && (!inspected?.has(b.batchNumber) || b.id === form.batchId))
-      .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
-  }, [batches, inspectedBatches, selectedPlan, form.batchId])
-  const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
-  const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
-  const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
 
+  const panelBatchOpts = useMemo(() => {
+    if (!form.workOrderId) return []
+    const inspected = inspectedBatches
+    return batches
+      .filter((b) => {
+        if (b.workOrderId !== form.workOrderId) return false
+        if (b.productNo !== form.productNo) return false
+        if (b.processId && inspected.has(b.processId)) {
+          const batchInspected = inspected.get(b.processId)
+          if (batchInspected?.has(b.batchNumber) && b.id !== form.batchId) return false
+        }
+        return true
+      })
+      .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}${b.processName ? ` — ${b.processName}` : ''}` }))
+  }, [batches, form.workOrderId, form.productNo, form.batchId, inspectedBatches])
+  const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -136,6 +136,9 @@ export default function InprocessInspectionPage() {
     }
     return [...seen.values()]
   }, [qualityPlans, selectedProductNo])
+  const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
+  const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
+  const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -222,8 +225,8 @@ export default function InprocessInspectionPage() {
       partNumber: item.partNumber || plan?.productPartNo || '', qpRef: item.qpRef || '',
       inspectedBy: item.inspectedBy || '', batchId: item.batchId || '', batchNumber: item.batchNumber || '',
       productNo: item.partNumber || plan?.productPartNo || '',
-      customerName: (item as any).customerName || '', orderNumber: (item as any).orderNumber || '',
       workOrderId: (item as any).workOrderId || '',
+      workOrderBatchNumber: (item as any).workOrderBatchNumber || '',
       revision: (item as any).revision || '',
     })
     setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
@@ -294,7 +297,6 @@ export default function InprocessInspectionPage() {
       partNumber: form.partNumber || null, qpRef: form.qpRef || null,
       batchId: form.batchId || null, batchNumber: form.batchNumber || null,
       inspectedBy: form.inspectedBy || null,
-      customerName: form.customerName || null, orderNumber: form.orderNumber || null,
       workOrderId: form.workOrderId || null,
       revision: form.revision || null,
       status: statusFlag, lines,
@@ -451,55 +453,61 @@ export default function InprocessInspectionPage() {
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <div className="col-span-2">
-              <SearchableSelect id="ipiProduct" entity="product" options={productOpts} placeholder="Search and select product..." value={form.productNo} onChange={(no) => {
+              <SearchableSelect id="ipiProduct" entity="product" options={productOpts} placeholder="1. Select product..." value={form.productNo} onChange={(no) => {
                 if (no === form.productNo) return
-                const prod = products.find((p) => p.productNo === no)
-                const prodPlans = qualityPlans.filter((q) => q.productPartNo === no)
-                const firstPlan = prodPlans[0]
                 setForm((prev) => ({
                   ...prev,
                   productNo: no, partNumber: no || '',
-                  customerName: (prod as any)?.sourceCustomer || '', orderNumber: (prod as any)?.sourceOrderNumber || '',
+                  workOrderId: '', workOrderBatchNumber: '',
                   batchId: '', batchNumber: '',
-                  workOrderId: '',
-                  qpRef: firstPlan?.planId || '', operationDetail: firstPlan?.processName || '',
+                  qpRef: '', operationDetail: '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
               }} disabled={!editing} />
-              {form.productNo && procOpts.length === 0 && <p className="mt-1 text-xs text-warning">No processes left to inspect for this product — all batches of its processes are already inspected.</p>}
             </div>
-            {form.productNo && procOpts.length > 0 ? (
-              <Select id="ipiProc" label="Process *" options={procOpts} placeholder="Processes with quality plans only..." value={selectedPlan?.processId || ''} onChange={(e) => {
-                if (e.target.value === selectedPlan?.processId) return
-                const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value)
+            {form.productNo ? (
+              <Select id="ipiWorkOrder" label="Work Order *" options={workOrderOpts} placeholder="2. Select work order..." value={form.workOrderId} onChange={(e) => {
+                if (e.target.value === form.workOrderId) return
+                const wo = workOrders.find((w) => w.id === e.target.value)
                 setForm((prev) => ({
                   ...prev,
-                  qpRef: q?.planId || '',
-                  partNumber: q?.productPartNo || prev.partNumber,
-                  operationDetail: q?.processName || '',
-                  batchId: '', batchNumber: '', workOrderId: '',
+                  workOrderId: e.target.value,
+                  workOrderBatchNumber: wo?.workOrderBatchNumber || '',
+                  batchId: '', batchNumber: '',
+                  qpRef: '', operationDetail: '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
               }} disabled={!editing} />
             ) : (
-              <Input id="ipiProc" label="Process" placeholder="Auto-filled from batch" disabled value={form.operationDetail} />
+              <Input id="ipiWorkOrder" label="Work Order" placeholder="Select a product first" disabled value="" />
             )}
-            {selectedPlan ? (
+            {form.workOrderId ? (
               panelBatchOpts.length > 0 ? (
-                <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="Select batch..." value={form.batchId} onChange={(e) => {
+                <Select id="ipiBatch" label="Batch *" options={panelBatchOpts} placeholder="3. Select batch..." value={form.batchId} onChange={(e) => {
                   const b = batches.find((x) => x.id === e.target.value)
-                  setForm((prev) => ({ ...prev, batchId: e.target.value, batchNumber: b?.batchNumber || '', workOrderId: b?.workOrderId || '', operationDetail: b?.processName || prev.operationDetail, revision: b?.revision || prev.revision }))
-                  setSerialInput(''); setSerialError(''); setFormError('')
+                  const batchProcessId = b?.processId || ''
+                  const batchProcessName = b?.processName || ''
+                  const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === batchProcessId)
+                  setForm((prev) => ({
+                    ...prev,
+                    batchId: e.target.value,
+                    batchNumber: b?.batchNumber || '',
+                    operationDetail: batchProcessName,
+                    revision: b?.revision || prev.revision,
+                    qpRef: q?.planId || '',
+                    partNumber: q?.productPartNo || prev.partNumber,
+                  }))
+                  setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
                 }} disabled={!editing} />
               ) : (
-                <Input id="ipiBatch" label="Batch *" placeholder="No batches created for this process yet" disabled value="" />
+                <Input id="ipiBatch" label="Batch *" placeholder="No batches for this work order yet" disabled value="" />
               )
             ) : (
-              <Input id="ipiBatch" label="Batch" placeholder="Select a process first" disabled value={form.batchId} />
+              <Input id="ipiBatch" label="Batch" placeholder="Select a work order first" disabled value="" />
             )}
+            <Input id="ipiProc" label="Process" placeholder="Auto-filled from batch" disabled value={form.operationDetail} />
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
-            <Input id="ipiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
           </div>
 
