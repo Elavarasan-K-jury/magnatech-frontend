@@ -102,12 +102,15 @@ export default function InprocessInspectionPage() {
   const procOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
-      if (q.productPartNo !== form.productNo || !q.processId) continue
-      if (seen.has(q.processId)) continue
-      const inspected = inspectedBatches.get(q.processId)
-      const stillAvailable = batches.some((b) => b.processId === q.processId && !inspected?.has(b.batchNumber))
-      if (!stillAvailable && !(form.qpRef && qualityPlans.some((p) => p.planId === form.qpRef && p.processId === q.processId))) continue
-      seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
+      if (q.productPartNo !== form.productNo) continue
+      const key = q.processId || `_no_process_${q.planId}`
+      if (seen.has(key)) continue
+      if (q.processId) {
+        const inspected = inspectedBatches.get(q.processId)
+        const stillAvailable = batches.some((b) => b.processId === q.processId && !inspected?.has(b.batchNumber))
+        if (!stillAvailable && !(form.qpRef && qualityPlans.some((p) => p.planId === form.qpRef && p.processId === q.processId))) continue
+      }
+      seen.set(key, { value: key, label: q.processId ? `${q.processName || q.processId} (${q.planId})` : `General - ${q.planId}` })
     }
     return [...seen.values()]
   }, [qualityPlans, form.productNo, form.qpRef, batches, inspectedBatches])
@@ -118,7 +121,12 @@ export default function InprocessInspectionPage() {
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const panelBatchOpts = useMemo(() => {
     if (!selectedPlan) return []
-    const inspected = selectedPlan.processId ? inspectedBatches.get(selectedPlan.processId) : undefined
+    if (!selectedPlan.processId) {
+      return batches
+        .filter((b) => b.productNo === selectedPlan.productPartNo)
+        .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+    }
+    const inspected = inspectedBatches.get(selectedPlan.processId)
     return batches
       .filter((b) => b.processId === selectedPlan.processId && (!inspected?.has(b.batchNumber) || b.id === form.batchId))
       .map((b) => ({ value: b.id, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
