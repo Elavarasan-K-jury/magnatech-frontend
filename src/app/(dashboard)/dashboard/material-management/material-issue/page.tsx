@@ -63,8 +63,8 @@ export default function MaterialIssuePage() {
   const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
   useEffect(() => {
     getMaterialRequirements()
-      .then((res) => setRequisitions(res.data))
-      .catch(() => setRequisitions([]))
+      .then((res) => setRequisitions(res.data || []))
+      .catch((err) => { toast.error('Failed to load material requisitions: ' + (err?.response?.data?.message || err?.message || 'Unknown error')); setRequisitions([]) })
   }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
@@ -93,6 +93,7 @@ export default function MaterialIssuePage() {
     const map = new Map<string, MaterialRequirement[]>()
     requisitions.forEach((r) => {
       if (!r.mrNumber) return
+      if (r.status === 'Issued') return
       const list = map.get(r.mrNumber) || []
       list.push(r)
       map.set(r.mrNumber, list)
@@ -261,7 +262,7 @@ export default function MaterialIssuePage() {
     )).then(() => {
       toast.success('Material issue created')
       getMaterialRequirements()
-        .then((res) => setRequisitions(res.data))
+        .then((res) => setRequisitions(res.data || []))
         .catch(() => {})
     }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
       .finally(() => { setSaving(false) })
@@ -493,7 +494,7 @@ export default function MaterialIssuePage() {
                   id="miMrNumber"
                   label="MR Number *"
                   entity="material requisition"
-                  placeholder={requisitions.length > 0 ? 'Type at least 1 letter to search MR numbers...' : 'No material requisitions yet; create one in Material Requisition'}
+                  placeholder={requisitions.length > 0 ? 'Type at least 1 letter to search MR numbers...' : 'No open material requisitions found'}
                   options={mrOpts}
                   value={form.mrNumber}
                   onChange={handleMrChange}
@@ -501,7 +502,7 @@ export default function MaterialIssuePage() {
                 />
               </div>
             ) : (
-              <Input id="miMrNumber" label="MR Number" placeholder="No requisitions yet; create one in Material Requisition" disabled value={form.mrNumber} />
+              <Input id="miMrNumber" label="MR Number" placeholder={requisitions.length > 0 ? 'All material requisitions are fully issued' : 'No material requisitions yet; create one in Material Requisition'} disabled value={form.mrNumber} />
             )
           )}
         </div>

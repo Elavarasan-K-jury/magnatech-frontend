@@ -199,10 +199,13 @@ export default function LogEntryPage() {
     if (rc) {
       const batchNo = rc.workOrderBatchNumber
       const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
-      if (relatedMRs.length > 0) {
+      if (relatedMRs.length === 0) {
+        toast.error('Material not requested for this batch. Create a Material Requisition before production.')
+      } else {
         const allIssued = relatedMRs.every((m) => m.status === 'Issued')
         if (!allIssued) {
-          toast.warning('Material not fully issued for this batch. Production cannot begin without material issue.')
+          const statuses = [...new Set(relatedMRs.map((m) => m.status))]
+          toast.error(`Material not issued for this batch. Status: ${statuses.join(', ')}. Issue material before production.`)
         }
       }
     }
@@ -231,10 +234,12 @@ export default function LogEntryPage() {
     if (form.routeCardNo.trim() && selectedRouteCard) {
       const batchNo = selectedRouteCard.workOrderBatchNumber
       const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
-      if (relatedMRs.length > 0) {
+      if (relatedMRs.length === 0) {
+        e.routeCardNo = 'Material not requested for this batch. Create a Material Requisition before production.'
+      } else {
         const allIssued = relatedMRs.every((m) => m.status === 'Issued')
         if (!allIssued) {
-          e.routeCardNo = 'Material not fully issued for this batch. Production cannot begin without material issue.'
+          e.routeCardNo = 'Material not fully issued for this batch. Issue all material before production.'
         }
       }
     }
@@ -471,13 +476,21 @@ export default function LogEntryPage() {
               {selectedRouteCard && (() => {
                 const batchNo = selectedRouteCard.workOrderBatchNumber
                 const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
-                if (relatedMRs.length === 0) return null
+                if (relatedMRs.length === 0) {
+                  return (
+                    <div className="col-span-2 flex items-center gap-2 p-2.5 rounded-lg bg-error/10 border border-error/30">
+                      <AlertTriangle className="w-4 h-4 text-error shrink-0" />
+                      <p className="text-[11px] text-error">Material not requested for this batch. Create a Material Requisition before production.</p>
+                    </div>
+                  )
+                }
                 const allIssued = relatedMRs.every((m) => m.status === 'Issued')
                 if (allIssued) return null
+                const statuses = [...new Set(relatedMRs.map((m) => m.status))]
                 return (
                   <div className="col-span-2 flex items-center gap-2 p-2.5 rounded-lg bg-warning/10 border border-warning/30">
                     <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
-                    <p className="text-[11px] text-warning">Material not fully issued for this batch. Production log cannot be created until all materials are issued.</p>
+                    <p className="text-[11px] text-warning">Material not fully issued for this batch (Status: {statuses.join(', ')}). Issue all material before production.</p>
                   </div>
                 )
               })()}
