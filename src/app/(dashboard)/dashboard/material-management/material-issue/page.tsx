@@ -471,6 +471,7 @@ export default function MaterialIssuePage() {
         open={showForm}
         onClose={() => setShowForm(false)}
         title={editId ? 'Edit Material Issue' : 'Add Material Issue'}
+        width="xl"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
