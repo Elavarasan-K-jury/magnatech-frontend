@@ -149,9 +149,10 @@ export default function MachineSchedulePage() {
 
   function derivedStatus(item: MachineSchedule) {
     const produced = producedFor(item)
-    if (produced === 0) return item.status
     const target = targetFor(item)
-    return target != null && produced >= target ? 'Completed' : 'In Progress'
+    if (target != null && produced >= target) return 'Completed'
+    if (produced > 0) return 'In Progress'
+    return 'Pending'
   }
 
   function loadRows(rc: RouteCard) {

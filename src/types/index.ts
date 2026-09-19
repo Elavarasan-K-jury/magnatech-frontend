@@ -941,6 +941,7 @@ export interface LogEntry {
   id: string
   logNo: string
   date: string | null
+  endDate: string | null
   routeCardNo: string
   operationDetail: string | null
   machine: string | null

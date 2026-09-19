@@ -21,7 +21,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 
 interface FormData {
-  logNo: string; date: string; routeCardNo: string; operationDetail: string
+  logNo: string; date: string; endDate: string; routeCardNo: string; operationDetail: string
   machine: string; operatorName: string; startTime: string; endTime: string
   quantityProduced: number | null
   acceptableQty: number | null; rejectedQty: number | null; rejectionReason: string; remarks: string
@@ -32,13 +32,23 @@ const todayStr = () => new Date().toISOString().slice(0, 10)
 const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '-')
 const fmtTime = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '')
 
-const shiftRange = (s?: string | null, e?: string | null) => (s && e ? `${s} – ${e}` : s || e || null)
-const shiftDur = (s?: string | null, e?: string | null): string | null => {
-  if (!s || !e) return null
-  const [sh, sm] = s.split(':').map(Number)
-  const [eh, em] = e.split(':').map(Number)
+const shiftRange = (sd?: string | null, st?: string | null, ed?: string | null, et?: string | null) => {
+  const start = sd && st ? `${sd} ${st}` : sd || st || null
+  const end = ed && et ? `${ed} ${et}` : ed || et || null
+  if (start && end) return `${start} – ${end}`
+  return start || end || null
+}
+const shiftDur = (sd?: string | null, st?: string | null, ed?: string | null, et?: string | null): string | null => {
+  if (!st || !et) return null
+  const [sh, sm] = st.split(':').map(Number)
+  const [eh, em] = et.split(':').map(Number)
   if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return null
-  let m = (eh * 60 + em) - (sh * 60 + sm)
+  const startDate = sd || todayStr()
+  const endDate = ed || startDate
+  const startMs = new Date(`${startDate}T${st}:00`).getTime()
+  const endMs = new Date(`${endDate}T${et}:00`).getTime()
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null
+  let m = Math.round((endMs - startMs) / 60000)
   if (m < 0) m += 24 * 60
   const h = Math.floor(m / 60)
   const r = m % 60
@@ -73,7 +83,7 @@ export default function LogEntryPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({
-    logNo: '', date: todayStr(), routeCardNo: '', operationDetail: '',
+    logNo: '', date: todayStr(), endDate: '', routeCardNo: '', operationDetail: '',
     machine: '', operatorName: '', startTime: '', endTime: '',
     quantityProduced: null, acceptableQty: null, rejectedQty: null, rejectionReason: '', remarks: '',
   })
@@ -140,7 +150,7 @@ export default function LogEntryPage() {
 
   function openCreate() {
     setForm({
-      logNo: genLogNo(), date: todayStr(), routeCardNo: '', operationDetail: '',
+      logNo: genLogNo(), date: todayStr(), endDate: '', routeCardNo: '', operationDetail: '',
       machine: '', operatorName: userName, startTime: '', endTime: '',
       quantityProduced: null, acceptableQty: null, rejectedQty: null, rejectionReason: '', remarks: '',
     })
@@ -152,7 +162,8 @@ export default function LogEntryPage() {
 
   function openView(item: LogEntry) {
     setForm({
-      logNo: item.logNo, date: item.date || '', routeCardNo: item.routeCardNo,
+      logNo: item.logNo, date: item.date || '', endDate: item.endDate || '',
+      routeCardNo: item.routeCardNo,
       operationDetail: item.operationDetail || '', machine: item.machine || '',
       operatorName: item.operatorName || '', startTime: item.startTime || '',
       endTime: item.endTime || '', quantityProduced: item.quantityProduced,
@@ -167,7 +178,8 @@ export default function LogEntryPage() {
 
   function openQA(item: LogEntry) {
     setForm({
-      logNo: item.logNo, date: item.date || '', routeCardNo: item.routeCardNo,
+      logNo: item.logNo, date: item.date || '', endDate: item.endDate || '',
+      routeCardNo: item.routeCardNo,
       operationDetail: item.operationDetail || '', machine: item.machine || '',
       operatorName: item.operatorName || '', startTime: item.startTime || '',
       endTime: item.endTime || '', quantityProduced: item.quantityProduced,
@@ -211,7 +223,11 @@ export default function LogEntryPage() {
     } else if (remaining != null && form.quantityProduced > remaining) {
       e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target (${remaining}). Max ${remaining} allowed.`
     }
-    if (form.startTime && form.endTime && form.endTime < form.startTime) e.endTime = 'End time must be after start time'
+    if (form.startTime && form.endTime) {
+      const startDt = `${form.date || todayStr()}T${form.startTime}:00`
+      const endDt = `${form.endDate || form.date || todayStr()}T${form.endTime}:00`
+      if (new Date(endDt).getTime() <= new Date(startDt).getTime()) e.endTime = 'End date/time must be after start date/time'
+    }
     if (form.routeCardNo.trim() && selectedRouteCard) {
       const batchNo = selectedRouteCard.workOrderBatchNumber
       const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
@@ -273,6 +289,7 @@ export default function LogEntryPage() {
       await addLogEntry({
         logNo: form.logNo,
         date: form.date,
+        endDate: form.endDate || null,
         routeCardNo: form.routeCardNo,
         operationDetail: form.operationDetail,
         machine: form.machine || null,
@@ -357,7 +374,7 @@ export default function LogEntryPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Operation / Machine</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Operator</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Shift Time</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Shift (Date & Time)</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Produced</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Accepted / Rejected</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">QA</th>
@@ -374,10 +391,10 @@ export default function LogEntryPage() {
                         {item.machine && <div className="text-[10px] text-text-muted">{item.machine}</div>}
                       </td>
                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.operatorName || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{shiftRange(item.startTime, item.endTime) ? (
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{shiftRange(item.date, item.startTime, item.endDate, item.endTime) ? (
                         <div>
-                          <div>{shiftRange(item.startTime, item.endTime)}</div>
-                          {shiftDur(item.startTime, item.endTime) && <div className="text-[10px] text-success">{shiftDur(item.startTime, item.endTime)}</div>}
+                          <div>{shiftRange(item.date, item.startTime, item.endDate, item.endTime)}</div>
+                          {shiftDur(item.date, item.startTime, item.endDate, item.endTime) && <div className="text-[10px] text-success">{shiftDur(item.date, item.startTime, item.endDate, item.endTime)}</div>}
                         </div>
                       ) : '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{item.quantityProduced}</td>
@@ -427,8 +444,8 @@ export default function LogEntryPage() {
                 <input value={form.logNo} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-text-primary mb-1">Date <span className="text-text-muted font-normal">(today)</span></label>
-                <input value={form.date} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
+                <label className="block text-sm font-medium text-text-primary mb-1">Start Date *</label>
+                <input type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" />
               </div>
               <div className="col-span-2">
                 <SearchableSelect
@@ -478,6 +495,7 @@ export default function LogEntryPage() {
               </div>
               <Input id="leOperator" label="Operator (you) *" value={userName || form.operatorName} disabled />
               <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} />
+              <Input id="leEndDate" label="End Date" type="date" value={form.endDate} onChange={(e) => setVal('endDate', e.target.value)} />
               <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />
               <div className="col-span-2">
                 <Input id="leQtyProd" label="Quantity Produced *" type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
@@ -517,7 +535,7 @@ export default function LogEntryPage() {
                         <div key={h.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
                           <div className="min-w-0">
                             <span className="text-text-primary font-medium">{h.operatorName || 'Unknown'}</span>
-                            <span className="text-text-muted"> entered <span className="text-text-primary font-medium">{h.quantityProduced} qty</span>{h.startTime ? <span className="inline-flex items-center gap-1 ml-1.5 align-middle"><span className="px-1.5 py-0.5 rounded bg-surface text-text-muted">{shiftRange(h.startTime, h.endTime)}</span>{shiftDur(h.startTime, h.endTime) && <span className="text-[10px] text-success">{shiftDur(h.startTime, h.endTime)}</span>}</span> : ''} on {fmtDate(h.date)}</span>
+                            <span className="text-text-muted"> entered <span className="text-text-primary font-medium">{h.quantityProduced} qty</span>{h.startTime ? <span className="inline-flex items-center gap-1 ml-1.5 align-middle"><span className="px-1.5 py-0.5 rounded bg-surface text-text-muted">{shiftRange(h.date, h.startTime, h.endDate, h.endTime)}</span>{shiftDur(h.date, h.startTime, h.endDate, h.endTime) && <span className="text-[10px] text-success">{shiftDur(h.date, h.startTime, (h as any).endDate, h.endTime)}</span>}</span> : ''} on {fmtDate(h.date)}</span>
                           </div>
                           <div className="text-text-muted shrink-0">{h.machine || ''}</div>
                         </div>
@@ -560,8 +578,8 @@ export default function LogEntryPage() {
                 <div><dt className="text-text-muted">Machine</dt><dd className="text-text-primary font-medium mt-0.5">{form.machine || '-'}</dd></div>
                 <div><dt className="text-text-muted">Process</dt><dd className="text-text-primary font-medium mt-0.5">{form.operationDetail || '-'}</dd></div>
                 <div><dt className="text-text-muted">Entered By</dt><dd className="text-text-primary font-medium mt-0.5">{form.operatorName || '-'}</dd></div>
-                <div><dt className="text-text-muted">Start Time</dt><dd className="text-text-primary font-medium mt-0.5">{form.startTime || '-'}</dd></div>
-                <div><dt className="text-text-muted">End Time</dt><dd className="text-text-primary font-medium mt-0.5">{form.endTime || '-'}</dd></div>
+                <div><dt className="text-text-muted">Start Time</dt><dd className="text-text-primary font-medium mt-0.5">{fmtDate(form.date)} {form.startTime || '-'}</dd></div>
+                <div><dt className="text-text-muted">End Time</dt><dd className="text-text-primary font-medium mt-0.5">{fmtDate(form.endDate || form.date)} {form.endTime || '-'}</dd></div>
               </dl>
             </div>
 
