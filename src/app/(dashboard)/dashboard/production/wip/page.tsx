@@ -5,29 +5,33 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useProductionStore } from '@/store/productionStore'
 import { useAuthStore } from '@/store/authStore'
-import { getRouteCards, getProductionBatches, getMaterialRequirements } from '@/lib/api'
+import { getRouteCards, getProductionBatches, getMaterialRequirements, getMaterialIssues, getMaterialReturns, getStockRegister } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
-import { Eye, Plus, Package, AlertTriangle, CheckCircle2, ChevronDown, PackageSearch } from 'lucide-react'
+import { Plus, AlertTriangle, CheckCircle2, ChevronDown, PackageSearch } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { RouteCard, ProductionBatch, MaterialRequirement } from '@/types'
+import type { MaterialIssue } from '@/types'
+import type { MaterialReturn } from '@/types'
+import type { StockRegister } from '@/types'
 
 interface WIPItem {
   routeCard: RouteCard
   batch: ProductionBatch | null
   materials: MaterialRequirement[]
-  materialsIssued: boolean
+  materialIssues: MaterialIssue[]
+  materialReturns: MaterialReturn[]
+  stockMap: Map<string, StockRegister>
   allMaterialsIssued: boolean
   producedSoFar: number
   remaining: number | null
+  allOpsCompleted: boolean
 }
 
 interface LogFormData {
@@ -44,11 +48,14 @@ export default function WIPPage() {
   const { getName } = useFeatureNames()
   const { logEntries, addLogEntry, fetchLogEntries } = useProductionStore()
   const user = useAuthStore((s) => s.user)
-  const userName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : ''
+  const userName = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email : ''
 
-  const [routeCards, setRouteCards] = useState<RouteCard[]>([])
-  const [batches, setBatches] = useState<ProductionBatch[]>([])
-  const [materialReqs, setMaterialReqs] = useState<MaterialRequirement[]>([])
+  const [routeCards, setRouteCards] = useState<Array<RouteCard>>([])
+  const [batches, setBatches] = useState<Array<ProductionBatch>>([])
+  const [materialReqs, setMaterialReqs] = useState<Array<MaterialRequirement>>([])
+  const [materialIssues, setMaterialIssues] = useState<Array<MaterialIssue>>([])
+  const [materialReturns, setMaterialReturns] = useState<Array<MaterialReturn>>([])
+  const [stockRegister, setStockRegister] = useState<Array<StockRegister>>([])
   const [loading, setLoading] = useState(true)
 
   const [search, setSearch] = useState('')
@@ -74,6 +81,9 @@ export default function WIPPage() {
       getRouteCards({ limit: '500' }).then((r) => setRouteCards(r.data)),
       getProductionBatches({ limit: '500' }).then((r) => setBatches(r.data)),
       getMaterialRequirements({ limit: '500' }).then((r) => setMaterialReqs(r.data)),
+      getMaterialIssues({ limit: '1000' }).then((r) => setMaterialIssues(r.data)),
+      getMaterialReturns({ limit: '1000' }).then((r) => setMaterialReturns(r.data)),
+      getStockRegister({ limit: '1000' }).then((r) => setStockRegister(r.data)),
       fetchLogEntries(),
     ]).finally(() => setLoading(false))
   }, [])
@@ -85,6 +95,12 @@ export default function WIPPage() {
   )
   const genLogNo = () => `${fixedPrefix}${String(nextSeq).padStart(3, '0')}`
 
+  const stockMap = useMemo(() => {
+    const m = new Map<string, StockRegister>()
+    for (const s of stockRegister) m.set(s.partNumber, s)
+    return m
+  }, [stockRegister])
+
   const wipItems = useMemo<WIPItem[]>(() => {
     const activeCards = routeCards.filter((r) => r.status !== 'Completed' && r.status !== 'Cancelled')
     return activeCards.map((rc) => {
@@ -93,13 +109,16 @@ export default function WIPPage() {
         (mr) => mr.workOrderBatchNumber === rc.workOrderBatchNumber || mr.batchNumber === rc.workOrderBatchNumber
       )
       const allMaterialsIssued = materials.length > 0 && materials.every((m) => m.status === 'Issued')
+      const mIssues = materialIssues.filter((mi) => mi.mrNumber && materials.some((m) => m.mrNumber === mi.mrNumber))
+      const mReturns = materialReturns.filter((mr) => mr.mrNumber && materials.some((m) => m.mrNumber === mr.mrNumber))
       const history = logEntries.filter((e) => e.routeCardNo === rc.routeCardNo)
       const producedSoFar = history.reduce((acc, e) => acc + (e.quantityProduced || 0), 0)
       const targetQty = batch ? Number(batch.batchQuantity) : null
       const remaining = targetQty != null ? Math.max(targetQty - producedSoFar, 0) : null
-      return { routeCard: rc, batch, materials, materialsIssued: materials.length > 0, allMaterialsIssued, producedSoFar, remaining }
-    })
-  }, [routeCards, batches, materialReqs, logEntries])
+      const allOpsCompleted = (rc.lines || []).length > 0 && (rc.lines || []).every((l) => l.status === 'Completed')
+      return { routeCard: rc, batch, materials, materialIssues: mIssues, materialReturns: mReturns, stockMap, allMaterialsIssued, producedSoFar, remaining, allOpsCompleted }
+    }).filter((w) => !(w.allOpsCompleted && w.remaining === 0))
+  }, [routeCards, batches, materialReqs, materialIssues, materialReturns, stockMap, logEntries])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -201,7 +220,7 @@ export default function WIPPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-lg font-bold text-text-primary">{getName('wip') || 'Work In Progress'}</h1>
-              <p className="text-sm text-text-muted mt-0.5">Active production batches with material status and progress tracking</p>
+              <p className="text-sm text-text-muted mt-0.5">Active production only — completed batches auto-hide</p>
             </div>
           </div>
         </CardHeader>
@@ -241,7 +260,7 @@ export default function WIPPage() {
           {loading ? (
             <p className="text-xs text-text-muted py-4 text-center">Loading...</p>
           ) : filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching WIP items found' : 'No active production batches found.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching WIP items found' : 'All production batches are completed.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -260,7 +279,6 @@ export default function WIPPage() {
                   {paged.map((w) => {
                     const key = w.routeCard.id
                     const open = expandedKeys.has(key)
-                    const progressPct = w.remaining !== null && Number(w.routeCard.totalOperations) > 0 ? Math.round((w.producedSoFar / (Number(w.batch?.batchQuantity) || 1)) * 100) : 0
                     return (
                       <Fragment key={key}>
                         <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(key)}>
@@ -320,24 +338,40 @@ export default function WIPPage() {
                                           <th className="px-3 py-1.5 text-left font-medium text-text-muted">Description</th>
                                           <th className="px-3 py-1.5 text-right font-medium text-text-muted">Required</th>
                                           <th className="px-3 py-1.5 text-right font-medium text-text-muted">Issued</th>
+                                          <th className="px-3 py-1.5 text-right font-medium text-text-muted">Returned</th>
+                                          <th className="px-3 py-1.5 text-right font-medium text-text-muted">In Stock</th>
                                           <th className="px-3 py-1.5 text-left font-medium text-text-muted">Status</th>
                                         </tr></thead>
                                         <tbody className="divide-y divide-border">
-                                          {w.materials.map((m) => (
-                                            <tr key={m.id} className="hover:bg-sidebar-hover">
-                                              <td className="px-3 py-1.5 text-text-primary font-medium">{m.componentPartNo}</td>
-                                              <td className="px-3 py-1.5 text-text-muted max-w-[200px] truncate">{m.componentPartName || '-'}</td>
-                                              <td className="px-3 py-1.5 text-text-primary text-right">{fmtQty(Number(m.quantityRequired))}</td>
-                                              <td className="px-3 py-1.5 text-text-primary text-right">{fmtQty(Number(m.issuedQuantity))}</td>
-                                              <td className="px-3 py-1.5">
-                                                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                                                  m.status === 'Issued' ? 'bg-success/10 text-success' :
-                                                  m.status === 'Partial' ? 'bg-warning/10 text-warning' :
-                                                  'bg-text-muted/10 text-text-muted'
-                                                }`}>{m.status}</span>
-                                              </td>
-                                            </tr>
-                                          ))}
+                                          {w.materials.map((m) => {
+                                            const stock = w.stockMap.get(m.componentPartNo)
+                                            const totalReturned = w.materialReturns
+                                              .filter((r) => r.partNumber === m.componentPartNo)
+                                              .reduce((acc, r) => acc + (Number(r.quantityReturned) || 0), 0)
+                                            return (
+                                              <tr key={m.id} className="hover:bg-sidebar-hover">
+                                                <td className="px-3 py-1.5 text-text-primary font-medium">{m.componentPartNo}</td>
+                                                <td className="px-3 py-1.5 text-text-muted max-w-[180px] truncate">{m.componentPartName || '-'}</td>
+                                                <td className="px-3 py-1.5 text-text-primary text-right">{fmtQty(Number(m.quantityRequired))}</td>
+                                                <td className="px-3 py-1.5 text-right">
+                                                  <span className="text-text-primary">{fmtQty(Number(m.issuedQuantity))}</span>
+                                                </td>
+                                                <td className="px-3 py-1.5 text-right">
+                                                  {totalReturned > 0 ? (
+                                                    <span className="text-success">{fmtQty(totalReturned)}</span>
+                                                  ) : <span className="text-text-muted">0</span>}
+                                                </td>
+                                                <td className="px-3 py-1.5 text-right text-text-primary">{stock ? fmtQty(Number(stock.currentStock)) : '-'}</td>
+                                                <td className="px-3 py-1.5">
+                                                  <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                                    m.status === 'Issued' ? 'bg-success/10 text-success' :
+                                                    m.status === 'Partial' ? 'bg-warning/10 text-warning' :
+                                                    'bg-text-muted/10 text-text-muted'
+                                                  }`}>{m.status}</span>
+                                                </td>
+                                              </tr>
+                                            )
+                                          })}
                                         </tbody>
                                       </table>
                                     </div>
@@ -443,4 +477,3 @@ export default function WIPPage() {
     </div>
   )
 }
-
