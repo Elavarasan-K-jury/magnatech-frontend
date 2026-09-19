@@ -11,12 +11,12 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
 import { useAuthStore } from '@/store/authStore'
-import { getProductionBatches, getRouteCards } from '@/lib/api'
-import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck } from 'lucide-react'
+import { getProductionBatches, getRouteCards, getMaterialRequirements } from '@/lib/api'
+import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import type { LogEntry, ProductionBatch, RouteCard } from '@/types'
+import type { LogEntry, ProductionBatch, RouteCard, MaterialRequirement } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 
@@ -56,9 +56,11 @@ export default function LogEntryPage() {
 
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
   const [batches, setBatches] = useState<ProductionBatch[]>([])
+  const [materialReqs, setMaterialReqs] = useState<MaterialRequirement[]>([])
   useEffect(() => {
     getRouteCards({ limit: '500' }).then((res) => setRouteCards(res.data)).catch(() => setRouteCards([]))
     getProductionBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
+    getMaterialRequirements({ limit: '500' }).then((res) => setMaterialReqs(res.data)).catch(() => setMaterialReqs([]))
   }, [])
 
   const [search, setSearch] = useState('')
@@ -181,6 +183,17 @@ export default function LogEntryPage() {
   function handleRouteCardChange(val: string) {
     setForm((prev) => ({ ...prev, routeCardNo: val, operationDetail: '', machine: '' }))
     setErrors((prev) => { const n = { ...prev }; delete n.routeCardNo; delete n.operationDetail; return n })
+    const rc = routeCards.find((r) => r.routeCardNo === val)
+    if (rc) {
+      const batchNo = rc.workOrderBatchNumber
+      const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
+      if (relatedMRs.length > 0) {
+        const allIssued = relatedMRs.every((m) => m.status === 'Issued')
+        if (!allIssued) {
+          toast.warning('Material not fully issued for this batch. Production cannot begin without material issue.')
+        }
+      }
+    }
   }
 
   function handleOperationChange(val: string) {
@@ -199,6 +212,16 @@ export default function LogEntryPage() {
       e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target (${remaining}). Max ${remaining} allowed.`
     }
     if (form.startTime && form.endTime && form.endTime < form.startTime) e.endTime = 'End time must be after start time'
+    if (form.routeCardNo.trim() && selectedRouteCard) {
+      const batchNo = selectedRouteCard.workOrderBatchNumber
+      const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
+      if (relatedMRs.length > 0) {
+        const allIssued = relatedMRs.every((m) => m.status === 'Issued')
+        if (!allIssued) {
+          e.routeCardNo = 'Material not fully issued for this batch. Production cannot begin without material issue.'
+        }
+      }
+    }
     return e
   }
 
@@ -428,6 +451,19 @@ export default function LogEntryPage() {
                   <div className="text-text-primary"><span className="text-text-muted">Target Qty:</span> {targetQty != null ? targetQty.toLocaleString() : '-'}</div>
                 </div>
               )}
+              {selectedRouteCard && (() => {
+                const batchNo = selectedRouteCard.workOrderBatchNumber
+                const relatedMRs = materialReqs.filter((mr) => mr.workOrderBatchNumber === batchNo || mr.batchNumber === batchNo)
+                if (relatedMRs.length === 0) return null
+                const allIssued = relatedMRs.every((m) => m.status === 'Issued')
+                if (allIssued) return null
+                return (
+                  <div className="col-span-2 flex items-center gap-2 p-2.5 rounded-lg bg-warning/10 border border-warning/30">
+                    <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+                    <p className="text-[11px] text-warning">Material not fully issued for this batch. Production log cannot be created until all materials are issued.</p>
+                  </div>
+                )
+              })()}
               {opOptions.length > 0 && (
                 <div className="col-span-2">
                   <Select label="Operation Detail *" placeholder="Select the process for this route card..." options={opOptions} value={form.operationDetail} onChange={(e) => handleOperationChange(e.target.value)} error={errors.operationDetail} />

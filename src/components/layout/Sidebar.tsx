@@ -55,6 +55,7 @@ const materialItems = [
 ]
 
 const productionItems = [
+  { href: '/dashboard/production/wip', label: 'WIP', icon: PackageSearch, modulePrefix: 'PROD_WIP', featureKey: 'wip' },
   { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT', featureKey: 'batches' },
   { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD', featureKey: 'route_card' },
   { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS', featureKey: 'material_requisition' },
