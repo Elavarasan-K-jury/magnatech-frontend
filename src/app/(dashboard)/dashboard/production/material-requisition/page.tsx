@@ -90,10 +90,10 @@ export default function MaterialRequisitionPage() {
 
   useEffect(() => {
     getMaterialRequirements()
-      .then((res) => setItems(res.data))
-      .catch(() => setItems([]))
+      .then((res) => setItems(res.data || []))
+      .catch((err) => { toast.error('Failed to load material requisitions: ' + (err?.response?.data?.message || err?.message || 'Unknown error')); setItems([]) })
     getRouteCards()
-      .then((res) => setRouteCards(res.data))
+      .then((res) => setRouteCards(res.data || []))
       .catch(() => setRouteCards([]))
   }, [])
 
@@ -234,7 +234,9 @@ export default function MaterialRequisitionPage() {
     try {
       const { mrNumber } = await getNextMrId()
       setHeader((prev) => ({ ...prev, mrNumber }))
-    } catch { /* ignore — field stays empty */ }
+    } catch (err: any) {
+      toast.error('Failed to generate MR number: ' + (err?.response?.data?.message || err?.message || 'Unknown error'))
+    }
   }
 
   function openView(g: MRGroup) {
