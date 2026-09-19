@@ -351,6 +351,7 @@ export default function ProcessDetailPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Processes</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {pagedGroups.map((group) => {
@@ -366,6 +367,12 @@ export default function ProcessDetailPage() {
                           <td className="px-3 py-2 text-text-primary font-medium">{group.product?.name || '-'}</td>
                           <td className="px-3 py-2 text-text-primary">{group.product?.revision || group.items[0].revision || '-'}</td>
                           <td className="px-3 py-2 text-text-muted text-right">{group.items.length}</td>
+                          <td className="px-3 py-2 text-right">
+                            <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                              <button onClick={() => openEdit(group.items[0])} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit first process"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => { setForm({ productId: group.product?.id || group.items[0].productId, productNumber: group.product?.productNo || group.items[0].productNumber || '', revision: group.product?.revision || group.items[0].revision || '', boxes: [emptyBox()] }); setErrors({}); setEditId(null); setMode('create'); setShowForm(true) }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover" title="Add new process"><Plus className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </td>
                         </tr>
                         {open && (
                           <tr>
