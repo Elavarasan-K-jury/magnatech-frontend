@@ -269,6 +269,7 @@ function openView(item: typeof incomingInspections[0]) {
       } else {
         await addIncomingInspection(payload)
       }
+      toast.success(editId ? 'Inspection updated' : 'Inspection created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
@@ -281,6 +282,7 @@ function openView(item: typeof incomingInspections[0]) {
     if (!deleteId) return
     try {
       await deleteIncomingInspection(deleteId)
+      toast.success('Inspection deleted')
       setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
@@ -296,30 +298,16 @@ function openView(item: typeof incomingInspections[0]) {
   }
 
   function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
-    const partNo = line.partNumber || ''
-    const planForPart = qualityPlans.find((q) => q.productPartNo === partNo)
-    setForm({
+    setInspectTarget({ inward, line })
+    setInspectForm({
       inspectionNo: nextInspectionNo(),
-      date: new Date().toISOString().slice(0, 10),
-      supplierName: inward.supplierName,
-      orderNumber: inward.orderNumber || '',
-      partNumber: partNo,
-      qpRef: planForPart?.planId || '',
-      quantityInspected: String(Number(line.quantityReceived) || 0),
       quantityAccepted: '',
       quantityRejected: '',
       rejectionReason: '',
       inspectedBy: authName,
-      result: 'Accepted',
     })
-    setReadings([])
-    setSerialInput('')
-    setSerialError('')
-    setFormError('')
-    setErrors({})
-    setEditId(null)
-    setMode('create')
-    setShowForm(true)
+    setInspectErrors({})
+    setSaving(false)
   }
 
   async function saveInspect() {
@@ -356,9 +344,12 @@ function openView(item: typeof incomingInspections[0]) {
         inspectedBy: inspectForm.inspectedBy.trim() || null,
         result,
       })
+      toast.success('Inspection saved — accepted quantity added to stock')
       setInspectTarget(null)
       fetchMaterialInwards()
       fetchIncomingInspections()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save inspection')
     } finally {
       setSaving(false)
     }
