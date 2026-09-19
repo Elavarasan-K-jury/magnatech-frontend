@@ -41,6 +41,7 @@ interface FormData {
   processId: string
   processName: string
   samplesRequired: string
+  finalInspection: boolean
   lines: LineForm[]
 }
 
@@ -53,7 +54,7 @@ const emptyLine = (): LineForm => ({
 
 const emptyForm: FormData = {
   planId: '', productPartNo: '', productName: '', revision: '',
-  processId: '', processName: '', samplesRequired: '', lines: [emptyLine()],
+  processId: '', processName: '', samplesRequired: '', finalInspection: false, lines: [emptyLine()],
 }
 
 const CSV_HEADERS = ['BalloonNo', 'Zone', 'DimnDesc', 'Characteristic', 'BasicDimn', 'Unit', 'TolLower', 'TolUpper', 'Instrument']
@@ -399,6 +400,7 @@ export default function QualityPlanPage() {
       processId: item.processId || '',
       processName: item.processName || '',
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
+      finalInspection: item.finalInspection === true,
       lines: (item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
@@ -420,6 +422,7 @@ export default function QualityPlanPage() {
       processId: item.processId || '',
       processName: item.processName || '',
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
+      finalInspection: item.finalInspection === true,
       lines: (item.lines || []).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
@@ -444,6 +447,7 @@ export default function QualityPlanPage() {
       processId: isPart ? null : (form.processId || null),
       processName: isPart ? null : (form.processName || null),
       samplesRequired: form.samplesRequired ? parseInt(form.samplesRequired, 10) : null,
+      finalInspection: form.finalInspection,
     }
     const lines = form.lines
       .filter((l) => l.characteristic.trim() !== '')
@@ -596,7 +600,7 @@ export default function QualityPlanPage() {
                         <span className={item.productName ? 'block text-text-muted' : ''}>{item.productPartNo}</span>
                       </td>
                       <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary">{item.processName || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary">{item.processName || '-'}{item.finalInspection && <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning/10 text-warning">Final</span>}</td>
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">{item.lineCount ?? 0} lines</span>
                       </td>
@@ -681,6 +685,23 @@ export default function QualityPlanPage() {
             {errors.samplesRequired && <p className="mt-1 text-xs text-error">{errors.samplesRequired}</p>}
             {!errors.samplesRequired && <p className="mt-1 text-[11px] text-text-muted">Inspection cannot be completed until this many serial numbers have been tested (leave blank for no limit).</p>}
             {errors.samplesRequired && <p className="mt-1 text-xs text-error">{errors.samplesRequired}</p>}
+          </div>
+
+          <div className="flex items-center gap-3 py-2">
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.finalInspection}
+                onChange={(e) => setForm((prev) => ({ ...prev, finalInspection: e.target.checked }))}
+                disabled={isView}
+                className="sr-only peer"
+              />
+              <div className="w-9 h-5 bg-text-muted/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+            </label>
+            <div>
+              <span className="text-sm font-medium text-text-primary">Final Inspection</span>
+              <p className="text-[11px] text-text-muted">If enabled, this plan will appear in Final Inspection (not In-process). Route card process must be completed first.</p>
+            </div>
           </div>
 
           <div className="pt-2">

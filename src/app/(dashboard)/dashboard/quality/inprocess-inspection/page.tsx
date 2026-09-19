@@ -124,6 +124,7 @@ export default function InprocessInspectionPage() {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
       if (q.productPartNo !== form.productNo || !q.processId) continue
+      if (q.finalInspection === true) continue
       if (seen.has(q.processId)) continue
       seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
     }
@@ -133,6 +134,7 @@ export default function InprocessInspectionPage() {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
       if (selectedProductNo && q.productPartNo !== selectedProductNo) continue
+      if (q.finalInspection === true) continue
       if (!q.processId || seen.has(q.processId)) continue
       seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
     }

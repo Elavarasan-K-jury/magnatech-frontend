@@ -1142,6 +1142,7 @@ export interface QualityPlan {
   processId: string | null
   processName: string | null
   samplesRequired: number | null
+  finalInspection: boolean
   lines?: QualityPlanLine[]
   lineCount?: number
   createdAt: string

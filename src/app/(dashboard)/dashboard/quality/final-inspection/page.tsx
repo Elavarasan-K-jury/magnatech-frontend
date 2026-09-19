@@ -38,7 +38,7 @@ const draftOpts = [
 ]
 
 export default function FinalInspectionPage() {
-  const { finalInspections, qualityPlans, inprocessInspections, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections, fetchInprocessInspections } = useQualityStore()
+  const { finalInspections, qualityPlans, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections } = useQualityStore()
   const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { parts, fetchParts } = useEngineeringStore()
@@ -46,7 +46,7 @@ export default function FinalInspectionPage() {
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchInprocessInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards() }, [])
+  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards() }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
@@ -76,13 +76,15 @@ export default function FinalInspectionPage() {
     }
     return [...seen.values()]
   }, [qualityPlans, selectedProductNo])
-  const completedInprocess = useMemo(
-    () => inprocessInspections.filter((i) => i.status === 'Completed' && i.qpRef && i.batchNumber),
-    [inprocessInspections]
+  const finalPlans = useMemo(
+    () => qualityPlans.filter((q) => q.finalInspection === true),
+    [qualityPlans]
   )
-  const qpOpts = qualityPlans
-    .filter((q) => completedInprocess.some((i) => i.qpRef === q.planId && (!form.workOrderBatchNumber || i.batchNumber === form.workOrderBatchNumber)))
-    .map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
+  const qpOpts = useMemo(() => {
+    return finalPlans
+      .filter((q) => !form.workOrderBatchNumber || true)
+      .map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
+  }, [finalPlans, form.workOrderBatchNumber])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
   const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
@@ -90,13 +92,8 @@ export default function FinalInspectionPage() {
 
   const serialWarnings = useMemo(() => {
     const warnings: Record<string, string> = {}
-    if (!form.qpRef || !form.workOrderBatchNumber) return warnings
-    for (const s of serials) {
-      const tested = inprocessInspections.some((i) => i.status === 'Completed' && i.qpRef === form.qpRef && i.batchNumber === form.workOrderBatchNumber && (i.readings || []).some((r) => r.serialNumber === s))
-      if (tested) warnings[s] = 'Already tested in in-process'
-    }
     return warnings
-  }, [serials, inprocessInspections, form.qpRef, form.workOrderBatchNumber])
+  }, [])
 
   const routeCardCheck = useMemo(() => {
     if (!form.workOrderBatchNumber || !form.qpRef) return { ok: true, message: '' }
@@ -128,33 +125,45 @@ export default function FinalInspectionPage() {
       status: string
       result: string | null
       insp: typeof finalInspections[0] | null
+      routeCardStatus: string | null
     }
     const rows: Row[] = []
     const seen = new Set<string>()
-    for (const ci of completedInprocess) {
-      const key = `${ci.qpRef}|${ci.batchNumber}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      if (selectedBatchNo && ci.batchNumber !== selectedBatchNo) continue
-      const plan = qualityPlans.find((p) => p.planId === ci.qpRef)
-      if (!plan) continue
-      if (selectedProductNo && plan.productPartNo !== selectedProductNo) continue
-      if (selectedProcessId && plan.processId !== selectedProcessId) continue
-      const insp = finalInspections.find((f) => f.qpRef === plan.planId && f.workOrderBatchNumber === ci.batchNumber) || null
-      rows.push({
-        key,
-        planId: plan.planId,
-        inspectionNo: insp?.inspectionNo || null,
-        date: insp?.date || null,
-        partNumber: plan.productPartNo,
-        batchNumber: ci.batchNumber,
-        serials: [...new Set((insp?.readings || []).map((r) => r.serialNumber))].length,
-        failed: insp?.quantityRejected || 0,
-        rejectionRemarks: (insp?.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
-        status: insp ? insp.status : 'Not Started',
-        result: insp?.result || null,
-        insp,
+    for (const plan of finalPlans) {
+      const planBatches = batches.filter((b) => {
+        if (plan.productPartNo && b.productNo !== plan.productPartNo) return false
+        const rc = routeCards.find((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
+        if (!rc) return false
+        const rcLine = (rc.lines || []).find((l) => l.operationDetail === plan.processName)
+        if (!rcLine) return false
+        return rcLine.status === 'Completed'
       })
+      for (const batch of planBatches) {
+        const key = `${plan.planId}|${batch.batchNumber}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        if (selectedBatchNo && batch.batchNumber !== selectedBatchNo) continue
+        if (selectedProductNo && plan.productPartNo !== selectedProductNo) continue
+        if (selectedProcessId && plan.processId !== selectedProcessId) continue
+        const insp = finalInspections.find((f) => f.qpRef === plan.planId && f.workOrderBatchNumber === batch.batchNumber) || null
+        const rc = routeCards.find((r) => r.batchId === batch.id || r.workOrderBatchNumber === batch.batchNumber)
+        const rcLine = (rc?.lines || []).find((l) => l.operationDetail === plan.processName)
+        rows.push({
+          key,
+          planId: plan.planId,
+          inspectionNo: insp?.inspectionNo || null,
+          date: insp?.date || null,
+          partNumber: plan.productPartNo,
+          batchNumber: batch.batchNumber,
+          serials: [...new Set((insp?.readings || []).map((r) => r.serialNumber))].length,
+          failed: insp?.quantityRejected || 0,
+          rejectionRemarks: (insp?.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
+          status: insp ? insp.status : 'Not Started',
+          result: insp?.result || null,
+          insp,
+          routeCardStatus: rcLine?.status || null,
+        })
+      }
     }
     for (const i of finalInspections) {
       const key = `${i.qpRef}|${i.workOrderBatchNumber}`
@@ -176,6 +185,7 @@ export default function FinalInspectionPage() {
         status: i.status || 'Draft',
         result: i.result || null,
         insp: i,
+        routeCardStatus: null,
       })
     }
     return rows.filter(
@@ -187,7 +197,7 @@ export default function FinalInspectionPage() {
           (r.partNumber || '').toLowerCase().includes(q) ||
           (r.batchNumber || '').toLowerCase().includes(q))
     )
-  }, [finalInspections, qualityPlans, completedInprocess, selectedBatchNo, selectedProductNo, selectedProcessId, search, status])
+  }, [finalInspections, qualityPlans, finalPlans, batches, routeCards, selectedBatchNo, selectedProductNo, selectedProcessId, search, status])
 
   function nextInspectionNo() {
     const prefix = `FI-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`
@@ -258,8 +268,6 @@ export default function FinalInspectionPage() {
     setSerialError('')
     if (!s) return
     if (serials.includes(s)) { setSerialError(`Serial number ${s} already added.`); return }
-    const tested = inprocessInspections.some((i) => i.status === 'Completed' && i.qpRef === form.qpRef && i.batchNumber === form.workOrderBatchNumber && (i.readings || []).some((r) => r.serialNumber === s))
-    if (tested) { setSerialError(`Serial number ${s} is already tested in in-process inspection. It cannot be re-tested in final inspection.`); return }
     const lines = selectedPlan?.lines || []
     const ootNoRemarks = readings.filter((r) => r.actualValue.trim() && lines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
     if (ootNoRemarks.length) {
@@ -288,7 +296,7 @@ export default function FinalInspectionPage() {
     if (!form.inspectionNo.trim()) return 'Inspection No is required'
     if (!form.date.trim()) return 'Date is required'
     if (!form.workOrderBatchNumber.trim()) return 'Work Order / Batch Number is required'
-    if (!form.qpRef) return 'Select a Quality Plan (only plans with completed in-process inspection are available)'
+    if (!form.qpRef) return 'Select a Quality Plan (only plans marked as Final Inspection are available)'
     if (!routeCardCheck.ok) return routeCardCheck.message
     if (!serials.length) return 'Add at least one serial number'
     const lines = selectedPlan?.lines || []
@@ -364,7 +372,7 @@ export default function FinalInspectionPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Plans with completed in-process inspection appear here for the final serial-wise check</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Plans marked as Final Inspection appear here once the route card process is completed</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -401,7 +409,7 @@ export default function FinalInspectionPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Complete an in-process inspection first — its plan will appear here.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Mark a quality plan as "Final Inspection" and ensure the route card process is completed.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -517,7 +525,7 @@ export default function FinalInspectionPage() {
             {qpOpts.length > 0 ? (
               <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with completed in-process inspection for this batch..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />
             ) : (
-              <Input id="fiQpRef" label="Quality Plan" placeholder={form.workOrderBatchNumber ? 'No completed in-process inspection for this batch yet' : 'Select a batch to load quality plans'} disabled value={form.qpRef} />
+              <Input id="fiQpRef" label="Quality Plan" placeholder={form.workOrderBatchNumber ? 'No final inspection plans for this batch' : 'Select a batch to load quality plans'} disabled value={form.qpRef} />
             )}
             <Input id="fiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
           </div>
@@ -546,7 +554,7 @@ export default function FinalInspectionPage() {
                 <Button variant="secondary" size="sm" onClick={addSerial} disabled={ootPending || !editing} title={ootPending ? 'Enter remarks for out-of-tolerance readings first' : ''}><Plus className="w-3.5 h-3.5 mr-1" />Add Serial</Button>
               </div>
               {serialError && <p className="mt-1 text-xs text-error flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{serialError}</p>}
-              {qpOpts.length === 0 && <p className="mt-1 text-xs text-text-muted flex items-center gap-1"><ShieldCheck className="w-3 h-3" />Complete an in-process inspection first — its quality plan will appear here for final inspection.</p>}
+              {qpOpts.length === 0 && <p className="mt-1 text-xs text-text-muted flex items-center gap-1"><ShieldCheck className="w-3 h-3" />No final inspection plans available. Mark a quality plan as "Final Inspection" to see it here.</p>}
             </div>
           )}
 
