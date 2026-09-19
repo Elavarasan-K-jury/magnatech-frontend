@@ -363,7 +363,7 @@ export default function MachineSchedulePage() {
                           })()}
                         </div>
                       </td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${derivedStatus(item) === 'Completed' ? 'bg-success/10 text-success' : derivedStatus(item) === 'In Progress' ? 'bg-warning/10 text-warning' : derivedStatus(item) === 'Cancelled' ? 'bg-error/10 text-error' : 'bg-text-muted/10 text-text-muted'}`}>{derivedStatus(item)}</span></td>
+                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${derivedStatus(item) === 'Completed' ? 'bg-success/10 text-success' : derivedStatus(item) === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{derivedStatus(item)}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>

@@ -182,7 +182,7 @@ export default function WIPPage() {
     setSaving(true)
     try {
       await addLogEntry({
-        logNo: logForm.logNo, date: logForm.date, routeCardNo: logForm.routeCardNo,
+        logNo: logForm.logNo, date: logForm.date, endDate: null, routeCardNo: logForm.routeCardNo,
         operationDetail: logForm.operationDetail, machine: logForm.machine || null,
         operatorName: userName || logForm.operatorName,
         startTime: logForm.startTime || null, endTime: logForm.endTime || null,
