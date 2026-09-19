@@ -1500,6 +1500,42 @@ export async function deleteFinalInspection(id: string) {
   await api.delete(`/quality/final-inspections/${id}`)
 }
 
+/* ─────────── QUALITY - FG CREDIT ─────────── */
+
+export async function getFGCredits(params?: Record<string, string>) {
+  const { data } = await api.get('/quality/fg-credits', { params })
+  return data as ApiResponse<FGCredit[]>
+}
+
+export async function getFGCredit(id: string) {
+  const { data } = await api.get(`/quality/fg-credits/${id}`)
+  return data.data as FGCredit
+}
+
+export async function createFGCredit(payload: Partial<FGCredit>) {
+  const { data } = await api.post('/quality/fg-credits', payload)
+  return data.data as FGCredit
+}
+
+export async function updateFGCredit(id: string, payload: Partial<FGCredit>) {
+  const { data } = await api.put(`/quality/fg-credits/${id}`, payload)
+  return data.data as FGCredit
+}
+
+export async function deleteFGCredit(id: string) {
+  await api.delete(`/quality/fg-credits/${id}`)
+}
+
+export async function creditFromFinalInspection(inspectionId: string) {
+  const { data } = await api.post(`/quality/fg-credits/credit-from-inspection/${inspectionId}`)
+  return data.data as FGCredit
+}
+
+export async function getNextFgCreditNo() {
+  const { data } = await api.get('/quality/fg-credits/next-no')
+  return data.data as { fgCreditNo: string }
+}
+
 /* ─────────── QUALITY - FAI REPORTS (AS9102 Rev C) ─────────── */
 
 export async function getFaiReports(params?: Record<string, string>) {

@@ -16,9 +16,10 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
-import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X, PackageCheck } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
+import { creditFromFinalInspection } from '@/lib/api'
 
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
@@ -356,6 +357,15 @@ export default function FinalInspectionPage() {
     setFormError('')
   }
 
+  async function handleCreditToFG(inspId: string) {
+    try {
+      const record = await creditFromFinalInspection(inspId)
+      toast.success(`FG Credit ${record.fgCreditNo} created — ${record.quantityCredited} units credited`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create FG credit')
+    }
+  }
+
   const editing = mode !== 'view'
 
   const [page, setPage] = useState(1)
@@ -449,6 +459,9 @@ export default function FinalInspectionPage() {
                           ) : (
                             <>
                               <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                              {row.insp?.result === 'Accepted' && row.insp?.status === 'Completed' && (
+                                <Button size="sm" variant="secondary" onClick={() => handleCreditToFG(row.insp!.id)}><PackageCheck className="w-3 h-3 mr-1" />Move to FG</Button>
+                              )}
                               {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
                               <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </>

@@ -11,12 +11,13 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { getFGCredits, updateFGCredit } from '@/lib/api'
+import { Eye, Plus, Pencil, Trash2, PackageCheck, ArrowRight } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import type { SaleInvoice } from '@/types'
+import type { SaleInvoice, FGCredit } from '@/types'
 
 interface FormData {
   invoiceNumber: string; date: string; customerName: string; workOrderBatchNumber: string
@@ -44,6 +45,12 @@ export default function SaleInvoicePage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [fgCredits, setFgCredits] = useState<FGCredit[]>([])
+
+  useEffect(() => {
+    fetchCustomers(); fetchWorkOrders(); fetchSaleInvoices()
+    getFGCredits({ limit: '500' }).then((r) => setFgCredits(r.data || [])).catch(() => {})
+  }, [])
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
   const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: w.workOrderBatchNumber }))
@@ -140,6 +147,34 @@ function openView(item: SaleInvoice) {
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
+  const unlinkedCredits = useMemo(
+    () => fgCredits.filter((fc) => !fc.invoiceId && fc.status !== 'Cancelled' && fc.quantityCredited > 0),
+    [fgCredits]
+  )
+
+  async function handleCreateFromFG(credit: FGCredit) {
+    const invNo = `INV-${Date.now().toString(36).toUpperCase()}`
+    const payload: FormData = {
+      invoiceNumber: invNo,
+      date: new Date().toISOString().slice(0, 10),
+      customerName: credit.customerName || '',
+      workOrderBatchNumber: credit.workOrderBatchNumber || '',
+      partNumberName: credit.partNumberName || '',
+      quantity: credit.quantityCredited,
+      amount: null,
+    }
+    try {
+      await addSaleInvoice(payload)
+      await updateFGCredit(credit.id, { invoiceId: 'pending' })
+      const r = await getFGCredits({ limit: '500' })
+      setFgCredits(r.data || [])
+      await fetchSaleInvoices()
+      toast.success(`Invoice created for FG Credit ${credit.fgCreditNo}`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create invoice')
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -165,6 +200,20 @@ function openView(item: SaleInvoice) {
             onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
             count={filtered.length}
           />
+
+          {unlinkedCredits.length > 0 && (
+            <div className="mb-4 rounded-lg border border-success/30 bg-success/5 p-3">
+              <p className="text-[11px] font-semibold text-success mb-2">Unlinked FG Credits — Ready for Invoicing</p>
+              <div className="space-y-1.5">
+                {unlinkedCredits.map((fc) => (
+                  <div key={fc.id} className="flex items-center justify-between text-xs">
+                    <span className="text-text-primary">{fc.fgCreditNo} — {fc.partNumberName || fc.partNumber} — {fc.quantityCredited} units — {fc.customerName || 'No customer'}</span>
+                    <Button size="sm" onClick={() => handleCreateFromFG(fc)}><PackageCheck className="w-3 h-3 mr-1" />Create Invoice</Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching invoices found' : 'No records yet. Click "Create New" to add an invoice.'}</p>

@@ -136,7 +136,7 @@ export default function WIPPage() {
             <div className="rounded-lg border border-border p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Factory className="w-3.5 h-3.5 text-text-muted" />
-                <p className="text-[10px] text-text-muted uppercase tracking-wide">Total WIP</p>
+                <p className="text-[10px] text-text-muted uppercase tracking-wide">Total Work In Progress</p>
               </div>
               <p className="text-lg font-bold text-text-primary">{totalWip}</p>
             </div>
@@ -183,7 +183,7 @@ export default function WIPPage() {
           {loading ? (
             <p className="text-xs text-text-muted py-4 text-center">Loading...</p>
           ) : filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching WIP items found' : 'No work in progress — all production batches are completed.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching items found' : 'No work in progress — all production batches are completed.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">

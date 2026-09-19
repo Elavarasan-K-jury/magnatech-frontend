@@ -1243,6 +1243,33 @@ export interface FinalInspection {
   updatedAt: string
 }
 
+export interface FGCredit {
+  id: string
+  fgCreditNo: string
+  date: string | null
+  finalInspectionId: string | null
+  inspectionNo: string | null
+  workOrderBatchNumber: string | null
+  workOrderId: string | null
+  partNumber: string | null
+  partNumberName: string | null
+  revision: string | null
+  customerName: string | null
+  orderNumber: string | null
+  quantityInspected: number | null
+  quantityAccepted: number | null
+  quantityRejected: number | null
+  quantityCredited: number
+  unit: string | null
+  result: string | null
+  inspectedBy: string | null
+  status: string
+  invoiceId: string | null
+  remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface FAIIndexPart {
   id?: string
   indexNo: number | null

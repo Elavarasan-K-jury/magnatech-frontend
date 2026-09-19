@@ -55,7 +55,7 @@ const materialItems = [
 ]
 
 const productionItems = [
-  { href: '/dashboard/production/wip', label: 'WIP', icon: PackageSearch, modulePrefix: 'PROD_WIP', featureKey: 'wip' },
+  { href: '/dashboard/production/wip', label: 'Work In Progress', icon: PackageSearch, modulePrefix: 'PROD_WIP', featureKey: 'wip' },
   { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT', featureKey: 'batches' },
   { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PROD_ROUTE_CARD', featureKey: 'route_card' },
   { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS', featureKey: 'material_requisition' },
@@ -78,6 +78,7 @@ const qualityItems = [
   { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING', featureKey: 'incoming_inspection' },
   { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS', featureKey: 'inprocess_inspection' },
   { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL', featureKey: 'final_inspection' },
+  { href: '/dashboard/quality/fg-credit', label: 'FG Credit', icon: CheckCircle2, modulePrefix: 'QUALITY_FINAL', featureKey: 'fg_credit' },
   { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR', featureKey: 'non_conformance' },
   { href: '/dashboard/quality/eight-d-report', label: '8D Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_NCR', featureKey: '8d_report' },
   { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT', featureKey: 'customer_complaint' },
