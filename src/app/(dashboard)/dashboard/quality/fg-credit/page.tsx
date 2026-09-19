@@ -10,7 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, AlertTriangle, PackageCheck, CheckCircle, Clock, ArrowRight } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, AlertTriangle, CheckCircle, Clock, ArrowRight } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
@@ -282,7 +282,7 @@ export default function FGCreditPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg" style={{ backgroundColor: '#0d3b6620' }}>
-                <PackageCheck className="w-5 h-5" style={{ color: '#0d3b66' }} />
+                <CheckCircle className="w-5 h-5" style={{ color: '#0d3b66' }} />
               </div>
               <div>
                 <p className="text-[11px] text-text-muted">Total FG Credits</p>

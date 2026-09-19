@@ -12,7 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { getFGCredits, updateFGCredit } from '@/lib/api'
-import { Eye, Plus, Pencil, Trash2, PackageCheck, ArrowRight } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, CheckCircle, ArrowRight } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -208,7 +208,7 @@ function openView(item: SaleInvoice) {
                 {unlinkedCredits.map((fc) => (
                   <div key={fc.id} className="flex items-center justify-between text-xs">
                     <span className="text-text-primary">{fc.fgCreditNo} — {fc.partNumberName || fc.partNumber} — {fc.quantityCredited} units — {fc.customerName || 'No customer'}</span>
-                    <Button size="sm" onClick={() => handleCreateFromFG(fc)}><PackageCheck className="w-3 h-3 mr-1" />Create Invoice</Button>
+                    <Button size="sm" onClick={() => handleCreateFromFG(fc)}><CheckCircle className="w-3 h-3 mr-1" />Create Invoice</Button>
                   </div>
                 ))}
               </div>

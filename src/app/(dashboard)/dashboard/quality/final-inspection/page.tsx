@@ -16,7 +16,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMatrix'
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
-import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X, PackageCheck } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X, CheckCircle } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { creditFromFinalInspection } from '@/lib/api'
@@ -460,7 +460,7 @@ export default function FinalInspectionPage() {
                             <>
                               <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                               {row.insp?.result === 'Accepted' && row.insp?.status === 'Completed' && (
-                                <Button size="sm" variant="secondary" onClick={() => handleCreditToFG(row.insp!.id)}><PackageCheck className="w-3 h-3 mr-1" />Move to FG</Button>
+                                <Button size="sm" variant="secondary" onClick={() => handleCreditToFG(row.insp!.id)}><CheckCircle className="w-3 h-3 mr-1" />Move to FG</Button>
                               )}
                               {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
                               <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
