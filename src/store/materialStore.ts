@@ -321,11 +321,21 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   addMaterialInward: async (data) => {
     const record = await api.createPurchaseInward(data as any)
     set((s) => ({ materialInwards: [...s.materialInwards, record as unknown as MaterialInwardRecord] }))
+    const poRes = await api.getPurchaseOrders()
+    const rawPOs = poRes.data as unknown as PurchaseOrder[]
+    const POs = rawPOs.map(mapPO)
+    const lines = rawPOs.flatMap((po) => mapPOLine(po))
+    set({ purchaseOrders: POs, purchaseOrderLines: lines })
     return record as unknown as MaterialInwardRecord
   },
   updateMaterialInward: async (id, data) => {
     const record = await api.updatePurchaseInward(id, data as any)
     set((s) => ({ materialInwards: s.materialInwards.map((m) => (m.id === id ? record as unknown as MaterialInwardRecord : m)) }))
+    const poRes = await api.getPurchaseOrders()
+    const rawPOs = poRes.data as unknown as PurchaseOrder[]
+    const POs = rawPOs.map(mapPO)
+    const lines = rawPOs.flatMap((po) => mapPOLine(po))
+    set({ purchaseOrders: POs, purchaseOrderLines: lines })
   },
   deleteMaterialInward: async (id) => {
     await api.deletePurchaseInward(id)

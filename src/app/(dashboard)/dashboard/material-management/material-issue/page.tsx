@@ -189,7 +189,7 @@ export default function MaterialIssuePage() {
       key: genKey(),
       partNumber: item.partNumber,
       description: item.description || '',
-      requiredQty: req ? Number(req.quantityRequired) : null,
+      requiredQty: req ? Number(req.quantityTotal) : null,
       issuedQty: String(item.quantityIssued),
       mrRequirementId: item.mrRequirementId || null,
       mrNumber: item.mrNumber || null,
@@ -210,17 +210,21 @@ export default function MaterialIssuePage() {
   function handleMrChange(val: string) {
     const list = mrGroups.get(val) || []
     setForm((prev) => ({ ...prev, mrNumber: val }))
-    setRows(list.map((r) => ({
-      key: genKey(),
-      partNumber: r.componentPartNo,
-      description: r.componentPartName || '',
-      requiredQty: Number(r.quantityRequired),
-      issuedQty: String(Math.max(0, Number(r.quantityRequired) - Number(r.issuedQuantity ?? 0))),
-      mrRequirementId: r.id,
-      mrNumber: val,
-      make: '',
-      manufacturer: '',
-    })))
+    setRows(list.map((r) => {
+      const total = Number(r.quantityTotal) || 0
+      const issued = Number(r.issuedQuantity ?? 0)
+      return {
+        key: genKey(),
+        partNumber: r.componentPartNo,
+        description: r.componentPartName || '',
+        requiredQty: total,
+        issuedQty: String(Math.max(0, total - issued)),
+        mrRequirementId: r.id,
+        mrNumber: val,
+        make: '',
+        manufacturer: '',
+      }
+    }))
     setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
   }
 
@@ -444,7 +448,7 @@ export default function MaterialIssuePage() {
                                         <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{r.make || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{r.manufacturer || '-'}</td>
-                                        <td className="px-3 py-2 text-right text-text-muted">{req ? fmtQty(Number(req.quantityRequired)) : '-'}</td>
+                                        <td className="px-3 py-2 text-right text-text-muted">{req ? fmtQty(Number(req.quantityTotal)) : '-'}</td>
                                         <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(r.quantityIssued)}</td>
                                         <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(`${r.partNumber}|${r.make || ''}|${r.manufacturer || ''}`) ?? '-'}</td>
                                       </tr>

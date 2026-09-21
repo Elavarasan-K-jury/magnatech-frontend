@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
-import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -131,7 +130,7 @@ export default function MaterialInwardPage() {
     const added = new Set(form.lines.map((l) => l.purchaseOrderLineId).filter(Boolean))
     return parts.filter((l) => !added.has(l.id)).map((l) => ({
       value: l.id,
-      label: l.partNumber,
+      label: l.partNumber + (l.description ? ` - ${l.description}` : ''),
     }))
   }, [purchaseOrderLines, form.purchaseOrderId, form.lines])
 
@@ -673,14 +672,15 @@ export default function MaterialInwardPage() {
             {mode === 'create' && form.purchaseOrderId && (
               <div className="flex items-end gap-2 mb-3">
                 <div className="flex-1">
-                  <Select
+                  <SearchableSelect
                     id="miPart"
                     label="Part Number *"
-                    placeholder={partOptions.length > 0 ? 'Select part arrived...' : 'No pending parts on this order'}
+                    placeholder={partOptions.length > 0 ? 'Type to search parts...' : 'No pending parts on this order'}
                     options={partOptions}
                     value={selectedPartId}
-                    onChange={(e) => setSelectedPartId(e.target.value)}
+                    onChange={(val) => setSelectedPartId(val)}
                     disabled={partOptions.length === 0}
+                    maxResults={50}
                   />
                 </div>
                 <Button size="sm" onClick={addPart} disabled={!selectedPartId}><Plus className="w-3.5 h-3.5 mr-1" />Add Part</Button>

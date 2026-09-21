@@ -14,8 +14,8 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getWorkOrder, getWorkOrders, getNextMrId, getProductionBatch } from '@/lib/api'
-import type { MaterialRequirement, RouteCard, BOM, WorkOrder } from '@/types'
+import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch } from '@/lib/api'
+import type { MaterialRequirement, RouteCard, BOM } from '@/types'
 
 interface BomRow {
   key: string
@@ -138,10 +138,12 @@ export default function MaterialRequisitionPage() {
     if (!rc) return
     const productPartNo = productNoFromName(rc.partNumberName)
     let batchNumber = ''
+    let batchQty: number | null = null
     if (rc.batchId) {
       try {
         const batch = await getProductionBatch(rc.batchId)
         batchNumber = batch?.batchNumber || ''
+        batchQty = batch?.batchQuantity ? Number(batch.batchQuantity) : null
       } catch { /* ignore */ }
     }
     setHeader((prev) => ({
@@ -150,24 +152,8 @@ export default function MaterialRequisitionPage() {
       batchNumber,
       productPartNo,
       productPartName: rc.partNumberName || '',
+      quantity: batchQty != null ? String(batchQty) : '',
     }))
-    let woQty: number | null = null
-    if (rc.workOrderId || rc.workOrderBatchNumber) {
-      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-      try {
-        if (rc.workOrderId && uuidRe.test(rc.workOrderId)) {
-          const wo: WorkOrder = await getWorkOrder(rc.workOrderId)
-          woQty = Number(wo.quantity) || null
-        } else {
-          const res = await getWorkOrders({ search: rc.workOrderBatchNumber || '' })
-          const wo = (res.data || []).find((w) => w.quantity != null)
-          woQty = wo ? Number(wo.quantity) : null
-        }
-      } catch { /* ignore */ }
-    }
-    if (woQty != null) {
-      setHeader((prev) => ({ ...prev, quantity: String(woQty) }))
-    }
     if (!productPartNo) return
     setLoadingBom(true)
     try {
@@ -206,7 +192,7 @@ export default function MaterialRequisitionPage() {
     setRows((prev) => prev.filter((r) => r.key !== key))
   }
 
-  const woQty = useMemo(() => {
+  const batchQty = useMemo(() => {
     const v = Number(header.quantity)
     return Number.isFinite(v) ? v : 0
   }, [header.quantity])
@@ -215,7 +201,7 @@ export default function MaterialRequisitionPage() {
     const e: Errors = {}
     if (!header.routeCardNo.trim()) e.routeCardNo = 'Route Card Number is required'
     if (!header.productPartNo.trim()) e.productPartNo = 'Select a route card to load the product'
-    if (!(woQty > 0)) e.quantity = 'Work Order Quantity must be greater than 0'
+    if (!(batchQty > 0)) e.quantity = 'Batch Quantity must be greater than 0'
     if (rows.length === 0) e.rows = 'No BOM components loaded'
     rows.forEach((r) => {
       if (!r.componentPartNo.trim()) e.rows = 'Component Part No is required for every row'
@@ -291,7 +277,7 @@ export default function MaterialRequisitionPage() {
       componentPartName: r.componentPartName.trim() || null,
       unit: r.unit.trim() || null,
       quantityRequired: Number(r.quantityRequired),
-      quantityTotal: (Number(r.quantityRequired) || 0) * woQty,
+      quantityTotal: (Number(r.quantityRequired) || 0) * batchQty,
     }))
     try {
       const created = await createMaterialRequirements(payload)
@@ -308,7 +294,7 @@ export default function MaterialRequisitionPage() {
 
   async function handleEditSave() {
     const e: Errors = {}
-    if (!(woQty > 0)) e.quantity = 'Work Order Quantity must be greater than 0'
+    if (!(batchQty > 0)) e.quantity = 'Batch Quantity must be greater than 0'
     rows.forEach((r) => {
       if (!r.componentPartNo.trim()) e.rows = 'Component Part No is required for every row'
       if (!(Number(r.quantityRequired) > 0)) e.rows = 'Quantity Required must be greater than 0 for every row'
@@ -332,7 +318,7 @@ export default function MaterialRequisitionPage() {
               componentPartName: r.componentPartName.trim() || null,
               unit: r.unit.trim() || null,
               quantityRequired: Number(r.quantityRequired),
-              quantityTotal: (Number(r.quantityRequired) || 0) * woQty,
+              quantityTotal: (Number(r.quantityRequired) || 0) * batchQty,
             })
           : Promise.resolve(undefined)
       ))
@@ -361,7 +347,7 @@ export default function MaterialRequisitionPage() {
 
   function buildPreview(records: MaterialRequirement[], created = false): PreviewRecord {
     const first = records[0]
-    const qty = created ? woQty : (Number(first?.quantityTotal) || 0) / (Number(first?.quantityRequired) || 1)
+    const qty = created ? batchQty : (Number(first?.quantityTotal) || 0) / (Number(first?.quantityRequired) || 1)
     return {
       mrNumber: first?.mrNumber || header.mrNumber || '-',
       date: new Date().toLocaleDateString(),
@@ -419,7 +405,7 @@ export default function MaterialRequisitionPage() {
     <div><b>Work Order Batch:</b> ${r.workOrderBatchNumber}</div>
     <div><b>Product Part No:</b> ${r.productPartNo}</div>
     <div><b>Product Part Name:</b> ${r.productPartName}</div>
-    ${r.quantity != null ? `<div><b>Work Order Quantity:</b> ${fmtQty(r.quantity)}</div>` : ''}
+    ${r.quantity != null ? `<div><b>Batch Quantity:</b> ${fmtQty(r.quantity)}</div>` : ''}
   </div>
   <table>
     <thead><tr><th>Component Part No</th><th>Component Name</th><th>Unit</th><th style="text-align:right">Qty Required</th><th style="text-align:right">Qty Total</th></tr></thead>
@@ -586,7 +572,7 @@ export default function MaterialRequisitionPage() {
               </div>
               <Input id="mrWoBatch" label="Work Order Batch Number" value={header.workOrderBatchNumber} disabled />
               <Input id="mrBatchNumber" label="Batch Number" value={header.batchNumber} disabled placeholder={header.batchNumber ? '' : 'No batch linked'} />
-              <Input id="mrWoQty" label="Work Order Quantity" type="number" placeholder="Auto from work order" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} error={errors.quantity} />
+              <Input id="mrBatchQty" label="Batch Quantity" type="number" placeholder="Auto from batch" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} error={errors.quantity} />
               <div className="col-span-2">
                 <Input id="mrProductPartNo" label="Product Part No (from Route Card)" value={header.productPartNo} disabled error={errors.productPartNo} />
               </div>
@@ -598,7 +584,7 @@ export default function MaterialRequisitionPage() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-medium text-text-muted">BOM Components ({rows.length})</label>
-                {rows.length > 0 && <span className="text-[11px] text-text-muted">Qty Total = Qty Required &times; WO Quantity</span>}
+                {rows.length > 0 && <span className="text-[11px] text-text-muted">Qty Total = Qty Required &times; Batch Quantity</span>}
               </div>
               {loadingBom && <p className="text-xs text-text-muted py-4 text-center">Loading BOM...</p>}
               {!loadingBom && rows.length === 0 && !errors.rows && (
@@ -625,7 +611,7 @@ export default function MaterialRequisitionPage() {
                           <td className="px-3 py-2">
                             <input type="number" min="0" className="w-28 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" value={r.quantityRequired} onChange={(e) => setRow(r.key, { quantityRequired: e.target.value })} />
                           </td>
-                          <td className="px-3 py-2 text-text-primary font-medium">{fmtQty((Number(r.quantityRequired) || 0) * woQty)}</td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{fmtQty((Number(r.quantityRequired) || 0) * batchQty)}</td>
                           <td className="px-3 py-2 text-right">
                             <button onClick={() => removeRow(r.key)} className="p-1 text-text-muted hover:text-error rounded hover:bg-sidebar-hover" title="Remove component"><X className="w-3.5 h-3.5" /></button>
                           </td>
@@ -643,7 +629,7 @@ export default function MaterialRequisitionPage() {
               <Input id="mrMrNumber" label="MR Number" value={header.mrNumber} onChange={(e) => setHeaderVal('mrNumber', e.target.value)} error={errors.mrNumber} disabled={mode === 'view'} />
               <Input id="mrWoBatch" label="Work Order Batch Number" value={header.workOrderBatchNumber} disabled />
               <Input id="mrBatchNumber2" label="Batch Number" value={header.batchNumber} disabled />
-              <Input id="mrWoQty" label="Work Order Quantity" type="number" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} disabled={mode === 'view'} error={errors.quantity} />
+              <Input id="mrBatchQty" label="Batch Quantity" type="number" value={header.quantity} onChange={(e) => setHeaderVal('quantity', e.target.value)} disabled={mode === 'view'} error={errors.quantity} />
               <div className="col-span-2">
                 <Input id="mrProductPartNo" label="Product Part No" value={header.productPartNo} disabled />
               </div>
@@ -682,7 +668,7 @@ export default function MaterialRequisitionPage() {
                             <input type="number" min="0" className="w-28 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" value={r.quantityRequired} onChange={(e) => setRow(r.key, { quantityRequired: e.target.value })} />
                           )}
                         </td>
-                        <td className="px-3 py-2 text-text-primary font-medium">{fmtQty((Number(r.quantityRequired) || 0) * woQty)}</td>
+                        <td className="px-3 py-2 text-text-primary font-medium">{fmtQty((Number(r.quantityRequired) || 0) * batchQty)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -709,7 +695,7 @@ export default function MaterialRequisitionPage() {
               <div className="text-text-primary"><span className="text-text-muted">Batch Number:</span> {header.batchNumber || '-'}</div>
               <div className="text-text-primary"><span className="text-text-muted">Product Part No:</span> {preview.productPartNo}</div>
               <div className="text-text-primary"><span className="text-text-muted">Product Part Name:</span> {preview.productPartName}</div>
-              {preview.quantity != null && <div className="text-text-primary"><span className="text-text-muted">Work Order Quantity:</span> {fmtQty(preview.quantity)}</div>}
+              {preview.quantity != null && <div className="text-text-primary"><span className="text-text-muted">Batch Quantity:</span> {fmtQty(preview.quantity)}</div>}
             </div>
             <div className="overflow-x-auto border border-border rounded-lg">
               <table className="w-full text-xs">
