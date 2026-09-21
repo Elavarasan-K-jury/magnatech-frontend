@@ -16,8 +16,8 @@ import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, getCompany } from '@/lib/api'
-import type { BOM, MaterialRequirement } from '@/types'
+import { getCompany } from '@/lib/api'
+import type { BOM } from '@/types'
 
 interface BomLine {
   id?: string
@@ -70,27 +70,7 @@ export default function BOMPage() {
     fetchProducts(); fetchParts(); fetchBoms()
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
-  const [requirements, setRequirements] = useState<MaterialRequirement[]>([])
-  useEffect(() => {
-    getMaterialRequirements()
-      .then((res) => setRequirements(res.data))
-      .catch(() => setRequirements([]))
-  }, [])
 
-  const requirementsByKey = useMemo(() => {
-    const map = new Map<string, { total: number; byWo: { wo: string; qty: number }[] }>()
-    requirements
-      .filter((r) => r.status === 'Open')
-      .forEach((r) => {
-        const key = `${r.productPartNo || ''}|${r.componentPartNo}`
-        const entry = map.get(key) || { total: 0, byWo: [] }
-        entry.total += r.quantityTotal
-        const wo = r.workOrderBatchNumber || r.workOrderId || 'WO'
-        entry.byWo.push({ wo, qty: r.quantityTotal })
-        map.set(key, entry)
-      })
-    return map
-  }, [requirements])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -233,7 +213,6 @@ export default function BOMPage() {
 
     const rows = groups.flatMap((g) =>
       g.items.map((item) => {
-        const req = requirementsByKey.get(`${item.productPartNo || ''}|${item.componentPartNo}`)
         return `
           <tr class="border-b border-gray-200">
             <td class="px-3 py-2 font-medium text-gray-900">${item.productPartNo || '-'}</td>
@@ -243,7 +222,6 @@ export default function BOMPage() {
             <td class="px-3 py-2 text-gray-700">${item.componentRevision || '-'}</td>
             <td class="px-3 py-2 text-gray-700">${item.quantityRequired}</td>
             <td class="px-3 py-2 text-gray-700">${item.unit || '-'}</td>
-            <td class="px-3 py-2 text-gray-700">${req ? req.total : '-'}</td>
             <td class="px-3 py-2 text-gray-500 whitespace-nowrap">${fmtDate(item.createdAt)}</td>
           </tr>
         `
@@ -293,7 +271,7 @@ export default function BOMPage() {
   </div>
   <table>
     <thead><tr>
-      <th>Product No</th><th>Revision</th><th>Component Part No</th><th>Component Name</th><th>Component Rev</th><th>Qty for Assembly</th><th>Unit</th><th>Required (Open WOs)</th><th>Created</th>
+      <th>Product No</th><th>Revision</th><th>Component Part No</th><th>Component Name</th><th>Component Rev</th><th>Qty for Assembly</th><th>Unit</th><th>Created</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>
@@ -469,7 +447,6 @@ export default function BOMPage() {
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Raw Material</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Material Revision</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty for Assembly</th>
-                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Required (Open WOs)</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Created On</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Updated On</th>
@@ -480,19 +457,8 @@ export default function BOMPage() {
                                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{item.componentPartNo || '-'}<span className="block text-[10px] text-text-muted">{item.componentPartName || ''}</span></td>
                                       <td className="px-3 py-2 text-text-muted">{item.componentRevision || '-'}</td>
-                                      <td className="px-3 py-2 text-text-muted">{item.quantityRequired}</td>
-                                      <td className="px-3 py-2">
-                                        {(() => {
-                                          const req = requirementsByKey.get(`${item.productPartNo || ''}|${item.componentPartNo}`)
-                                          if (!req) return <span className="text-text-muted">-</span>
-                                          return (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-medium" title={req.byWo.map((w) => `${w.wo}: ${w.qty}`).join('\n')}>
-                                              {req.total}
-                                            </span>
-                                          )
-                                        })()}
-                                      </td>
-                                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
+                                       <td className="px-3 py-2 text-text-muted">{item.quantityRequired}</td>
+                                       <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-right">

@@ -614,14 +614,14 @@ function openView(item: typeof incomingInspections[0]) {
       >
         {inspectTarget && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-border p-3 space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-text-muted">Supplier</span><span className="text-text-primary font-medium">{inspectTarget.inward.supplierName}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">DC Reference</span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Part Number</span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Make</span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Manufacturer</span><span className="text-text-primary font-medium">{(inspectTarget.line as any).manufacturer || '-'}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Description</span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Quantity Received</span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
+            <div className="rounded-lg border border-border p-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+              <div><span className="text-text-muted">Supplier: </span><span className="text-text-primary font-medium">{inspectTarget.inward.supplierName}</span></div>
+              <div><span className="text-text-muted">DC Reference: </span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
+              <div><span className="text-text-muted">Part Number: </span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
+              <div><span className="text-text-muted">Description: </span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
+              <div><span className="text-text-muted">Make: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
+              <div><span className="text-text-muted">Manufacturer: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).manufacturer || '-'}</span></div>
+              <div><span className="text-text-muted">Quantity Received: </span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="inInspNo" label="Inspection No (Auto-generated)" placeholder="Auto-generated on open" disabled value={inspectForm.inspectionNo} />

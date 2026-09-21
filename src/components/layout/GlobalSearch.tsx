@@ -2,15 +2,16 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, ArrowRight, Calendar, Users, Package, Cpu } from 'lucide-react'
+import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap } from 'lucide-react'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaterialStore } from '@/store/materialStore'
 import { useProductionStore } from '@/store/productionStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useQualityStore } from '@/store/qualityStore'
-import { getMaterialRequirements } from '@/lib/api'
-import type { MaterialRequirement } from '@/types'
+import { useTrainingStore } from '@/store/trainingStore'
+import { getMaterialRequirements, getFGCredits } from '@/lib/api'
+import type { MaterialRequirement, FGCredit } from '@/types'
 
 interface SearchHit {
   label: string
@@ -71,6 +72,30 @@ const MODULES: ModuleDef[] = [
   { key: 'dimension-report', label: 'Dimension Report', href: '/dashboard/quality/dimension-report', icon: Search, section: 'Quality', keywords: ['dimension', 'dimensional', 'measurement report'] },
   { key: 'instrument', label: 'Instrument', href: '/dashboard/quality/instrument', icon: Search, section: 'Quality', keywords: ['instrument', 'gauge', 'measuring instrument'] },
   { key: 'calibration-plan-q', label: 'Calibration Plan', href: '/dashboard/quality/calibration-plan', icon: Search, section: 'Quality', keywords: ['calibration', 'calibration plan', 'calibrate'] },
+  { key: 'fg-credit', label: 'FG Credit', href: '/dashboard/quality/fg-credit', icon: Search, section: 'Quality', keywords: ['fg credit', 'finished goods credit', 'fg', 'credit'] },
+  { key: '8d-report', label: '8D Report', href: '/dashboard/quality/eight-d-report', icon: Search, section: 'Quality', keywords: ['8d', '8d report', 'eight d', 'corrective action'] },
+  { key: 'wip', label: 'Work In Progress', href: '/dashboard/production/wip', icon: Search, section: 'Production', keywords: ['wip', 'work in progress', 'work-in-progress'] },
+  { key: 'training-categories', label: 'Training Categories', href: '/dashboard/training/categories', icon: GraduationCap, section: 'Training', keywords: ['training category', 'categories', 'training'] },
+  { key: 'training-items', label: 'Training Items', href: '/dashboard/training/items', icon: GraduationCap, section: 'Training', keywords: ['training item', 'training items', 'training material'] },
+  { key: 'training-plans', label: 'Training Plans', href: '/dashboard/training/plans', icon: GraduationCap, section: 'Training', keywords: ['training plan', 'training plans'] },
+  { key: 'training-assignments', label: 'Assign Training', href: '/dashboard/training/assignments', icon: GraduationCap, section: 'Training', keywords: ['training assignment', 'assign training', 'training record'] },
+  { key: 'training-external', label: 'External Training', href: '/dashboard/training/external-training', icon: GraduationCap, section: 'Training', keywords: ['external training', 'outside training', 'vendor training'] },
+  { key: 'users', label: 'Users', href: '/dashboard/users', icon: Users, section: 'Administration', keywords: ['users', 'user management', 'employee'] },
+  { key: 'departments', label: 'Departments', href: '/dashboard/departments', icon: Users, section: 'Administration', keywords: ['departments', 'department'] },
+  { key: 'roles', label: 'Roles', href: '/dashboard/roles', icon: Shield, section: 'Administration', keywords: ['roles', 'user roles', 'access roles'] },
+  { key: 'permissions', label: 'Permissions', href: '/dashboard/permissions', icon: Shield, section: 'Administration', keywords: ['permissions', 'access control', 'authorization'] },
+  { key: 'audit-logs', label: 'Login Logs', href: '/dashboard/audit-logs', icon: Shield, section: 'Administration', keywords: ['audit', 'audit log', 'login log', 'login history'] },
+  { key: 'company', label: 'Company', href: '/dashboard/settings/company', icon: Settings, section: 'Settings', keywords: ['company', 'company settings', 'organization'] },
+  { key: 'name-configuration', label: 'Name Configuration', href: '/dashboard/settings/name-configuration', icon: Settings, section: 'Settings', keywords: ['name configuration', 'naming', 'display name'] },
+  { key: 'theme-configuration', label: 'Theme Configuration', href: '/dashboard/settings/theme-configuration', icon: Settings, section: 'Settings', keywords: ['theme', 'theme configuration', 'colors'] },
+  { key: 'supplier-scope', label: 'Supplier Scope', href: '/dashboard/settings/supplier-scope', icon: Settings, section: 'Settings', keywords: ['supplier scope', 'supplier type'] },
+  { key: 'customer-segment', label: 'Customer Segment', href: '/dashboard/settings/customer-segment', icon: Settings, section: 'Settings', keywords: ['customer segment', 'segment'] },
+  { key: 'machine-type', label: 'Machine Types', href: '/dashboard/settings/machine-type', icon: Settings, section: 'Settings', keywords: ['machine type', 'machine types'] },
+  { key: 'po-terms', label: 'Purchase Order Terms', href: '/dashboard/settings/purchase-order-terms', icon: Settings, section: 'Settings', keywords: ['po terms', 'purchase order terms', 'terms'] },
+  { key: 'notification', label: 'Notifications', href: '/dashboard/settings/notification', icon: Settings, section: 'Settings', keywords: ['notification', 'notifications', 'alert settings'] },
+  { key: 'storage', label: 'File Storage', href: '/dashboard/system-configuration/storage', icon: Settings, section: 'System', keywords: ['storage', 'file storage', 'disk'] },
+  { key: 'performance', label: 'Performance', href: '/dashboard/system-configuration/performance', icon: Settings, section: 'System', keywords: ['performance', 'system performance', 'cache'] },
+  { key: 'security', label: 'Security', href: '/dashboard/system-configuration/security', icon: Shield, section: 'System', keywords: ['security', 'system security', 'encryption'] },
 ]
 
 const DATE_FIELDS = ['date', 'deliveryDate', 'dispatchDate', 'requiredDate', 'woDate', 'dcDate', 'workOrderDate', 'supplierReferenceDate', 'poDate', 'createdAt', 'updatedAt'] as const
@@ -112,10 +137,13 @@ export function GlobalSearch() {
   const prod = useProductionStore()
   const maint = useMaintenanceStore()
   const quality = useQualityStore()
+  const training = useTrainingStore()
   const [materialRequirements, setMaterialRequirements] = useState<MaterialRequirement[]>([])
+  const [fgCredits, setFgCredits] = useState<FGCredit[]>([])
 
   useEffect(() => {
     getMaterialRequirements().then((res) => setMaterialRequirements(res.data)).catch(() => {})
+    getFGCredits().then((res) => setFgCredits(res.data || [])).catch(() => {})
   }, [])
 
   const results = useMemo(() => {
@@ -372,6 +400,42 @@ export function GlobalSearch() {
         pushIf({ label: cc.complaintNumber, subtitle: `${cc.customerName || ''} - ${cc.partNumber}${cc.complaintDate ? ` | ${formatDate(cc.complaintDate)}` : ''}`, href: '/dashboard/quality/customer-complaint', category: 'Quality', type: 'record' })
       }
     })
+    quality.eightDReports.forEach((r) => {
+      if (matchField(r.reportNo, []) || matchField(r.productNumber, []) || matchField(r.productName, []) || matchField(r.customerName, []) || matchField(r.defectDescription, []) || matchDate(r.createdAt)) {
+        pushIf({ label: r.reportNo, subtitle: `${r.productNumber || ''} | ${r.customerName || ''}${r.status ? ` | ${r.status}` : ''}`, href: '/dashboard/quality/eight-d-report', category: 'Quality', type: 'record' })
+      }
+    })
+    fgCredits.forEach((fc) => {
+      if (matchField(fc.fgCreditNo, []) || matchField(fc.inspectionNo, []) || matchField(fc.partNumber, []) || matchField(fc.workOrderBatchNumber, []) || matchDate(fc.createdAt)) {
+        pushIf({ label: fc.fgCreditNo, subtitle: `${fc.partNumber || ''} | Qty: ${fc.quantityCredited}${fc.status ? ` | ${fc.status}` : ''}`, href: '/dashboard/quality/fg-credit', category: 'Quality', type: 'record' })
+      }
+    })
+
+    training.categories.forEach((c) => {
+      if (matchField(c.name, []) || matchField(c.description, []) || matchDate(c.createdAt)) {
+        pushIf({ label: c.name, subtitle: `${c.description || ''}${c.isActive ? ' | Active' : ''}`, href: '/dashboard/training/categories', category: 'Training', type: 'record' })
+      }
+    })
+    training.items.forEach((i) => {
+      if (matchField(i.itemId, []) || matchField(i.name, []) || matchField(i.description, []) || matchDate(i.createdAt)) {
+        pushIf({ label: `${i.itemId} - ${i.name}`, subtitle: `${i.description || ''}${i.status ? ` | ${i.status}` : ''}`, href: '/dashboard/training/items', category: 'Training', type: 'record' })
+      }
+    })
+    training.plans.forEach((p) => {
+      if (matchField(p.planId, []) || matchField(p.name, []) || matchField(p.description, []) || matchField(p.targetAudience, []) || matchDate(p.createdAt)) {
+        pushIf({ label: `${p.planId} - ${p.name}`, subtitle: `${p.targetAudience || ''}${p.status ? ` | ${p.status}` : ''}`, href: '/dashboard/training/plans', category: 'Training', type: 'record' })
+      }
+    })
+    training.assignments.forEach((a) => {
+      if (matchField(a.assignmentId, []) || matchField(a.userName, []) || matchField(a.status, []) || matchDate(a.dueDate) || matchDate(a.createdAt)) {
+        pushIf({ label: a.assignmentId, subtitle: `${a.userName || ''}${a.dueDate ? ` | Due: ${formatDate(a.dueDate)}` : ''}`, href: '/dashboard/training/assignments', category: 'Training', type: 'record' })
+      }
+    })
+    training.externalTrainings.forEach((e) => {
+      if (matchField(e.topic, []) || matchField(e.evaluationMethod, []) || matchField(e.status, []) || matchDate(e.trainingDate) || matchDate(e.createdAt)) {
+        pushIf({ label: e.topic, subtitle: `${formatDate(e.trainingDate)}${e.status ? ` | ${e.status}` : ''}`, href: '/dashboard/training/external-training', category: 'Training', type: 'record' })
+      }
+    })
 
     const seen = new Set<string>()
     const deduped: SearchHit[] = []
@@ -380,7 +444,7 @@ export function GlobalSearch() {
       if (!seen.has(key)) { seen.add(key); deduped.push(h) }
     })
     return deduped.slice(0, 40)
-  }, [query, sales, eng, mat, prod, maint, quality, materialRequirements])
+  }, [query, sales, eng, mat, prod, maint, quality, training, materialRequirements, fgCredits])
 
   useEffect(() => { setFocusedIdx(0) }, [results.length])
 
@@ -413,7 +477,7 @@ export function GlobalSearch() {
     const g: { category: string; hits: SearchHit[] }[] = []
     const pages = results.filter((r) => r.type === 'page')
     if (pages.length > 0) g.push({ category: 'Pages', hits: pages })
-    const order = ['Sales', 'Engineering', 'Material', 'Production', 'Maintenance', 'Quality']
+    const order = ['Sales', 'Engineering', 'Material', 'Production', 'Maintenance', 'Quality', 'Training', 'Administration', 'Settings', 'System']
     order.forEach((cat) => {
       const hits = results.filter((r) => r.category === cat && r.type === 'record')
       if (hits.length > 0) g.push({ category: cat, hits })
