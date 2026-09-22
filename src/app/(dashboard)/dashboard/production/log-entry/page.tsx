@@ -10,6 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { getProductionBatches, getRouteCards, getMaterialRequirements } from '@/lib/api'
 import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck, AlertTriangle } from 'lucide-react'
@@ -60,6 +61,7 @@ const shiftDur = (sd?: string | null, st?: string | null, ed?: string | null, et
 export default function LogEntryPage() {
   const { getName } = useFeatureNames()
   const { logEntries, addLogEntry, updateLogEntry, deleteLogEntry, fetchLogEntries } = useProductionStore()
+  const { processMachineMappings, fetchProcessMachineMappings } = useEngineeringStore()
   const user = useAuthStore((s) => s.user)
   const userName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : ''
   useEffect(() => { fetchLogEntries() }, [])
@@ -71,6 +73,7 @@ export default function LogEntryPage() {
     getRouteCards({ limit: '500' }).then((res) => setRouteCards(res.data)).catch(() => setRouteCards([]))
     getProductionBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
     getMaterialRequirements({ limit: '500' }).then((res) => setMaterialReqs(res.data)).catch(() => setMaterialReqs([]))
+    fetchProcessMachineMappings().catch(() => {})
   }, [])
 
   const [search, setSearch] = useState('')
@@ -213,7 +216,12 @@ export default function LogEntryPage() {
 
   function handleOperationChange(val: string) {
     const line = (selectedRouteCard?.lines || []).find((l) => l.operationDetail === val)
-    setForm((prev) => ({ ...prev, operationDetail: val, machine: line?.machineAssigned || '' }))
+    let machine = line?.machineAssigned || ''
+    if (!machine && selectedRouteCard) {
+      const mapping = processMachineMappings.find((m) => m.operationDetail === val && m.productId === selectedRouteCard.productId)
+      machine = mapping?.machineName || ''
+    }
+    setForm((prev) => ({ ...prev, operationDetail: val, machine }))
     setErrors((prev) => { const n = { ...prev }; delete n.operationDetail; return n })
   }
 
@@ -502,14 +510,14 @@ export default function LogEntryPage() {
               {selectedRouteCard && opOptions.length === 0 && (
                 <p className="col-span-2 text-xs text-warning">This route card has no operations. Select a route card that has processes.</p>
               )}
+              <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} />
+              <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />
+              <Input id="leEndDate" label="End Date" type="date" value={form.endDate} onChange={(e) => setVal('endDate', e.target.value)} />
               <div>
                 <label className="block text-sm font-medium text-text-primary mb-1">Machine</label>
-                <input value={form.machine || 'Auto from selected process'} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
+                <input value={form.machine || 'Not assigned'} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
               </div>
               <Input id="leOperator" label="Operator (you) *" value={userName || form.operatorName} disabled />
-              <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} />
-              <Input id="leEndDate" label="End Date" type="date" value={form.endDate} onChange={(e) => setVal('endDate', e.target.value)} />
-              <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />
               <div className="col-span-2">
                 <Input id="leQtyProd" label="Quantity Produced *" type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
                 {remaining != null && (
