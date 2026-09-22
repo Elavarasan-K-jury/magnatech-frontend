@@ -173,8 +173,8 @@ export default function BatchesPage() {
       const start = Number(line.seriesStart)
       const end = Number(line.seriesEnd)
       const qty = Number(line.batchQuantity)
-      if (line.seriesStart && line.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start)) {
-        e[`batchQuantity-${line.key}`] = `Line ${i + 1}: Quantity cannot exceed the series range (max ${end - start})`
+      if (line.seriesStart && line.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start + 1)) {
+        e[`batchQuantity-${line.key}`] = `Line ${i + 1}: Quantity cannot exceed the series range (max ${end - start + 1})`
       }
     })
     return e
@@ -247,7 +247,7 @@ export default function BatchesPage() {
           const start = Number(updated.seriesStart)
           const end = Number(updated.seriesEnd)
           if (!isNaN(start) && !isNaN(end) && end >= start) {
-            nextQty = String(end - start)
+            nextQty = String(end - start + 1)
           }
         }
         return { ...updated, batchQuantity: nextQty }
@@ -262,7 +262,7 @@ export default function BatchesPage() {
       const end = Number(prev.lines.find((l) => l.key === lineKey)?.seriesEnd)
       const qty = Number(v)
       const line = prev.lines.find((l) => l.key === lineKey)
-      if (line?.seriesStart && line?.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start)) {
+      if (line?.seriesStart && line?.seriesEnd && !isNaN(start) && !isNaN(end) && qty > (end - start + 1)) {
         return prev
       }
       return {

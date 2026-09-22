@@ -60,6 +60,12 @@ const DEFAULT_NAMES: Record<string, string> = {
   section_engineering: 'Engineering / Planning',
   section_admin: 'Administration',
   section_settings: 'Setting',
+  wip: 'Work In Progress',
+  '8d_report': '8D Report',
+  fg_credit: 'FG Credit',
+  storage_configuration: 'Storage Configuration',
+  training_categories: 'Categories',
+  training_external: 'External Training',
 }
 
 interface FeatureNamesContextValue {
