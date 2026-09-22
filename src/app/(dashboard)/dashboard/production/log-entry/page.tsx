@@ -224,7 +224,7 @@ export default function LogEntryPage() {
     if (form.quantityProduced == null || form.quantityProduced <= 0) {
       e.quantityProduced = 'Quantity produced is required and must be more than 0'
     } else if (remaining != null && form.quantityProduced > remaining) {
-      e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target (${remaining}). Max ${remaining} allowed.`
+      e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target for this operation (${remaining}). Max ${remaining} allowed.`
     }
     if (form.startTime && form.endTime) {
       const startDt = `${form.date || todayStr()}T${form.startTime}:00`
