@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -76,6 +76,7 @@ export default function IncomingInspectionPage() {
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   const inwards = materialInwards as unknown as PurchaseInward[]
   const pendingLines = useMemo(
@@ -330,6 +331,7 @@ function openView(item: typeof incomingInspections[0]) {
     setInspectSerialError('')
     setInspectFormError('')
     setInspectErrors({})
+    savingRef.current = false
     setSaving(false)
   }
 
@@ -363,7 +365,7 @@ function openView(item: typeof incomingInspections[0]) {
   }
 
   async function saveInspect() {
-    if (!inspectTarget) return
+    if (!inspectTarget || savingRef.current) return
     const { inward, line } = inspectTarget
     const e: Record<string, string> = {}
     const accepted = Number(inspectForm.quantityAccepted) || 0
@@ -391,6 +393,7 @@ function openView(item: typeof incomingInspections[0]) {
       )
       if (ootNoRemarks.length) { setInspectFormError(`Enter remarks for ${ootNoRemarks.length} out-of-tolerance reading(s) before saving.`); return }
     }
+    savingRef.current = true
     setSaving(true)
     try {
       await inspectPurchaseInward(inward.id, {
@@ -424,6 +427,7 @@ function openView(item: typeof incomingInspections[0]) {
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save inspection')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
