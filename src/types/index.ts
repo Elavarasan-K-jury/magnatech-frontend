@@ -1961,6 +1961,9 @@ export interface Competency {
   name: string
   description: string | null
   category: string | null
+  roleId: string | null
+  eligibility: string | null
+  basicSkill: string | null
   sortOrder: number
   isActive: boolean
   createdAt: string

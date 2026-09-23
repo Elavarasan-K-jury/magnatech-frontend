@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
@@ -11,6 +12,7 @@ import { useTrainingStore } from '@/store/trainingStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
+import { getRoles } from '@/lib/api'
 import { Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import type { Competency } from '@/types'
@@ -19,11 +21,14 @@ interface FormData {
   name: string
   description: string
   category: string
+  roleId: string
+  eligibility: string
+  basicSkill: string
   sortOrder: string
   isActive: boolean
 }
 
-const emptyForm: FormData = { name: '', description: '', category: '', sortOrder: '0', isActive: true }
+const emptyForm: FormData = { name: '', description: '', category: '', roleId: '', eligibility: '', basicSkill: '', sortOrder: '0', isActive: true }
 
 export default function CompetencyPage() {
   const { competencies, fetchCompetencies, addCompetency, updateCompetency, deleteCompetency } = useTrainingStore()
@@ -40,6 +45,14 @@ export default function CompetencyPage() {
   const [saving, setSaving] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [roleOptions, setRoleOptions] = useState<{ value: string; label: string }[]>([])
+
+  useEffect(() => {
+    getRoles().then((r) => setRoleOptions(r.map((x) => ({ value: x.id, label: x.name })))).catch(() => {})
+  }, [])
+
+  const roleName = (id: string | null) =>
+    id ? roleOptions.find((r) => r.value === id)?.label || '-' : '-'
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -71,6 +84,9 @@ export default function CompetencyPage() {
       name: c.name,
       description: c.description || '',
       category: c.category || '',
+      roleId: c.roleId || '',
+      eligibility: c.eligibility || '',
+      basicSkill: c.basicSkill || '',
       sortOrder: String(c.sortOrder ?? 0),
       isActive: c.isActive ?? true,
     })
@@ -96,6 +112,9 @@ export default function CompetencyPage() {
         name: form.name.trim(),
         description: form.description.trim() || null,
         category: form.category.trim() || null,
+        roleId: form.roleId || null,
+        eligibility: form.eligibility.trim() || null,
+        basicSkill: form.basicSkill.trim() || null,
         sortOrder: parseInt(form.sortOrder, 10) || 0,
         isActive: form.isActive,
       }
@@ -151,6 +170,7 @@ export default function CompetencyPage() {
             <thead>
               <tr className="text-left text-xs font-semibold text-text-muted border-b border-border">
                 <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Description</th>
                 <th className="px-4 py-3">Sort</th>
@@ -161,12 +181,13 @@ export default function CompetencyPage() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
                 </tr>
               )}
               {paged.map((c) => (
                 <tr key={c.id} className="border-b border-border hover:bg-sidebar-hover/40">
                   <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(c)}>{c.name}</td>
+                  <td className="px-4 py-3 text-sm text-text-muted">{roleName(c.roleId)}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{c.category || '-'}</td>
                   <td className="px-4 py-3 text-sm text-text-muted max-w-[280px] truncate">{c.description || '-'}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{c.sortOrder ?? 0}</td>
@@ -220,6 +241,39 @@ export default function CompetencyPage() {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               disabled={mode === 'view'}
               placeholder="Optional description..."
+            />
+          </div>
+          <div>
+            <SearchableSelect
+              id="compRole"
+              label="Select Role"
+              placeholder="Select role..."
+              options={roleOptions}
+              value={form.roleId}
+              onChange={(v) => setForm({ ...form, roleId: v })}
+              disabled={mode === 'view'}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Eligibility</label>
+            <textarea
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary"
+              rows={3}
+              value={form.eligibility}
+              onChange={(e) => setForm({ ...form, eligibility: e.target.value })}
+              disabled={mode === 'view'}
+              placeholder="Eligibility criteria..."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Basic Skill</label>
+            <textarea
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary"
+              rows={3}
+              value={form.basicSkill}
+              onChange={(e) => setForm({ ...form, basicSkill: e.target.value })}
+              disabled={mode === 'view'}
+              placeholder="Required basic skills..."
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
