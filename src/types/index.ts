@@ -1958,7 +1958,7 @@ export interface SkillMatrix {
 
 export interface Competency {
   id: string
-  name: string
+  name: string | null
   description: string | null
   category: string | null
   roleId: string | null

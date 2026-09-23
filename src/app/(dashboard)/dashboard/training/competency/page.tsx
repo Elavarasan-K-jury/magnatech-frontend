@@ -18,13 +18,12 @@ import { toast } from '@/components/ui/Toast'
 import type { Competency } from '@/types'
 
 interface FormData {
-  name: string
   roleId: string
   eligibility: string
   basicSkill: string
 }
 
-const emptyForm: FormData = { name: '', roleId: '', eligibility: '', basicSkill: '' }
+const emptyForm: FormData = { roleId: '', eligibility: '', basicSkill: '' }
 
 export default function CompetencyPage() {
   const { competencies, fetchCompetencies, addCompetency, updateCompetency, deleteCompetency } = useTrainingStore()
@@ -54,15 +53,16 @@ export default function CompetencyPage() {
     const q = search.toLowerCase().trim()
     return competencies
       .slice()
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       .filter(
         (c) =>
           !q ||
-          c.name.toLowerCase().includes(q) ||
+          (c.name || '').toLowerCase().includes(q) ||
+          roleName(c.roleId).toLowerCase().includes(q) ||
           (c.eligibility || '').toLowerCase().includes(q) ||
           (c.basicSkill || '').toLowerCase().includes(q)
       )
-  }, [competencies, search])
+  }, [competencies, search, roleOptions])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -77,7 +77,6 @@ export default function CompetencyPage() {
 
   function openEdit(c: Competency) {
     setForm({
-      name: c.name,
       roleId: c.roleId || '',
       eligibility: c.eligibility || '',
       basicSkill: c.basicSkill || '',
@@ -95,15 +94,15 @@ export default function CompetencyPage() {
 
   async function handleSave() {
     const e: Partial<Record<keyof FormData, string>> = {}
-    if (!form.name.trim()) e.name = 'Name is required'
+    if (!form.roleId) e.roleId = 'Role is required'
     setErrors(e)
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
       const existing = editId ? competencies.find((c) => c.id === editId) : null
       const payload = {
-        name: form.name.trim(),
-        roleId: form.roleId || null,
+        name: existing?.name ?? null,
+        roleId: form.roleId,
         eligibility: form.eligibility.trim() || null,
         basicSkill: form.basicSkill.trim() || null,
         sortOrder: existing?.sortOrder ?? 0,
@@ -160,7 +159,6 @@ export default function CompetencyPage() {
           <table className="w-full">
             <thead>
               <tr className="text-left text-xs font-semibold text-text-muted border-b border-border">
-                <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Select Role</th>
                 <th className="px-4 py-3">Eligibility</th>
                 <th className="px-4 py-3">Basic Skills</th>
@@ -171,13 +169,12 @@ export default function CompetencyPage() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
                 </tr>
               )}
               {paged.map((c) => (
                 <tr key={c.id} className="border-b border-border hover:bg-sidebar-hover/40">
-                  <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(c)}>{c.name}</td>
-                  <td className="px-4 py-3 text-sm text-text-muted">{roleName(c.roleId)}</td>
+                  <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(c)}>{roleName(c.roleId)}</td>
                   <td className="px-4 py-3 text-sm text-text-muted max-w-[220px] truncate" title={c.eligibility || ''}>{c.eligibility || '-'}</td>
                   <td className="px-4 py-3 text-sm text-text-muted max-w-[220px] truncate" title={c.basicSkill || ''}>{c.basicSkill || '-'}</td>
                   <td className="px-4 py-3">
@@ -188,7 +185,7 @@ export default function CompetencyPage() {
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openView(c)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
-                      <button onClick={() => del.openDeleteModal(c.id, c.name)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                      <button onClick={() => del.openDeleteModal(c.id, c.name || roleName(c.roleId))} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -217,19 +214,15 @@ export default function CompetencyPage() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Name *</label>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={mode === 'view'} placeholder="e.g. CNC Programming" />
-            {errors.name && <p className="text-error text-xs mt-1">{errors.name}</p>}
-          </div>
-          <div>
             <SearchableSelect
               id="compRole"
-              label="Select Role"
+              label="Select Role *"
               placeholder="Select role..."
               options={roleOptions}
               value={form.roleId}
               onChange={(v) => setForm({ ...form, roleId: v })}
               disabled={mode === 'view'}
+              error={errors.roleId}
             />
           </div>
           <div>

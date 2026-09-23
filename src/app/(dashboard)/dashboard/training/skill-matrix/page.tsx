@@ -349,7 +349,6 @@ export default function SkillMatrixPage() {
                                   <tr className="border-b border-border bg-surface">
                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Skill</th>
                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Score</th>
-                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Max</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border">
@@ -357,7 +356,6 @@ export default function SkillMatrixPage() {
                                     <tr key={skill} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{skill}</td>
                                       <td className="px-3 py-2 text-text-primary">{score != null && score !== '' ? score : '-'}</td>
-                                      <td className="px-3 py-2 text-text-muted">{MAX_SCORE}</td>
                                     </tr>
                                   ))}
                                 </tbody>
