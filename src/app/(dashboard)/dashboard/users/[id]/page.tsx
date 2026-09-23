@@ -48,14 +48,14 @@ export default function EditUserPage() {
   const [showResetPwd, setShowResetPwd] = useState(false)
   const [resetPwdForm, setResetPwdForm] = useState({ password: '', confirm: '' })
   const [resettingPwd, setResettingPwd] = useState(false)
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', departmentId: '', roleId: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '' })
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([])
 
   useEffect(() => {
     getUser(id).then((u) => {
       setUser(u)
-      setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', departmentId: u.departmentId, roleId: u.roleId })
+      setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId })
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [id])
@@ -108,7 +108,7 @@ export default function EditUserPage() {
     setSaving(true)
     try {
       const { employeeCode, ...rest } = form
-      const updated = await updateUser(id, { ...rest, employeeCode: employeeCode || undefined })
+      const updated = await updateUser(id, { ...rest, employeeCode: employeeCode || undefined, level: rest.level || null })
       setUser(updated)
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to update'
@@ -204,6 +204,7 @@ export default function EditUserPage() {
                 {[
                   ['Email', user.email],
                   ['Employee Code', user.employeeCode || '-'],
+                  ['Level', user.level || '-'],
                   ['Department', user.department?.name || '-'],
                   ['Role', user.role?.name || '-'],
                   ['Verified', user.isVerified ? 'Yes' : 'No'],
@@ -234,6 +235,8 @@ export default function EditUserPage() {
                 onChange={e => setForm({ ...form, email: e.target.value })} />
               <Input label="Employee Code" value={form.employeeCode}
                 onChange={e => setForm({ ...form, employeeCode: e.target.value })} />
+              <Input label="Level" value={form.level}
+                onChange={e => setForm({ ...form, level: e.target.value })} placeholder="e.g. L1, L2" />
               <Select label="Department" options={depts} placeholder="Select department"
                 value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })} />
               <Select label="Role" options={roles} placeholder="Select role"

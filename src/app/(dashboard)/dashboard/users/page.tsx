@@ -50,12 +50,12 @@ export default function UsersPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
-  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', departmentId: '', roleId: '' })
+  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '' })
   const [viewUser, setViewUser] = useState<User | null>(null)
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [allRoles, setAllRoles] = useState<{ id: string; name: string; departmentId: string }[]>([])
   const [showCreate, setShowCreate] = useState(false)
-  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
+  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '' })
   const [rolePerms, setRolePerms] = useState<Permission[]>([])
   const [roleHasAll, setRoleHasAll] = useState(false)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
@@ -158,7 +158,7 @@ export default function UsersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     const { password, ...rest } = createForm
-    const payload: Record<string, unknown> = { ...rest, password: password || undefined }
+    const payload: Record<string, unknown> = { ...rest, password: password || undefined, level: rest.level || null }
     if (!roleHasAll && Object.keys(actionSelections).length > 0) {
       payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
     }
@@ -166,7 +166,7 @@ export default function UsersPage() {
     try {
       await createUser(payload as Parameters<typeof createUser>[0])
       setShowCreate(false)
-      setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', password: '', departmentId: '', roleId: '' })
+      setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '' })
       setRolePerms([])
       setRoleHasAll(false)
       setActionSelections({})
@@ -202,7 +202,7 @@ export default function UsersPage() {
 
   function openEdit(u: User) {
     setEditUser(u)
-    setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', departmentId: u.departmentId, roleId: u.roleId })
+    setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId })
   }
 
   function openView(u: User) {
@@ -214,7 +214,7 @@ export default function UsersPage() {
     const { employeeCode, ...rest } = editForm
     setSaving(true)
     try {
-      await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined })
+      await updateUser(editUser.id, { ...rest, employeeCode: employeeCode || undefined, level: rest.level || null })
       setEditUser(null)
       load()
     } catch (err: any) {
@@ -264,6 +264,7 @@ export default function UsersPage() {
               { key: 'email', header: 'Email' },
               { key: 'department', header: 'Department', render: (u: User) => u.department?.name || '-' },
               { key: 'role', header: 'Role', render: (u: User) => u.role?.name || '-' },
+              { key: 'level', header: 'Level', render: (u: User) => u.level || '-' },
               { key: 'isActive', header: 'Status', render: (u: User) => (
                 <Badge variant={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
               )},
@@ -315,6 +316,7 @@ export default function UsersPage() {
             <Input label="Last Name" required value={createForm.lastName} onChange={e => setCreateForm({ ...createForm, lastName: e.target.value })} />
             <Input label="Email" required type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} />
             <Input label="Employee Code" value={createForm.employeeCode} onChange={e => setCreateForm({ ...createForm, employeeCode: e.target.value })} />
+            <Input label="Level" value={createForm.level} onChange={e => setCreateForm({ ...createForm, level: e.target.value })} placeholder="e.g. L1, L2" />
             <Input label="Password (leave empty for default)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
             <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
             <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
@@ -428,6 +430,7 @@ export default function UsersPage() {
             <Input label="Last Name" value={viewUser.lastName} disabled />
             <Input label="Email" value={viewUser.email} disabled />
             <Input label="Employee Code" value={viewUser.employeeCode || '-'} disabled />
+            <Input label="Level" value={viewUser.level || '-'} disabled />
             <Input label="Department" value={viewUser.department?.name || '-'} disabled />
             <Input label="Role" value={viewUser.role?.name || '-'} disabled />
             <div className="flex justify-end gap-3">
@@ -464,6 +467,7 @@ export default function UsersPage() {
             <Input label="Last Name" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} />
             <Input label="Email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
             <Input label="Employee Code" value={editForm.employeeCode} onChange={(e) => setEditForm({ ...editForm, employeeCode: e.target.value })} />
+            <Input label="Level" value={editForm.level} onChange={(e) => setEditForm({ ...editForm, level: e.target.value })} placeholder="e.g. L1, L2" />
             <Select label="Department" options={depts} placeholder="Select department" value={editForm.departmentId} onChange={e => setEditForm({ ...editForm, departmentId: e.target.value })} />
             <Select label="Role" options={allRoles.map(r => ({ value: r.id, label: r.name }))} placeholder="Select role" value={editForm.roleId} onChange={e => setEditForm({ ...editForm, roleId: e.target.value })} />
             <div className="flex justify-end gap-3 pt-2 border-t border-border">
