@@ -36,6 +36,8 @@ const emptyForm: FormData = {
 const draftOpts = [
   { value: 'Draft', label: 'Draft' },
   { value: 'Completed', label: 'Completed' },
+  { value: 'Not Started', label: 'Not Started' },
+  { value: 'Awaiting Batch', label: 'Awaiting Batch' },
 ]
 
 export default function FinalInspectionPage() {
@@ -47,7 +49,7 @@ export default function FinalInspectionPage() {
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans(); fetchFinalInspections(); fetchBatches(); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards() }, [])
+  useEffect(() => { fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' }) }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
@@ -67,11 +69,17 @@ export default function FinalInspectionPage() {
 
   const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => o.label.includes(form.partNumber)) : batchOpts, [batchOpts, form.partNumber])
-  const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
+  const productOpts = useMemo(() => {
+    const opts: { value: string; label: string }[] = []
+    products.filter((p) => p.status !== 'Inactive').forEach((p) => opts.push({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
+    parts.forEach((p) => opts.push({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` }))
+    return opts
+  }, [products, parts])
+  const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
-      if (selectedProductNo && q.productPartNo !== selectedProductNo) continue
+      if (selectedProductNo && norm(q.productPartNo) !== norm(selectedProductNo)) continue
       if (!q.processId || seen.has(q.processId)) continue
       seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
     }
@@ -83,9 +91,8 @@ export default function FinalInspectionPage() {
   )
   const qpOpts = useMemo(() => {
     return finalPlans
-      .filter((q) => !form.workOrderBatchNumber || true)
       .map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
-  }, [finalPlans, form.workOrderBatchNumber])
+  }, [finalPlans])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
   const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
@@ -135,9 +142,10 @@ export default function FinalInspectionPage() {
     }
     const rows: Row[] = []
     const seen = new Set<string>()
+    const plansWithRows = new Set<string>()
     for (const plan of finalPlans) {
       const planBatches = batches.filter((b) => {
-        if (plan.productPartNo && b.productNo !== plan.productPartNo) return false
+        if (plan.productPartNo && norm(b.productNo) !== norm(plan.productPartNo)) return false
         const rc = routeCards.find((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
         if (!rc) return false
         const lines = rc.lines || []
@@ -149,8 +157,9 @@ export default function FinalInspectionPage() {
         const key = `${plan.planId}|${batch.batchNumber}`
         if (seen.has(key)) continue
         seen.add(key)
+        plansWithRows.add(plan.planId)
         if (selectedBatchNo && batch.batchNumber !== selectedBatchNo) continue
-        if (selectedProductNo && plan.productPartNo !== selectedProductNo) continue
+        if (selectedProductNo && norm(plan.productPartNo) !== norm(selectedProductNo)) continue
         if (selectedProcessId && plan.processId !== selectedProcessId) continue
         const insp = finalInspections.find((f) => f.qpRef === plan.planId && f.workOrderBatchNumber === batch.batchNumber) || null
         const rc = routeCards.find((r) => r.batchId === batch.id || r.workOrderBatchNumber === batch.batchNumber)
@@ -171,12 +180,35 @@ export default function FinalInspectionPage() {
           routeCardStatus: rcLine?.status || null,
         })
       }
+      // Surface final plans that have no ready batch/route-card yet so they are visible
+      if (!planBatches.length && !plansWithRows.has(plan.planId)) {
+        const key = `${plan.planId}|awaiting`
+        if (seen.has(key)) continue
+        seen.add(key)
+        if (selectedProductNo && norm(plan.productPartNo) !== norm(selectedProductNo)) continue
+        if (selectedProcessId && plan.processId !== selectedProcessId) continue
+        rows.push({
+          key,
+          planId: plan.planId,
+          inspectionNo: null,
+          date: null,
+          partNumber: plan.productPartNo,
+          batchNumber: null,
+          serials: 0,
+          failed: 0,
+          rejectionRemarks: null,
+          status: 'Awaiting Batch',
+          result: null,
+          insp: null,
+          routeCardStatus: null,
+        })
+      }
     }
     for (const i of finalInspections) {
       const key = `${i.qpRef}|${i.workOrderBatchNumber}`
       if (i.qpRef && seen.has(key)) continue
       if (selectedBatchNo && i.workOrderBatchNumber !== selectedBatchNo) continue
-      if (selectedProductNo && i.partNumber !== selectedProductNo) continue
+      if (selectedProductNo && norm(i.partNumber) !== norm(selectedProductNo)) continue
       const fplan = i.qpRef ? qualityPlans.find((p) => p.planId === i.qpRef) : null
       if (selectedProcessId && fplan?.processId !== selectedProcessId) continue
       rows.push({
@@ -456,11 +488,13 @@ export default function FinalInspectionPage() {
                       <td className="px-3 py-2 text-text-muted">{row.serials}</td>
                       <td className="px-3 py-2">{row.failed ? <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-error/10 text-error">{row.failed}</span> : <span className="text-text-muted">0</span>}</td>
                       <td className="px-3 py-2">{row.rejectionRemarks ? <span className="text-xs text-error block max-w-[320px] truncate" title={row.rejectionRemarks}>{row.rejectionRemarks}</span> : <span className="text-text-muted">-</span>}</td>
-                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.status === 'Completed' ? 'bg-success/10 text-success' : row.status === 'Draft' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{row.status}</span></td>
+                      <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.status === 'Completed' ? 'bg-success/10 text-success' : row.status === 'Draft' ? 'bg-warning/10 text-warning' : row.status === 'Awaiting Batch' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{row.status}</span></td>
                       <td className="px-3 py-2">{row.result ? <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${row.result === 'Accepted' ? 'bg-success/10 text-success' : row.result === 'Rejected' ? 'bg-error/10 text-error' : 'bg-warning/10 text-warning'}`}>{row.result}</span> : <span className="text-text-muted">-</span>}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {row.status === 'Not Started' ? (
+                          {row.status === 'Awaiting Batch' ? (
+                            <span className="text-[11px] text-text-muted" title="Create a production batch + route card for this part, complete all other processes, then Start">Create batch & route card first</span>
+                          ) : row.status === 'Not Started' ? (
                             <Button size="sm" onClick={() => openStart(row.planId, row.batchNumber || '')}><Play className="w-3 h-3 mr-1" />Start</Button>
                           ) : (
                             <>

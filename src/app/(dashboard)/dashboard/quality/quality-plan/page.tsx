@@ -227,7 +227,7 @@ function InstrumentPicker({ options, value, onChange, disabled = false }: { opti
 export default function QualityPlanPage() {
   const { qualityPlans, instruments, addQualityPlan, updateQualityPlan, deleteQualityPlan, fetchQualityPlans, fetchInstruments, fetchNextQualityPlanId } = useQualityStore()
   const { products, parts, processDetails, fetchProducts, fetchParts, fetchProcessDetails } = useEngineeringStore()
-  useEffect(() => { fetchProducts(); fetchParts(); fetchProcessDetails(); fetchQualityPlans(); fetchInstruments() }, [])
+  useEffect(() => { fetchProducts(); fetchParts(); fetchProcessDetails(); fetchQualityPlans({ limit: '200' }); fetchInstruments() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
