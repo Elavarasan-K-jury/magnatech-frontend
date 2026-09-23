@@ -44,12 +44,11 @@ export default function FinalInspectionPage() {
   const { finalInspections, qualityPlans, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections } = useQualityStore()
   const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
-  const { parts, fetchParts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchParts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' }) }, [])
+  useEffect(() => { fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' }) }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
@@ -69,12 +68,10 @@ export default function FinalInspectionPage() {
 
   const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => o.label.includes(form.partNumber)) : batchOpts, [batchOpts, form.partNumber])
-  const productOpts = useMemo(() => {
-    const opts: { value: string; label: string }[] = []
-    products.filter((p) => p.status !== 'Inactive').forEach((p) => opts.push({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
-    parts.forEach((p) => opts.push({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` }))
-    return opts
-  }, [products, parts])
+  const productOpts = useMemo(
+    () => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
+    [products]
+  )
   const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
@@ -86,8 +83,8 @@ export default function FinalInspectionPage() {
     return [...seen.values()]
   }, [qualityPlans, selectedProductNo])
   const finalPlans = useMemo(
-    () => qualityPlans.filter((q) => q.finalInspection === true),
-    [qualityPlans]
+    () => qualityPlans.filter((q) => q.finalInspection === true && q.processId && products.some((p) => p.productNo === q.productPartNo)),
+    [qualityPlans, products]
   )
   const qpOpts = useMemo(() => {
     return finalPlans
@@ -493,7 +490,7 @@ export default function FinalInspectionPage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {row.status === 'Awaiting Batch' ? (
-                            <span className="text-[11px] text-text-muted" title="Create a production batch + route card for this part, complete all other processes, then Start">Create batch & route card first</span>
+                            <span className="text-[11px] text-text-muted" title="Create a production batch + route card for this product, complete all other processes, then Start">Create batch & route card first</span>
                           ) : row.status === 'Not Started' ? (
                             <Button size="sm" onClick={() => openStart(row.planId, row.batchNumber || '')}><Play className="w-3 h-3 mr-1" />Start</Button>
                           ) : (

@@ -452,7 +452,7 @@ export default function QualityPlanPage() {
       processId: isPart ? null : (form.processId || null),
       processName: isPart ? null : (form.processName || null),
       samplesRequired: form.samplesRequired ? parseInt(form.samplesRequired, 10) : null,
-      finalInspection: form.finalInspection,
+      finalInspection: isPart ? false : form.finalInspection,
     }
     const lines = form.lines
       .filter((l) => l.characteristic.trim() !== '')
@@ -692,20 +692,20 @@ export default function QualityPlanPage() {
             {errors.samplesRequired && <p className="mt-1 text-xs text-error">{errors.samplesRequired}</p>}
           </div>
 
-          <div className="flex items-center gap-3 py-2">
+          <div className={`flex items-center gap-3 py-2 ${isPart ? 'opacity-50' : ''}`}>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
                 type="checkbox"
-                checked={form.finalInspection}
+                checked={isPart ? false : form.finalInspection}
                 onChange={(e) => setForm((prev) => ({ ...prev, finalInspection: e.target.checked }))}
-                disabled={isView}
+                disabled={isView || isPart}
                 className="sr-only peer"
               />
               <div className="w-9 h-5 bg-text-muted/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
             </label>
             <div>
               <span className="text-sm font-medium text-text-primary">Final Inspection</span>
-              <p className="text-[11px] text-text-muted">Auto-enabled when the selected process is marked as a Final Inspection process. Route card: all other processes must be Completed first.</p>
+              <p className="text-[11px] text-text-muted">{isPart ? 'Not available for parts — final inspection runs only for products on a production batch / route card.' : 'Auto-enabled when the selected process is marked as a Final Inspection process. Route card: all other processes must be Completed first.'}</p>
             </div>
           </div>
 

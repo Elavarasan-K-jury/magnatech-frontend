@@ -46,11 +46,10 @@ export default function IncomingInspectionPage() {
   const { incomingInspections, qualityPlans, addIncomingInspection, updateIncomingInspection, deleteIncomingInspection, fetchQualityPlans, fetchIncomingInspections } = useQualityStore()
   const { suppliers, materialInwards, fetchSuppliers, fetchMaterialInwards, inspectPurchaseInward } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
-  const { products, fetchProducts } = useEngineeringStore()
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchParts(); fetchProducts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans({ limit: '200' }); fetchIncomingInspections() }, [])
+  useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans({ limit: '200' }); fetchIncomingInspections() }, [])
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -133,12 +132,10 @@ export default function IncomingInspectionPage() {
 
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
   const inwardOpts = materialInwards.map((m) => ({ value: m.orderNumber, label: `${m.orderNumber} - ${m.supplierName}` }))
-  const partOpts = useMemo(() => {
-    const opts: { value: string; label: string }[] = []
-    parts.forEach((p) => opts.push({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` }))
-    products.filter((p) => p.status !== 'Inactive').forEach((p) => opts.push({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
-    return opts
-  }, [parts, products])
+  const partOpts = useMemo(
+    () => parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
+    [parts]
+  )
   const norm = (s: string) => (s || '').trim().toLowerCase()
   const qpOptsFor = useMemo(() => (partNo: string) => {
     const n = norm(partNo)
