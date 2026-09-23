@@ -311,7 +311,12 @@ export default function QualityPlanPage() {
 
   function setProcess(processId: string) {
     const pd = processDetails.find((p) => p.id === processId)
-    setForm((prev) => ({ ...prev, processId, processName: pd ? pd.operationDetail : '' }))
+    setForm((prev) => ({
+      ...prev,
+      processId,
+      processName: pd ? pd.operationDetail : '',
+      finalInspection: pd && pd.isFinalInspection === true ? true : prev.finalInspection,
+    }))
     if (errors.processId) setErrors((prev) => { const n = { ...prev }; delete n.processId; return n })
   }
 
@@ -700,7 +705,7 @@ export default function QualityPlanPage() {
             </label>
             <div>
               <span className="text-sm font-medium text-text-primary">Final Inspection</span>
-              <p className="text-[11px] text-text-muted">If enabled, this plan will appear in Final Inspection (not In-process). Route card process must be completed first.</p>
+              <p className="text-[11px] text-text-muted">Auto-enabled when the selected process is marked as a Final Inspection process. Route card: all other processes must be Completed first.</p>
             </div>
           </div>
 

@@ -104,10 +104,15 @@ export default function FinalInspectionPage() {
     if (!plan || !plan.processId) return { ok: true, message: '' }
     const rc = routeCards.find((r) => r.batchId === batch.id)
     if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
+    const lines = rc.lines || []
     const processName = plan.processName || ''
-    const line = (rc.lines || []).find((l) => l.operationDetail === processName)
+    const line = lines.find((l) => l.operationDetail === processName)
     if (!line) return { ok: false, message: `Route card has no line for process "${processName}". Please add it to the route card.` }
-    if (line.status !== 'Completed') return { ok: false, message: `Route card process "${processName}" is still ${line.status || 'Pending'}. Please complete it before starting final inspection.` }
+    const pending = lines.filter((l) => l.operationDetail !== processName && l.status !== 'Completed')
+    if (pending.length > 0) {
+      const names = pending.map((l) => `"${l.operationDetail}"`).join(', ')
+      return { ok: false, message: `Complete all other processes before final inspection process "${processName}". Pending: ${names}.` }
+    }
     return { ok: true, message: '' }
   }, [form.workOrderBatchNumber, form.qpRef, batches, qualityPlans, routeCards])
 
@@ -135,9 +140,10 @@ export default function FinalInspectionPage() {
         if (plan.productPartNo && b.productNo !== plan.productPartNo) return false
         const rc = routeCards.find((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
         if (!rc) return false
-        const rcLine = (rc.lines || []).find((l) => l.operationDetail === plan.processName)
-        if (!rcLine) return false
-        return rcLine.status === 'Completed'
+        const lines = rc.lines || []
+        const hasPlanLine = lines.some((l) => l.operationDetail === plan.processName)
+        if (!hasPlanLine) return false
+        return lines.filter((l) => l.operationDetail !== plan.processName).every((l) => l.status === 'Completed')
       })
       for (const batch of planBatches) {
         const key = `${plan.planId}|${batch.batchNumber}`
@@ -382,7 +388,7 @@ export default function FinalInspectionPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Plans marked as Final Inspection appear here once the route card process is completed</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Plans marked as Final Inspection appear here once all other route card processes are Completed</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -419,7 +425,7 @@ export default function FinalInspectionPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Mark a quality plan as "Final Inspection" and ensure the route card process is completed.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Mark a quality plan as "Final Inspection" and ensure all other route card processes are completed.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -525,7 +531,7 @@ export default function FinalInspectionPage() {
               )
             ) : (
               batchOpts.length > 0 ? (
-                <Select id="fiWo" label="Batch / Work Order *" options={batchOpts} placeholder="Select batch (with completed in-process inspection)..." value={form.workOrderBatchNumber} onChange={(e) => {
+                <Select id="fiWo" label="Batch / Work Order *" options={batchOpts} placeholder="Select batch (with all other processes completed)..." value={form.workOrderBatchNumber} onChange={(e) => {
                   const b = batches.find((x) => x.batchNumber === e.target.value)
                   setForm((prev) => ({ ...prev, workOrderBatchNumber: e.target.value, partNumber: b?.productNo || b?.productName || prev.partNumber, workOrderId: b?.workOrderId || '', qpRef: '', revision: b?.revision || prev.revision }))
                   setReadings([]); setSerialInput(''); setSerialError('')
@@ -536,7 +542,7 @@ export default function FinalInspectionPage() {
             )}
             <Input id="fiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
             {qpOpts.length > 0 ? (
-              <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with completed in-process inspection for this batch..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />
+              <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with ready route card batches..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />
             ) : (
               <Input id="fiQpRef" label="Quality Plan" placeholder={form.workOrderBatchNumber ? 'No final inspection plans for this batch' : 'Select a batch to load quality plans'} disabled value={form.qpRef} />
             )}

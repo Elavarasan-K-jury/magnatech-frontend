@@ -23,11 +23,11 @@ import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { RouteCard, RouteCardLine } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
-import { updateRouteCardLine, getInprocessInspections } from '@/lib/api'
-import type { InprocessInspection, InspectionReading } from '@/types'
+import { updateRouteCardLine, getInprocessInspections, getFinalInspections } from '@/lib/api'
+import type { InprocessInspection, InspectionReading, FinalInspection } from '@/types'
 
 interface LineForm {
-  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string; originalStatus?: string
+  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string; originalStatus?: string; isFinalInspection: boolean
 }
 
 interface FormData {
@@ -41,6 +41,7 @@ const emptyLine = (): LineForm => ({
   processId: '', sequenceNo: 0, operationDetail: '', description: '', fixtureUsed: '', fixtureIds: [], toolList: '',
   machineAssigned: '', alternateMachines: [], toolIds: [], setupTime: '', machineTime: '', ncProgram: '', operationImages: [], status: 'Pending',
   acceptedQty: '', rejectedQty: '', rejectionRemarks: '', nonConformingQty: '', nonConformingRemarks: '',
+  isFinalInspection: false,
 })
 
 const emptyForm: FormData = {
@@ -215,6 +216,7 @@ export default function RouteCardPage() {
       machineTime: p.machineTime || '',
       ncProgram: p.ncProgram || '',
       operationImages: p.operationImages || [],
+      isFinalInspection: p.isFinalInspection === true,
     }
     setForm((prev) => ({ ...prev, lines: [...prev.lines, line] }))
   }
@@ -288,6 +290,8 @@ export default function RouteCardPage() {
       }
     }
     const lineErrors: string[] = []
+    const finalCount = form.lines.filter((l) => l.isFinalInspection).length
+    if (finalCount > 1) lineErrors.push('Only one final inspection process is allowed per route card.')
     const allLinesCompleted = form.lines.length > 0 && form.lines.every((l) => (l.status || 'Pending') === 'Completed')
     form.lines.forEach((line, i) => {
       if (!line.operationDetail.trim()) lineErrors.push(`Line ${i + 1}: Operation Detail is required`)
@@ -305,41 +309,68 @@ export default function RouteCardPage() {
         if (line.acceptedQty === '' || line.acceptedQty == null) lineErrors.push(`Line ${i + 1}: Accepted Quantity is required to mark this process as Completed`)
         if (line.rejectedQty === '' || line.rejectedQty == null) lineErrors.push(`Line ${i + 1}: Rejected Quantity is required to mark this process as Completed`)
       }
+      if (line.isFinalInspection && isCompleted && !wasCompleted) {
+        const pending = form.lines.filter((l) => !l.isFinalInspection && (l.status || 'Pending') !== 'Completed')
+        if (pending.length > 0) {
+          const names = pending.map((l) => `"${l.operationDetail || `Line ${form.lines.indexOf(l) + 1}`}"`).join(', ')
+          lineErrors.push(`Line ${i + 1}: Complete all other processes before final inspection process "${line.operationDetail}". Pending: ${names}.`)
+        }
+      }
     })
     if (lineErrors.length > 0) e.lines = lineErrors.join('; ')
     return e
   }
 
   async function assertCompletedLinesHaveSerials(
-    lines: { operationDetail: string; status?: string | null }[],
+    lines: { operationDetail: string; status?: string | null; isFinalInspection?: boolean }[],
     meta: { routeCardNo?: string | null; batchId?: string | null; workOrderBatchNumber?: string | null }
   ): Promise<string | null> {
     const completed = lines.filter((l) => (l.status || 'Pending') === 'Completed')
     if (completed.length === 0) return null
     try {
-      const params: Record<string, string> = { limit: '500' }
-      if (meta.batchId) params.batchId = meta.batchId
-      else if (meta.routeCardNo) params.routeCardNo = meta.routeCardNo
-      const res = await getInprocessInspections(params)
-      const inspections: InprocessInspection[] = Array.isArray(res?.data) ? res.data : []
-      for (const line of completed) {
-        const matching = inspections.filter((i) =>
-          i.operationDetail === line.operationDetail &&
-          (
-            (meta.batchId && i.batchId === meta.batchId) ||
-            (meta.routeCardNo && i.routeCardNo === meta.routeCardNo) ||
-            (meta.workOrderBatchNumber && i.batchNumber === meta.workOrderBatchNumber)
+      const finalCompleted = completed.filter((l) => l.isFinalInspection)
+      const inprocCompleted = completed.filter((l) => !l.isFinalInspection)
+      if (inprocCompleted.length > 0) {
+        const params: Record<string, string> = { limit: '500' }
+        if (meta.batchId) params.batchId = meta.batchId
+        else if (meta.routeCardNo) params.routeCardNo = meta.routeCardNo
+        const res = await getInprocessInspections(params)
+        const inspections: InprocessInspection[] = Array.isArray(res?.data) ? res.data : []
+        for (const line of inprocCompleted) {
+          const matching = inspections.filter((i) =>
+            i.operationDetail === line.operationDetail &&
+            (
+              (meta.batchId && i.batchId === meta.batchId) ||
+              (meta.routeCardNo && i.routeCardNo === meta.routeCardNo) ||
+              (meta.workOrderBatchNumber && i.batchNumber === meta.workOrderBatchNumber)
+            )
           )
-        )
+          const serials = new Set<string>()
+          for (const insp of matching) {
+            const readings = (insp.readings || []) as InspectionReading[]
+            for (const r of readings) {
+              if (r.serialNumber) serials.add(r.serialNumber)
+            }
+          }
+          if (serials.size < 1) {
+            return `Process "${line.operationDetail}" cannot be marked Completed. Complete in-process inspection or test at least one serial number for this process and batch first.`
+          }
+        }
+      }
+      if (finalCompleted.length > 0) {
+        if (!meta.workOrderBatchNumber) {
+          return `Process "${finalCompleted[0].operationDetail}" cannot be marked Completed. The route card has no Work Order / Batch Number to verify final inspection against.`
+        }
+        const res = await getFinalInspections({ workOrderBatchNumber: meta.workOrderBatchNumber, limit: '500' })
+        const inspections: FinalInspection[] = Array.isArray(res?.data) ? res.data : []
         const serials = new Set<string>()
-        for (const insp of matching) {
-          const readings = (insp.readings || []) as InspectionReading[]
-          for (const r of readings) {
+        for (const insp of inspections) {
+          for (const r of (insp.readings || []) as InspectionReading[]) {
             if (r.serialNumber) serials.add(r.serialNumber)
           }
         }
         if (serials.size < 1) {
-          return `Process "${line.operationDetail}" cannot be marked Completed. Complete in-process inspection or test at least one serial number for this process and batch first.`
+          return `Process "${finalCompleted[0].operationDetail}" cannot be marked Completed. Please complete final inspection and test at least one serial number for this process and batch first.`
         }
       }
       return null
@@ -375,6 +406,7 @@ function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
             acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
             rejectionRemarks: l.rejectionRemarks || '', nonConformingQty: l.nonConformingQty || '',
             nonConformingRemarks: l.nonConformingRemarks || '', originalStatus: l.status || 'Pending',
+            isFinalInspection: l.isFinalInspection === true,
           }))
         : [emptyLine()],
     })
@@ -402,6 +434,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
             acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
             rejectionRemarks: l.rejectionRemarks || '', nonConformingQty: l.nonConformingQty || '',
             nonConformingRemarks: l.nonConformingRemarks || '',
+            isFinalInspection: l.isFinalInspection === true,
           }))
         : [emptyLine()],
     })
@@ -448,9 +481,10 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         rejectionRemarks: l.rejectionRemarks || null,
         nonConformingQty: l.nonConformingQty === '' ? null : l.nonConformingQty,
         nonConformingRemarks: l.nonConformingRemarks || null,
+        isFinalInspection: l.isFinalInspection === true,
       }))
       const serialErr = await assertCompletedLinesHaveSerials(
-        lines.map((l) => ({ operationDetail: l.operationDetail || '', status: l.status })),
+        lines.map((l) => ({ operationDetail: l.operationDetail || '', status: l.status, isFinalInspection: l.isFinalInspection })),
         { routeCardNo: form.routeCardNo, batchId: form.batchId, workOrderBatchNumber: form.workOrderBatchNumber }
       )
       if (serialErr) {
@@ -507,6 +541,16 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     const status = lineForm.status || 'Pending'
     const wasCompleted = editingLine.line.status === 'Completed'
     if (status === 'Completed' && !wasCompleted) {
+      const isFinal = editingLine.line.isFinalInspection === true
+      if (isFinal) {
+        const siblings = routeCardLines.filter((l) => l.routeCardId === editingLine.routeCardId)
+        const pending = siblings.filter((l) => l.isFinalInspection !== true && (l.status || 'Pending') !== 'Completed')
+        if (pending.length > 0) {
+          const names = pending.map((l) => `"${l.operationDetail || l.sequenceNo}"`).join(', ')
+          toast.error(`Complete all other processes before final inspection process "${editingLine.line.operationDetail}". Pending: ${names}.`)
+          return
+        }
+      }
       const accRaw = lineForm.acceptedQty
       const rejRaw = lineForm.rejectedQty
       if (accRaw === '' || accRaw == null) {
@@ -519,7 +563,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       }
       const rc = routeCards.find((r) => r.id === editingLine.routeCardId)
       const serialErr = await assertCompletedLinesHaveSerials(
-        [{ operationDetail: lineForm.operationDetail || editingLine.line.operationDetail || '', status }],
+        [{ operationDetail: lineForm.operationDetail || editingLine.line.operationDetail || '', status, isFinalInspection: isFinal }],
         { routeCardNo: rc?.routeCardNo, batchId: rc?.batchId, workOrderBatchNumber: rc?.workOrderBatchNumber }
       )
       if (serialErr) {
@@ -728,7 +772,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               {form.lines.map((line, idx) => (
                 <div key={line.key} className="p-3 rounded-lg border border-border bg-background/50">
                   <div className="flex items-center justify-between mb-2">
-                    <p className="text-xs text-text-muted font-medium">Operation #{idx + 1}</p>
+                    <p className="text-xs text-text-muted font-medium">Operation #{idx + 1}{line.isFinalInspection && <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning/10 text-warning">Final Inspection</span>}</p>
                     {mode === 'view' && (
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : line.status === 'On Hold' ? 'bg-error/10 text-error' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span>
                     )}
@@ -821,6 +865,31 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                     {mode !== 'view' && (
                       <Select id={`line-status-${line.key}`} label="Status" options={statusOpts} value={line.status || 'Pending'} onChange={(e) => updateLine(line.key, 'status', e.target.value)} />
                     )}
+                    {mode !== 'view' && (
+                      <div className="col-span-2 flex items-center gap-3 py-1">
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={line.isFinalInspection}
+                            onChange={(e) => {
+                              const checked = e.target.checked
+                              setForm((prev) => ({
+                                ...prev,
+                                lines: prev.lines.map((l) => l.key === line.key
+                                  ? { ...l, isFinalInspection: checked }
+                                  : checked ? { ...l, isFinalInspection: false } : l),
+                              }))
+                            }}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-text-muted/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                        </label>
+                        <div>
+                          <span className="text-xs font-medium text-text-primary">Final Inspection Process</span>
+                          <p className="text-[11px] text-text-muted">Only one per route card — unlocks after all other processes are Completed.</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -866,6 +935,9 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                 </div>
                 <Input id="leOpMachine" label="Machine Assigned" placeholder="e.g. CNC-01" value={lineForm.machineAssigned || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineAssigned: e.target.value }))} />
                 <Select id="leOpStatus" label="Status" options={statusOpts} value={lineForm.status || 'Pending'} onChange={(e) => setLineForm((p) => ({ ...p, status: e.target.value }))} />
+                <div className="flex items-end pb-1">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${editingLine.line.isFinalInspection ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{editingLine.line.isFinalInspection ? 'Final Inspection Process' : 'Standard Process'}</span>
+                </div>
                 <Input id="leOpSetup" label="Setup Time" placeholder="e.g. 30 min" value={lineForm.setupTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, setupTime: e.target.value }))} />
                 <Input id="leOpMachTime" label="Machine Time" placeholder="e.g. 2 hours" value={lineForm.machineTime || ''} onChange={(e) => setLineForm((p) => ({ ...p, machineTime: e.target.value }))} />
               </div>
@@ -911,6 +983,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                 <div className="col-span-2"><p className="text-[11px] text-text-muted mb-1">Operation</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.operationDetail}</p></div>
                 <div><p className="text-[11px] text-text-muted mb-1">Machine</p><p className="text-sm font-medium text-text-primary">{viewingLine.line.machineAssigned || '-'}</p></div>
                 <div><p className="text-[11px] text-text-muted mb-1">Status</p><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewingLine.line.status === 'Completed' ? 'bg-success/10 text-success' : viewingLine.line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{viewingLine.line.status || 'Pending'}</span></div>
+                <div><p className="text-[11px] text-text-muted mb-1">Final Inspection</p><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewingLine.line.isFinalInspection ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{viewingLine.line.isFinalInspection ? 'Yes' : 'No'}</span></div>
                 <div className="col-span-2"><p className="text-[11px] text-text-muted mb-1">Description</p><p className="text-sm text-text-primary">{viewingLine.line.description || '-'}</p></div>
                 <div><p className="text-[11px] text-text-muted mb-1">Setup Time</p><p className="text-sm text-text-primary">{viewingLine.line.setupTime || '-'}</p></div>
                 <div><p className="text-[11px] text-text-muted mb-1">Machine Time</p><p className="text-sm text-text-primary">{viewingLine.line.machineTime || '-'}</p></div>

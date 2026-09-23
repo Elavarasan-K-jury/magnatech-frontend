@@ -32,6 +32,7 @@ interface ProcessBox {
   operationDetail: string; description: string
   ncProgram: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machine: string; alternateMachines: string[]; notes: string
   setupTime: string; machineTime: string
+  isFinalInspection: boolean
   imageUrls: string[]
   newImageFiles: NewImage[]
 }
@@ -52,6 +53,7 @@ const emptyBox = (): ProcessBox => ({
   operationDetail: '', description: '',
   ncProgram: '', fixtureUsed: '', fixtureIds: [], toolList: '', toolIds: [], machine: '', alternateMachines: [], notes: '',
   setupTime: '', machineTime: '',
+  isFinalInspection: false,
   imageUrls: [], newImageFiles: [],
 })
 
@@ -151,6 +153,7 @@ export default function ProcessDetailPage() {
       toolList: item.toolList || '', toolIds: item.toolIds || [], machine: item.machine || '', alternateMachines: item.alternateMachines || [], notes: item.notes || '',
       setupTime: item.setupTime || '',
       machineTime: item.machineTime || '',
+      isFinalInspection: item.isFinalInspection === true,
       imageUrls: item.operationImages || [], newImageFiles: [],
     }
   }
@@ -202,6 +205,7 @@ export default function ProcessDetailPage() {
           machine: box.machine || null, alternateMachines: box.alternateMachines.filter(Boolean).length > 0 ? box.alternateMachines.filter(Boolean) : null, notes: box.notes || null,
           operationImages: urls,
           setupTime: box.setupTime || null, machineTime: box.machineTime || null,
+          isFinalInspection: box.isFinalInspection,
         }
         if (box.id) {
           await updateProcessDetail(box.id, payload)
@@ -256,7 +260,7 @@ export default function ProcessDetailPage() {
     setForm((prev) => ({ ...prev, boxes: prev.boxes.filter((b) => b.key !== key) }))
   }
 
-  function updateBox(key: string, field: keyof ProcessBox, value: string | string[]) {
+  function updateBox(key: string, field: keyof ProcessBox, value: string | string[] | boolean) {
     setForm((prev) => ({
       ...prev,
       boxes: prev.boxes.map((b) => (b.key === key ? { ...b, [field]: value } : b)),
@@ -507,6 +511,23 @@ export default function ProcessDetailPage() {
                     <Input id={`box-setup-${box.key}`} label="Setup Time" placeholder="e.g. 30 min" value={box.setupTime} onChange={(e) => updateBox(box.key, 'setupTime', e.target.value)} />
                     <Input id={`box-machtime-${box.key}`} label="Machine Time" placeholder="e.g. 15 min" value={box.machineTime} onChange={(e) => updateBox(box.key, 'machineTime', e.target.value)} />
                     <Input id={`box-notes-${box.key}`} label="Notes" placeholder="Any additional notes" value={box.notes} onChange={(e) => updateBox(box.key, 'notes', e.target.value)} />
+
+                    <div className="col-span-2 flex items-center gap-3 py-1">
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={box.isFinalInspection}
+                          onChange={(e) => updateBox(box.key, 'isFinalInspection', e.target.checked)}
+                          disabled={mode === 'view'}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-text-muted/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                      </label>
+                      <div>
+                        <span className="text-xs font-medium text-text-primary">Final Inspection Process</span>
+                        <p className="text-[11px] text-text-muted">Mark this process as the final inspection step — route cards unlock it only after all other processes are Completed.</p>
+                      </div>
+                    </div>
 
                     <div className="col-span-2 space-y-1">
                       <label htmlFor={`box-images-${box.key}`} className="block text-sm font-medium text-text-primary">Operation Images</label>

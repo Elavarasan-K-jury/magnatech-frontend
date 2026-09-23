@@ -576,6 +576,7 @@ export interface ProcessDetail {
   operationImages: string[] | null
   setupTime: string | null
   machineTime: string | null
+  isFinalInspection?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -863,6 +864,7 @@ export interface RouteCardLine {
   rejectionRemarks: string | null
   nonConformingQty: string | null
   nonConformingRemarks: string | null
+  isFinalInspection?: boolean
 }
 
 export interface RouteCard {
