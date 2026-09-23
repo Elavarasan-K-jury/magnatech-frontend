@@ -19,16 +19,12 @@ import type { Competency } from '@/types'
 
 interface FormData {
   name: string
-  description: string
-  category: string
   roleId: string
   eligibility: string
   basicSkill: string
-  sortOrder: string
-  isActive: boolean
 }
 
-const emptyForm: FormData = { name: '', description: '', category: '', roleId: '', eligibility: '', basicSkill: '', sortOrder: '0', isActive: true }
+const emptyForm: FormData = { name: '', roleId: '', eligibility: '', basicSkill: '' }
 
 export default function CompetencyPage() {
   const { competencies, fetchCompetencies, addCompetency, updateCompetency, deleteCompetency } = useTrainingStore()
@@ -58,13 +54,13 @@ export default function CompetencyPage() {
     const q = search.toLowerCase().trim()
     return competencies
       .slice()
-      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.name.localeCompare(b.name))
+      .sort((a, b) => a.name.localeCompare(b.name))
       .filter(
         (c) =>
           !q ||
           c.name.toLowerCase().includes(q) ||
-          (c.description || '').toLowerCase().includes(q) ||
-          (c.category || '').toLowerCase().includes(q)
+          (c.eligibility || '').toLowerCase().includes(q) ||
+          (c.basicSkill || '').toLowerCase().includes(q)
       )
   }, [competencies, search])
 
@@ -72,7 +68,7 @@ export default function CompetencyPage() {
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function openCreate() {
-    setForm({ ...emptyForm, sortOrder: String(competencies.length + 1) })
+    setForm({ ...emptyForm })
     setErrors({})
     setEditId(null)
     setMode('create')
@@ -82,13 +78,9 @@ export default function CompetencyPage() {
   function openEdit(c: Competency) {
     setForm({
       name: c.name,
-      description: c.description || '',
-      category: c.category || '',
       roleId: c.roleId || '',
       eligibility: c.eligibility || '',
       basicSkill: c.basicSkill || '',
-      sortOrder: String(c.sortOrder ?? 0),
-      isActive: c.isActive ?? true,
     })
     setErrors({})
     setEditId(c.id)
@@ -108,15 +100,14 @@ export default function CompetencyPage() {
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
+      const existing = editId ? competencies.find((c) => c.id === editId) : null
       const payload = {
         name: form.name.trim(),
-        description: form.description.trim() || null,
-        category: form.category.trim() || null,
         roleId: form.roleId || null,
         eligibility: form.eligibility.trim() || null,
         basicSkill: form.basicSkill.trim() || null,
-        sortOrder: parseInt(form.sortOrder, 10) || 0,
-        isActive: form.isActive,
+        sortOrder: existing?.sortOrder ?? 0,
+        isActive: existing?.isActive ?? true,
       }
       if (editId) {
         await updateCompetency(editId, payload)
@@ -170,10 +161,9 @@ export default function CompetencyPage() {
             <thead>
               <tr className="text-left text-xs font-semibold text-text-muted border-b border-border">
                 <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3">Sort</th>
+                <th className="px-4 py-3">Select Role</th>
+                <th className="px-4 py-3">Eligibility</th>
+                <th className="px-4 py-3">Basic Skills</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -181,16 +171,15 @@ export default function CompetencyPage() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
                 </tr>
               )}
               {paged.map((c) => (
                 <tr key={c.id} className="border-b border-border hover:bg-sidebar-hover/40">
                   <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(c)}>{c.name}</td>
                   <td className="px-4 py-3 text-sm text-text-muted">{roleName(c.roleId)}</td>
-                  <td className="px-4 py-3 text-sm text-text-muted">{c.category || '-'}</td>
-                  <td className="px-4 py-3 text-sm text-text-muted max-w-[280px] truncate">{c.description || '-'}</td>
-                  <td className="px-4 py-3 text-sm text-text-muted">{c.sortOrder ?? 0}</td>
+                  <td className="px-4 py-3 text-sm text-text-muted max-w-[220px] truncate" title={c.eligibility || ''}>{c.eligibility || '-'}</td>
+                  <td className="px-4 py-3 text-sm text-text-muted max-w-[220px] truncate" title={c.basicSkill || ''}>{c.basicSkill || '-'}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${c.isActive ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
                       {c.isActive ? 'Active' : 'Inactive'}
@@ -233,17 +222,6 @@ export default function CompetencyPage() {
             {errors.name && <p className="text-error text-xs mt-1">{errors.name}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Description</label>
-            <textarea
-              className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary"
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              disabled={mode === 'view'}
-              placeholder="Optional description..."
-            />
-          </div>
-          <div>
             <SearchableSelect
               id="compRole"
               label="Select Role"
@@ -266,7 +244,7 @@ export default function CompetencyPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Basic Skill</label>
+            <label className="block text-sm font-medium mb-1">Basic Skills</label>
             <textarea
               className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary"
               rows={3}
@@ -275,20 +253,6 @@ export default function CompetencyPage() {
               disabled={mode === 'view'}
               placeholder="Required basic skills..."
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium mb-1">Category</label>
-              <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} disabled={mode === 'view'} placeholder="e.g. Technical" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Sort Order</label>
-              <Input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} disabled={mode === 'view'} />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="compActive" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} disabled={mode === 'view'} className="w-4 h-4" />
-            <label htmlFor="compActive" className="text-sm text-text-primary">Active</label>
           </div>
         </div>
       </SlidePanel>
