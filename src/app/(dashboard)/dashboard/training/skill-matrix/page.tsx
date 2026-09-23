@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -12,7 +12,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { Plus, Pencil, Trash2, Layers, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, Layers, X, ChevronDown, ChevronUp } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { getUsers } from '@/lib/api'
 import type { SkillMatrix, User as UserType } from '@/types'
@@ -85,6 +85,7 @@ export default function SkillMatrixPage() {
   const [skillPick, setSkillPick] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const activeSkills = useMemo(
     () => skillMatrixFields.filter((f) => f.isActive !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
@@ -283,7 +284,7 @@ export default function SkillMatrixPage() {
                   <th className="px-4 py-3">Department</th>
                   <th className="px-4 py-3">Level</th>
                   <th className="px-4 py-3">Skills</th>
-                  <th className="px-4 py-3">Skill Score</th>
+                  <th className="px-4 py-3">Average Skill Score</th>
                   <th className="px-4 py-3">Total Score</th>
                   <th className="px-4 py-3">Remarks</th>
                   <th className="px-4 py-3 text-right">Actions</th>
@@ -299,13 +300,26 @@ export default function SkillMatrixPage() {
                 )}
                 {paged.map((s) => {
                   const scores = rowScores(s)
+                  const skillEntries = Object.entries(s.data || {})
+                  const isOpen = expandedId === s.id
                   return (
-                    <tr key={s.id} className="border-b border-border hover:bg-sidebar-hover/40">
+                    <Fragment key={s.id}>
+                    <tr className="border-b border-border hover:bg-sidebar-hover/40">
                       <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
                       <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(s)}>{s.employeeName}</td>
                       <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
                       <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
-                      <td className="px-4 py-3 text-sm text-text-muted">{Object.keys(s.data || {}).length}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedId(isOpen ? null : s.id)}
+                          className="flex items-center gap-1.5 text-text-muted hover:text-text-primary transition-colors"
+                          title={isOpen ? 'Hide skills' : 'Show skills with scores'}
+                        >
+                          <span>{skillEntries.length} skill{skillEntries.length === 1 ? '' : 's'}</span>
+                          {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.skillScore}</td>
                       <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.totalScore}</td>
                       <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
@@ -316,6 +330,27 @@ export default function SkillMatrixPage() {
                         </div>
                       </td>
                     </tr>
+                    {isOpen && (
+                      <tr className="border-b border-border bg-sidebar-hover/30">
+                        <td colSpan={9} className="px-4 py-3">
+                          {skillEntries.length === 0 ? (
+                            <p className="text-xs text-text-muted">No skills recorded.</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {skillEntries.map(([skill, score]) => (
+                                <span key={skill} className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-muted px-3 py-1.5 text-xs">
+                                  <span className="font-medium text-text-primary">{skill}</span>
+                                  <span className="text-text-muted">:</span>
+                                  <span className="font-semibold text-text-primary">{score != null && score !== '' ? score : '-'}</span>
+                                  <span className="text-text-muted">/ {MAX_SCORE}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -417,7 +452,7 @@ export default function SkillMatrixPage() {
 
             <div className="flex items-center gap-4 rounded-lg border border-border bg-sidebar-hover/40 px-3 py-2 mt-2">
               <div className="text-sm">
-                <span className="text-text-muted">Skill Score: </span>
+                <span className="text-text-muted">Average Skill Score: </span>
                 <span className="font-semibold text-text-primary">{skillScore}</span>
               </div>
               <div className="text-sm">
@@ -425,7 +460,7 @@ export default function SkillMatrixPage() {
                 <span className="font-semibold text-text-primary">{totalScore}</span>
               </div>
               <div className="text-xs text-text-muted ml-auto">
-                Skill Score = average · Total Score = sum
+                Average Skill Score = average · Total Score = sum
               </div>
             </div>
             <p className="text-xs text-text-muted">Note: Maximum score per skill is {MAX_SCORE}.</p>
