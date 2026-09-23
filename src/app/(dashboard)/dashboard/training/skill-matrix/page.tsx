@@ -12,7 +12,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { Plus, Pencil, Trash2, Layers, X, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Pencil, Trash2, Layers, X, ChevronDown } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { getUsers } from '@/lib/api'
 import type { SkillMatrix, User as UserType } from '@/types'
@@ -279,6 +279,7 @@ export default function SkillMatrixPage() {
             <table className="w-full">
               <thead>
                 <tr className="text-left text-xs font-semibold text-text-muted border-b border-border">
+                  <th className="px-4 py-3 w-8"></th>
                   <th className="px-4 py-3">Employee Code</th>
                   <th className="px-4 py-3">Employee Name</th>
                   <th className="px-4 py-3">Department</th>
@@ -293,7 +294,7 @@ export default function SkillMatrixPage() {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-text-muted">
+                    <td colSpan={10} className="px-4 py-8 text-center text-sm text-text-muted">
                       No skill matrices yet. Click &quot;New Skill Matrix&quot; to create one.
                     </td>
                   </tr>
@@ -304,52 +305,67 @@ export default function SkillMatrixPage() {
                   const isOpen = expandedId === s.id
                   return (
                     <Fragment key={s.id}>
-                    <tr className="border-b border-border hover:bg-sidebar-hover/40">
-                      <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(s)}>{s.employeeName}</td>
-                      <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
-                      <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
-                      <td className="px-4 py-3 text-sm">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedId(isOpen ? null : s.id)}
-                          className="flex items-center gap-1.5 text-text-muted hover:text-text-primary transition-colors"
-                          title={isOpen ? 'Hide skills' : 'Show skills with scores'}
-                        >
-                          <span>{skillEntries.length} skill{skillEntries.length === 1 ? '' : 's'}</span>
-                          {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.skillScore}</td>
-                      <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.totalScore}</td>
-                      <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
-                          <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
-                        </div>
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr className="border-b border-border bg-sidebar-hover/30">
-                        <td colSpan={9} className="px-4 py-3">
-                          {skillEntries.length === 0 ? (
-                            <p className="text-xs text-text-muted">No skills recorded.</p>
-                          ) : (
-                            <div className="flex flex-wrap gap-2">
-                              {skillEntries.map(([skill, score]) => (
-                                <span key={skill} className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-muted px-3 py-1.5 text-xs">
-                                  <span className="font-medium text-text-primary">{skill}</span>
-                                  <span className="text-text-muted">:</span>
-                                  <span className="font-semibold text-text-primary">{score != null && score !== '' ? score : '-'}</span>
-                                  <span className="text-text-muted">/ {MAX_SCORE}</span>
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                      <tr
+                        onClick={() => setExpandedId(isOpen ? null : s.id)}
+                        className={`border-b border-border transition-colors cursor-pointer ${isOpen ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`}
+                      >
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setExpandedId(isOpen ? null : s.id) }}
+                            className="p-1 text-text-muted hover:text-primary rounded"
+                            title={isOpen ? 'Hide skills' : 'Show skills with scores'}
+                          >
+                            <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
+                        <td className="px-4 py-3 text-sm font-medium text-text-primary" onClick={(e) => { e.stopPropagation(); openView(s) }}>{s.employeeName}</td>
+                        <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
+                        <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
+                        <td className="px-4 py-3 text-sm">
+                          <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium">
+                            {skillEntries.length} skill{skillEntries.length === 1 ? '' : 's'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.skillScore}</td>
+                        <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.totalScore}</td>
+                        <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
+                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
+                            <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                          </div>
                         </td>
                       </tr>
-                    )}
+                      {isOpen && (
+                        <tr>
+                          <td colSpan={10} className="px-6 py-3 bg-surface-muted">
+                            {skillEntries.length === 0 ? (
+                              <p className="text-xs text-text-muted py-1">No skills recorded.</p>
+                            ) : (
+                              <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
+                                <thead>
+                                  <tr className="border-b border-border bg-surface">
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Skill</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Score</th>
+                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Max</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                  {skillEntries.map(([skill, score]) => (
+                                    <tr key={skill} className="hover:bg-sidebar-hover transition-colors">
+                                      <td className="px-3 py-2 text-text-primary font-medium">{skill}</td>
+                                      <td className="px-3 py-2 text-text-primary">{score != null && score !== '' ? score : '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{MAX_SCORE}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </td>
+                        </tr>
+                      )}
                     </Fragment>
                   )
                 })}
