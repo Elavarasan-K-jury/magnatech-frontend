@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -67,6 +67,7 @@ export default function InprocessInspectionPage() {
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   interface Row {
     key: string
@@ -298,6 +299,7 @@ export default function InprocessInspectionPage() {
   }
 
   async function handleSave(statusFlag: 'Draft' | 'Completed') {
+    if (savingRef.current) return
     const err = validateFor(statusFlag)
     if (err) { setFormError(err); return }
     const lines = readings
@@ -313,6 +315,7 @@ export default function InprocessInspectionPage() {
       revision: form.revision || null,
       status: statusFlag, lines,
     }
+    savingRef.current = true
     setSaving(true)
     try {
       if (editId) {
@@ -320,21 +323,27 @@ export default function InprocessInspectionPage() {
       } else {
         await addInprocessInspection(payload)
       }
+      toast.success(statusFlag === 'Completed' ? 'Inspection completed' : 'Draft saved')
       setShowForm(false)
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection. Please try again.')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!deleteId || savingRef.current) return
+    savingRef.current = true
     try {
       await deleteInprocessInspection(deleteId)
+      toast.success('Inspection deleted')
       setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    } finally {
+      savingRef.current = false
     }
   }
 

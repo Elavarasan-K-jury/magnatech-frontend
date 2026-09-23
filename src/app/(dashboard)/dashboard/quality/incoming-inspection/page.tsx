@@ -142,7 +142,7 @@ export default function IncomingInspectionPage() {
     const n = norm(partNo)
     if (!n) return []
     return qualityPlans
-      .filter((q) => norm(q.productPartNo) === n)
+      .filter((q) => norm(q.productPartNo) === n && q.finalInspection !== true)
       .map((q) => ({ value: q.planId, label: `${q.planId} - ${q.productPartNo}${q.processName ? ` - ${q.processName}` : ''}` }))
   }, [qualityPlans])
   const qpOpts = useMemo(() => qpOptsFor(form.partNumber), [qpOptsFor, form.partNumber])
@@ -175,6 +175,7 @@ export default function IncomingInspectionPage() {
     const e: Errors = {}
     if (!form.inspectionNo.trim()) e.inspectionNo = 'Inspection No is required'
     if (!form.date.trim()) e.date = 'Date is required'
+    if (!form.supplierName.trim()) e.supplierName = 'Supplier Name is required'
     if (!form.partNumber.trim()) e.partNumber = 'Part Number is required'
     if (!form.quantityInspected.trim()) e.quantityInspected = 'Quantity Inspected is required'
     return e
@@ -252,6 +253,7 @@ function openView(item: typeof incomingInspections[0]) {
   }
 
   async function handleSave() {
+    if (savingRef.current) return
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
@@ -279,6 +281,7 @@ function openView(item: typeof incomingInspections[0]) {
       rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
       result: form.result, lines,
     }
+    savingRef.current = true
     setSaving(true)
     try {
       if (editId) {
@@ -291,6 +294,7 @@ function openView(item: typeof incomingInspections[0]) {
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -316,7 +320,7 @@ function openView(item: typeof incomingInspections[0]) {
 
   function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
     const partNo = line.partNumber || ''
-    const matches = qualityPlans.filter((q) => norm(q.productPartNo) === norm(partNo))
+    const matches = qualityPlans.filter((q) => norm(q.productPartNo) === norm(partNo) && q.finalInspection !== true)
     setInspectTarget({ inward, line })
     setInspectForm({
       inspectionNo: nextInspectionNo(),

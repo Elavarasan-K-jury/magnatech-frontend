@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -65,9 +65,13 @@ export default function FinalInspectionPage() {
   const [serialError, setSerialError] = useState('')
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
-  const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => o.label.includes(form.partNumber)) : batchOpts, [batchOpts, form.partNumber])
+  const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => {
+    const b = batches.find((x) => x.batchNumber === o.value)
+    return !b?.productNo || b.productNo === form.partNumber
+  }) : batchOpts, [batchOpts, batches, form.partNumber])
   const productOpts = useMemo(
     () => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
     [products]
@@ -76,6 +80,7 @@ export default function FinalInspectionPage() {
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
+      if (q.finalInspection !== true) continue
       if (selectedProductNo && norm(q.productPartNo) !== norm(selectedProductNo)) continue
       if (!q.processId || seen.has(q.processId)) continue
       seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
@@ -257,6 +262,7 @@ export default function FinalInspectionPage() {
       inspectedBy: authName,
       customerName: (prod as any)?.sourceCustomer || '', orderNumber: (prod as any)?.sourceOrderNumber || '',
       workOrderId: batch?.workOrderId || '',
+      revision: batch?.revision || '',
     })
     setErrors({})
     setReadings([])
@@ -346,6 +352,7 @@ export default function FinalInspectionPage() {
   }
 
   async function handleSave(statusFlag: 'Draft' | 'Completed') {
+    if (savingRef.current) return
     const err = validateFor(statusFlag)
     if (err) { setFormError(err); return }
     const lines = readings
@@ -360,6 +367,7 @@ export default function FinalInspectionPage() {
       revision: form.revision || null,
       status: statusFlag, lines,
     }
+    savingRef.current = true
     setSaving(true)
     try {
       if (editId) {
@@ -367,21 +375,27 @@ export default function FinalInspectionPage() {
       } else {
         await addFinalInspection(payload)
       }
+      toast.success(statusFlag === 'Completed' ? 'Final inspection completed' : 'Draft saved')
       setShowForm(false)
     } catch (e: any) {
       toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection. Please try again.')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!deleteId || savingRef.current) return
+    savingRef.current = true
     try {
       await deleteFinalInspection(deleteId)
+      toast.success('Inspection deleted')
       setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    } finally {
+      savingRef.current = false
     }
   }
 
