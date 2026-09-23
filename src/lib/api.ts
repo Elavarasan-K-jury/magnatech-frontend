@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, Company } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -2060,6 +2060,48 @@ export async function deleteExternalTraining(id: string) {
   await api.delete(`/training/external-trainings/${id}`)
 }
 
+/* ─────────── TRAINING - SKILL MATRIX ─────────── */
+
+export async function getSkillMatrices(params?: Record<string, string>) {
+  const { data } = await api.get('/training/skill-matrices', { params })
+  return data as ApiResponse<SkillMatrix[]>
+}
+
+export async function createSkillMatrix(payload: Partial<SkillMatrix>) {
+  const { data } = await api.post('/training/skill-matrices', payload)
+  return data.data as SkillMatrix
+}
+
+export async function updateSkillMatrix(id: string, payload: Partial<SkillMatrix>) {
+  const { data } = await api.put(`/training/skill-matrices/${id}`, payload)
+  return data.data as SkillMatrix
+}
+
+export async function deleteSkillMatrix(id: string) {
+  await api.delete(`/training/skill-matrices/${id}`)
+}
+
+/* ─────────── TRAINING - COMPETENCY ─────────── */
+
+export async function getCompetencies(params?: Record<string, string>) {
+  const { data } = await api.get('/training/competencies', { params })
+  return data as ApiResponse<Competency[]>
+}
+
+export async function createCompetency(payload: Partial<Competency>) {
+  const { data } = await api.post('/training/competencies', payload)
+  return data.data as Competency
+}
+
+export async function updateCompetency(id: string, payload: Partial<Competency>) {
+  const { data } = await api.put(`/training/competencies/${id}`, payload)
+  return data.data as Competency
+}
+
+export async function deleteCompetency(id: string) {
+  await api.delete(`/training/competencies/${id}`)
+}
+
 /* ─────────── NOTIFICATIONS ─────────── */
 
 export async function getNotificationSmtpConfig() {
@@ -2110,6 +2152,27 @@ export async function getCompany() {
 export async function updateCompany(payload: Partial<Company>) {
   const { data } = await api.put('/settings/company', payload)
   return data.data as Company
+}
+
+/* ─────────── SETTINGS - SKILL MATRIX FIELDS ─────────── */
+
+export async function getSkillMatrixFields(params?: Record<string, string>) {
+  const { data } = await api.get('/settings/skill-matrix-fields', { params })
+  return data as ApiResponse<SkillMatrixField[]>
+}
+
+export async function createSkillMatrixField(payload: Partial<SkillMatrixField>) {
+  const { data } = await api.post('/settings/skill-matrix-fields', payload)
+  return data.data as SkillMatrixField
+}
+
+export async function updateSkillMatrixField(id: string, payload: Partial<SkillMatrixField>) {
+  const { data } = await api.put(`/settings/skill-matrix-fields/${id}`, payload)
+  return data.data as SkillMatrixField
+}
+
+export async function deleteSkillMatrixField(id: string) {
+  await api.delete(`/settings/skill-matrix-fields/${id}`)
 }
 
 export async function checkDependencies(service: string, model: string, id: string) {

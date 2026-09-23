@@ -4,6 +4,7 @@ export interface User {
   firstName: string
   lastName: string
   employeeCode: string | null
+  level?: string | null
   departmentId: string
   department?: { id: string; name: string; slug: string }
   roleId: string
@@ -1928,6 +1929,40 @@ export interface Company {
   gstNumber: string | null
   email: string | null
   phone: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SkillMatrixField {
+  id: string
+  name: string
+  fieldType: 'number' | 'text'
+  sortOrder: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SkillMatrix {
+  id: string
+  employeeId: string
+  employeeCode: string | null
+  employeeName: string
+  department: string | null
+  level: string | null
+  data: Record<string, string | number>
+  remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Competency {
+  id: string
+  name: string
+  description: string | null
+  category: string | null
+  sortOrder: number
+  isActive: boolean
   createdAt: string
   updatedAt: string
 }

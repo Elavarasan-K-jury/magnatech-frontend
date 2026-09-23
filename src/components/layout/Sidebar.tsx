@@ -93,6 +93,8 @@ const trainingItems = [
   { href: '/dashboard/training/items', label: 'Training Items', icon: FileText, modulePrefix: 'TRAINING_ITEM', featureKey: 'training_items' },
   { href: '/dashboard/training/plans', label: 'Training Plans', icon: ClipboardList, modulePrefix: 'TRAINING_PLAN', featureKey: 'training_plans' },
   { href: '/dashboard/training/assignments', label: 'Assign Training', icon: Users, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'training_assignments' },
+  { href: '/dashboard/training/skill-matrix', label: 'Skill Matrix', icon: Layers, modulePrefix: 'TRAINING_SKILL_MATRIX', featureKey: 'skill_matrix' },
+  { href: '/dashboard/training/competency', label: 'Competency', icon: CheckCircle2, modulePrefix: 'TRAINING_COMPETENCY', featureKey: 'competency' },
   { href: '/dashboard/training/external-training', label: 'External Training', icon: GraduationCap, modulePrefix: 'TRAINING_EXTERNAL', featureKey: 'training_external' },
 ]
 
@@ -103,6 +105,7 @@ const settingsItems = [
   { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },
   { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT', featureKey: '' },
   { href: '/dashboard/settings/machine-type', label: 'Machine Types', icon: Settings, modulePrefix: 'SETTINGS_MACHINE_TYPE', featureKey: '' },
+  { href: '/dashboard/settings/skill-matrix-field', label: 'Skill Matrix Fields', icon: Layers, modulePrefix: 'SETTINGS_SKILL_MATRIX_FIELD', featureKey: 'skill_matrix_fields' },
   { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'MATERIAL_PO', featureKey: '' },
   { href: '/dashboard/settings/notification', label: 'Notifications', icon: Mail, modulePrefix: 'SETTINGS_NOTIFICATION', featureKey: '' },
 ]

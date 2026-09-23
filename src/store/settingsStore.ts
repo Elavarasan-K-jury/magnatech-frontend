@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SupplierScope, CustomerSegment, NameConfiguration, MachineType } from '@/types'
+import type { SupplierScope, CustomerSegment, NameConfiguration, MachineType, SkillMatrixField } from '@/types'
 import * as api from '@/lib/api'
 
 interface SettingsStore {
@@ -7,6 +7,7 @@ interface SettingsStore {
   customerSegments: CustomerSegment[]
   nameConfigurations: NameConfiguration[]
   machineTypes: MachineType[]
+  skillMatrixFields: SkillMatrixField[]
   loading: boolean
 
   fetchSupplierScopes: (params?: Record<string, string>) => Promise<void>
@@ -24,6 +25,11 @@ interface SettingsStore {
   updateMachineType: (id: string, data: Partial<MachineType>) => Promise<void>
   deleteMachineType: (id: string) => Promise<void>
 
+  fetchSkillMatrixFields: (params?: Record<string, string>) => Promise<void>
+  addSkillMatrixField: (data: Partial<SkillMatrixField>) => Promise<SkillMatrixField>
+  updateSkillMatrixField: (id: string, data: Partial<SkillMatrixField>) => Promise<void>
+  deleteSkillMatrixField: (id: string) => Promise<void>
+
   fetchNameConfigurations: () => Promise<void>
   updateNameConfigurations: (configurations: { key: string; displayName: string }[]) => Promise<void>
   resetNameConfigurations: () => Promise<void>
@@ -34,6 +40,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   customerSegments: [],
   nameConfigurations: [],
   machineTypes: [],
+  skillMatrixFields: [],
   loading: false,
 
   fetchSupplierScopes: async (params) => {
@@ -101,5 +108,23 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   resetNameConfigurations: async () => {
     const records = await api.resetNameConfigurations()
     set({ nameConfigurations: records })
+  },
+
+  fetchSkillMatrixFields: async (params) => {
+    const res = await api.getSkillMatrixFields(params)
+    set({ skillMatrixFields: res.data as SkillMatrixField[] })
+  },
+  addSkillMatrixField: async (data) => {
+    const record = await api.createSkillMatrixField(data)
+    set((s) => ({ skillMatrixFields: [...s.skillMatrixFields, record] }))
+    return record
+  },
+  updateSkillMatrixField: async (id, data) => {
+    const record = await api.updateSkillMatrixField(id, data)
+    set((s) => ({ skillMatrixFields: s.skillMatrixFields.map((x) => (x.id === id ? record : x)) }))
+  },
+  deleteSkillMatrixField: async (id) => {
+    await api.deleteSkillMatrixField(id)
+    set((s) => ({ skillMatrixFields: s.skillMatrixFields.filter((x) => x.id !== id) }))
   },
 }))

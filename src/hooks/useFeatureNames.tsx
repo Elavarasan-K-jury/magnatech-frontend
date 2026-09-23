@@ -66,6 +66,9 @@ const DEFAULT_NAMES: Record<string, string> = {
   storage_configuration: 'Storage Configuration',
   training_categories: 'Categories',
   training_external: 'External Training',
+  skill_matrix: 'Skill Matrix',
+  competency: 'Competency',
+  skill_matrix_fields: 'Skill Matrix Fields',
 }
 
 interface FeatureNamesContextValue {

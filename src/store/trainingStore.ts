@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingStats, ExternalTraining } from '@/types'
+import type { TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingStats, ExternalTraining, SkillMatrix, Competency } from '@/types'
 import * as api from '@/lib/api'
 
 interface TrainingStore {
@@ -8,6 +8,8 @@ interface TrainingStore {
   plans: TrainingPlan[]
   assignments: TrainingAssignment[]
   externalTrainings: ExternalTraining[]
+  skillMatrices: SkillMatrix[]
+  competencies: Competency[]
   stats: TrainingStats | null
   loading: boolean
 
@@ -16,6 +18,8 @@ interface TrainingStore {
   fetchPlans: (params?: Record<string, string>) => Promise<void>
   fetchAssignments: (params?: Record<string, string>) => Promise<void>
   fetchExternalTrainings: (params?: Record<string, string>) => Promise<void>
+  fetchSkillMatrices: (params?: Record<string, string>) => Promise<void>
+  fetchCompetencies: (params?: Record<string, string>) => Promise<void>
   fetchStats: (params?: Record<string, string>) => Promise<void>
 
   addCategory: (data: Partial<TrainingCategory>) => Promise<TrainingCategory>
@@ -37,6 +41,14 @@ interface TrainingStore {
   addExternalTraining: (data: Partial<ExternalTraining>) => Promise<ExternalTraining>
   updateExternalTraining: (id: string, data: Partial<ExternalTraining>) => Promise<void>
   deleteExternalTraining: (id: string) => Promise<void>
+
+  addSkillMatrix: (data: Partial<SkillMatrix>) => Promise<SkillMatrix>
+  updateSkillMatrix: (id: string, data: Partial<SkillMatrix>) => Promise<void>
+  deleteSkillMatrix: (id: string) => Promise<void>
+
+  addCompetency: (data: Partial<Competency>) => Promise<Competency>
+  updateCompetency: (id: string, data: Partial<Competency>) => Promise<void>
+  deleteCompetency: (id: string) => Promise<void>
 }
 
 export const useTrainingStore = create<TrainingStore>((set) => ({
@@ -45,6 +57,8 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   plans: [],
   assignments: [],
   externalTrainings: [],
+  skillMatrices: [],
+  competencies: [],
   stats: null,
   loading: false,
 
@@ -141,5 +155,41 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   deleteExternalTraining: async (id) => {
     await api.deleteExternalTraining(id)
     set((s) => ({ externalTrainings: s.externalTrainings.filter((e) => e.id !== id) }))
+  },
+
+  fetchSkillMatrices: async (params) => {
+    const res = await api.getSkillMatrices(params)
+    set({ skillMatrices: (res.data || []) as SkillMatrix[] })
+  },
+  addSkillMatrix: async (data) => {
+    const record = await api.createSkillMatrix(data)
+    set((s) => ({ skillMatrices: [record, ...s.skillMatrices] }))
+    return record
+  },
+  updateSkillMatrix: async (id, data) => {
+    const record = await api.updateSkillMatrix(id, data)
+    set((s) => ({ skillMatrices: s.skillMatrices.map((x) => (x.id === id ? record : x)) }))
+  },
+  deleteSkillMatrix: async (id) => {
+    await api.deleteSkillMatrix(id)
+    set((s) => ({ skillMatrices: s.skillMatrices.filter((x) => x.id !== id) }))
+  },
+
+  fetchCompetencies: async (params) => {
+    const res = await api.getCompetencies(params)
+    set({ competencies: (res.data || []) as Competency[] })
+  },
+  addCompetency: async (data) => {
+    const record = await api.createCompetency(data)
+    set((s) => ({ competencies: [...s.competencies, record] }))
+    return record
+  },
+  updateCompetency: async (id, data) => {
+    const record = await api.updateCompetency(id, data)
+    set((s) => ({ competencies: s.competencies.map((x) => (x.id === id ? record : x)) }))
+  },
+  deleteCompetency: async (id) => {
+    await api.deleteCompetency(id)
+    set((s) => ({ competencies: s.competencies.filter((x) => x.id !== id) }))
   },
 }))
