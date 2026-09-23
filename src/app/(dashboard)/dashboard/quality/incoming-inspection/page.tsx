@@ -362,18 +362,6 @@ function openView(item: typeof incomingInspections[0]) {
     })
   }
 
-  function openCreate() {
-    setForm({ ...emptyForm, inspectionNo: nextInspectionNo(), date: new Date().toISOString().slice(0, 10), inspectedBy: authName })
-    setReadings([])
-    setSerialInput('')
-    setSerialError('')
-    setFormError('')
-    setErrors({})
-    setEditId(null)
-    setMode('create')
-    setShowForm(true)
-  }
-
   async function saveInspect() {
     if (!inspectTarget) return
     const { inward, line } = inspectTarget
@@ -511,10 +499,7 @@ function openView(item: typeof incomingInspections[0]) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-text-primary">{getName('incoming_inspection')}</h1>
-                <Button size="sm" onClick={openCreate}><Plus className="w-3.5 h-3.5 mr-1" />New Inspection</Button>
-              </div>
+              <h1 className="text-lg font-bold text-text-primary">{getName('incoming_inspection')}</h1>
               <p className="text-sm text-text-muted mt-0.5">Inspect incoming material before accepting into stock</p>
             </div>
           </div>
