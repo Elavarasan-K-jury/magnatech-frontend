@@ -23,10 +23,11 @@ import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { RouteCard, RouteCardLine } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
-import { updateRouteCardLine } from '@/lib/api'
+import { updateRouteCardLine, getInprocessInspections } from '@/lib/api'
+import type { InprocessInspection, InspectionReading } from '@/types'
 
 interface LineForm {
-  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string
+  id: string; key: string; processId: string; sequenceNo: number; operationDetail: string; description: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machineAssigned: string; alternateMachines: string[]; setupTime: string; machineTime: string; ncProgram: string; operationImages: string[]; status: string; acceptedQty: string; rejectedQty: string; rejectionRemarks: string; nonConformingQty: string; nonConformingRemarks: string; originalStatus?: string
 }
 
 interface FormData {
@@ -287,6 +288,7 @@ export default function RouteCardPage() {
       }
     }
     const lineErrors: string[] = []
+    const allLinesCompleted = form.lines.length > 0 && form.lines.every((l) => (l.status || 'Pending') === 'Completed')
     form.lines.forEach((line, i) => {
       if (!line.operationDetail.trim()) lineErrors.push(`Line ${i + 1}: Operation Detail is required`)
       const acc = Number(line.acceptedQty)
@@ -297,9 +299,53 @@ export default function RouteCardPage() {
       if (rej > 0 && !line.rejectionRemarks.trim()) lineErrors.push(`Line ${i + 1}: Rejection Remarks is required when Rejected Quantity is more than 0`)
       if (line.nonConformingQty !== '' && (Number.isNaN(nonConf) || nonConf < 0)) lineErrors.push(`Line ${i + 1}: Non-Conforming Quantity must be a non-negative number`)
       if (nonConf > 0 && !line.nonConformingRemarks.trim()) lineErrors.push(`Line ${i + 1}: Non-Conforming Remarks is required when Non-Conforming Quantity is more than 0`)
+      const isCompleted = (line.status || 'Pending') === 'Completed'
+      const wasCompleted = line.originalStatus === 'Completed'
+      if (isCompleted && (!wasCompleted || allLinesCompleted)) {
+        if (line.acceptedQty === '' || line.acceptedQty == null) lineErrors.push(`Line ${i + 1}: Accepted Quantity is required to mark this process as Completed`)
+        if (line.rejectedQty === '' || line.rejectedQty == null) lineErrors.push(`Line ${i + 1}: Rejected Quantity is required to mark this process as Completed`)
+      }
     })
     if (lineErrors.length > 0) e.lines = lineErrors.join('; ')
     return e
+  }
+
+  async function assertCompletedLinesHaveSerials(
+    lines: { operationDetail: string; status?: string | null }[],
+    meta: { routeCardNo?: string | null; batchId?: string | null; workOrderBatchNumber?: string | null }
+  ): Promise<string | null> {
+    const completed = lines.filter((l) => (l.status || 'Pending') === 'Completed')
+    if (completed.length === 0) return null
+    try {
+      const params: Record<string, string> = { limit: '500' }
+      if (meta.batchId) params.batchId = meta.batchId
+      else if (meta.routeCardNo) params.routeCardNo = meta.routeCardNo
+      const res = await getInprocessInspections(params)
+      const inspections: InprocessInspection[] = Array.isArray(res?.data) ? res.data : []
+      for (const line of completed) {
+        const matching = inspections.filter((i) =>
+          i.operationDetail === line.operationDetail &&
+          (
+            (meta.batchId && i.batchId === meta.batchId) ||
+            (meta.routeCardNo && i.routeCardNo === meta.routeCardNo) ||
+            (meta.workOrderBatchNumber && i.batchNumber === meta.workOrderBatchNumber)
+          )
+        )
+        const serials = new Set<string>()
+        for (const insp of matching) {
+          const readings = (insp.readings || []) as InspectionReading[]
+          for (const r of readings) {
+            if (r.serialNumber) serials.add(r.serialNumber)
+          }
+        }
+        if (serials.size < 1) {
+          return `Process "${line.operationDetail}" cannot be marked Completed. Complete in-process inspection or test at least one serial number for this process and batch first.`
+        }
+      }
+      return null
+    } catch {
+      return null
+    }
   }
 
   function openCreate() {
@@ -328,7 +374,7 @@ function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
             operationImages: l.operationImages || [], status: l.status || 'Pending',
             acceptedQty: l.acceptedQty || '', rejectedQty: l.rejectedQty || '',
             rejectionRemarks: l.rejectionRemarks || '', nonConformingQty: l.nonConformingQty || '',
-            nonConformingRemarks: l.nonConformingRemarks || '',
+            nonConformingRemarks: l.nonConformingRemarks || '', originalStatus: l.status || 'Pending',
           }))
         : [emptyLine()],
     })
@@ -397,12 +443,20 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         ncProgram: l.ncProgram || null,
         operationImages: l.operationImages.length > 0 ? l.operationImages : null,
         status: l.status || 'Pending',
-        acceptedQty: l.acceptedQty || null,
-        rejectedQty: l.rejectedQty || null,
+        acceptedQty: l.acceptedQty === '' ? null : l.acceptedQty,
+        rejectedQty: l.rejectedQty === '' ? null : l.rejectedQty,
         rejectionRemarks: l.rejectionRemarks || null,
-        nonConformingQty: l.nonConformingQty || null,
+        nonConformingQty: l.nonConformingQty === '' ? null : l.nonConformingQty,
         nonConformingRemarks: l.nonConformingRemarks || null,
       }))
+      const serialErr = await assertCompletedLinesHaveSerials(
+        lines.map((l) => ({ operationDetail: l.operationDetail || '', status: l.status })),
+        { routeCardNo: form.routeCardNo, batchId: form.batchId, workOrderBatchNumber: form.workOrderBatchNumber }
+      )
+      if (serialErr) {
+        toast.error(serialErr)
+        return
+      }
       if (editId) {
         await updateRouteCard(editId, { header, lines })
       } else {
@@ -450,6 +504,29 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
 
   async function handleLineSave() {
     if (!editingLine) return
+    const status = lineForm.status || 'Pending'
+    const wasCompleted = editingLine.line.status === 'Completed'
+    if (status === 'Completed' && !wasCompleted) {
+      const accRaw = lineForm.acceptedQty
+      const rejRaw = lineForm.rejectedQty
+      if (accRaw === '' || accRaw == null) {
+        toast.error('Accepted Quantity is required to mark this process as Completed')
+        return
+      }
+      if (rejRaw === '' || rejRaw == null) {
+        toast.error('Rejected Quantity is required to mark this process as Completed')
+        return
+      }
+      const rc = routeCards.find((r) => r.id === editingLine.routeCardId)
+      const serialErr = await assertCompletedLinesHaveSerials(
+        [{ operationDetail: lineForm.operationDetail || editingLine.line.operationDetail || '', status }],
+        { routeCardNo: rc?.routeCardNo, batchId: rc?.batchId, workOrderBatchNumber: rc?.workOrderBatchNumber }
+      )
+      if (serialErr) {
+        toast.error(serialErr)
+        return
+      }
+    }
     setLineSaving(true)
     try {
       await updateRouteCardLine(editingLine.routeCardId, editingLine.line.id, lineForm)
