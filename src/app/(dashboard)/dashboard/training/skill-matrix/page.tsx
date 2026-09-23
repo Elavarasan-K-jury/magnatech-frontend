@@ -12,7 +12,7 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { Plus, Pencil, Trash2, Layers, X, ChevronDown } from 'lucide-react'
+import { Plus, Pencil, Trash2, Layers, X, ChevronDown, Eye } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { getUsers } from '@/lib/api'
 import type { SkillMatrix, User as UserType } from '@/types'
@@ -340,7 +340,8 @@ export default function SkillMatrixPage() {
                         <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
                         <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
-                            <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
+                            <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
+                            <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
                             <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
                           </div>
                         </td>
