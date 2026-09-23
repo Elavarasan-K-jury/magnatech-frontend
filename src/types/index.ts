@@ -1950,6 +1950,7 @@ export interface SkillMatrix {
   employeeName: string
   department: string | null
   level: string | null
+  role: string | null
   data: Record<string, string | number>
   remarks: string | null
   createdAt: string

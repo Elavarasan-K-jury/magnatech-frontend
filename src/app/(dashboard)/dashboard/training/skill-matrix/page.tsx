@@ -30,11 +30,12 @@ interface FormData {
   employeeName: string
   department: string
   level: string
+  role: string
   skills: SkillRow[]
   remarks: string
 }
 
-const emptyForm: FormData = { employeeId: '', employeeCode: '', employeeName: '', department: '', level: '', skills: [], remarks: '' }
+const emptyForm: FormData = { employeeId: '', employeeCode: '', employeeName: '', department: '', level: '', role: '', skills: [], remarks: '' }
 
 function calcScores(skills: SkillRow[]) {
   const scores = skills
@@ -126,9 +127,10 @@ export default function SkillMatrixPage() {
         employeeName: name,
         department: u.department?.name || '',
         level: u.level || '',
+        role: u.role?.name || '',
       }))
     } else {
-      setForm((prev) => ({ ...prev, employeeId: '', employeeCode: '', employeeName: '', department: '', level: '' }))
+      setForm((prev) => ({ ...prev, employeeId: '', employeeCode: '', employeeName: '', department: '', level: '', role: '' }))
     }
     if (errors.employeeId) setErrors((prev) => { const n = { ...prev }; delete n.employeeId; return n })
   }
@@ -173,12 +175,14 @@ export default function SkillMatrixPage() {
       skill,
       score: score != null && score !== '' ? String(score) : '',
     }))
+    const u = users.find((x) => x.id === item.employeeId)
     setForm({
       employeeId: item.employeeId,
-      employeeCode: item.employeeCode || '',
+      employeeCode: u?.employeeCode || item.employeeCode || '',
       employeeName: item.employeeName,
-      department: item.department || '',
-      level: item.level || '',
+      department: u?.department?.name || item.department || '',
+      level: u?.level || item.level || '',
+      role: u?.role?.name || item.role || '',
       skills,
       remarks: item.remarks || '',
     })
@@ -215,6 +219,7 @@ export default function SkillMatrixPage() {
         employeeName: form.employeeName.trim(),
         department: form.department || null,
         level: form.level || null,
+        role: form.role || null,
         data,
         remarks: form.remarks.trim() || null,
       } as any
@@ -283,6 +288,7 @@ export default function SkillMatrixPage() {
                   <th className="px-4 py-3">Employee Code</th>
                   <th className="px-4 py-3">Employee Name</th>
                   <th className="px-4 py-3">Department</th>
+                  <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Level</th>
                   <th className="px-4 py-3">Skills</th>
                   <th className="px-4 py-3">Average Skill Score</th>
@@ -294,7 +300,7 @@ export default function SkillMatrixPage() {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-4 py-8 text-center text-sm text-text-muted">
+                    <td colSpan={11} className="px-4 py-8 text-center text-sm text-text-muted">
                       No skill matrices yet. Click &quot;New Skill Matrix&quot; to create one.
                     </td>
                   </tr>
@@ -322,6 +328,7 @@ export default function SkillMatrixPage() {
                         <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
                         <td className="px-4 py-3 text-sm font-medium text-text-primary" onClick={(e) => { e.stopPropagation(); openView(s) }}>{s.employeeName}</td>
                         <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
+                        <td className="px-4 py-3 text-sm text-text-muted">{s.role || '-'}</td>
                         <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
                         <td className="px-4 py-3 text-sm">
                           <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium">
@@ -340,7 +347,7 @@ export default function SkillMatrixPage() {
                       </tr>
                       {isOpen && (
                         <tr>
-                          <td colSpan={10} className="px-6 py-3 bg-surface-muted">
+                          <td colSpan={11} className="px-6 py-3 bg-surface-muted">
                             {skillEntries.length === 0 ? (
                               <p className="text-xs text-text-muted py-1">No skills recorded.</p>
                             ) : (
@@ -405,8 +412,9 @@ export default function SkillMatrixPage() {
           <div className="grid grid-cols-2 gap-3">
             <Input id="smCode" label="Employee ID" value={form.employeeCode} onChange={(e) => setForm({ ...form, employeeCode: e.target.value })} disabled placeholder="Auto-filled" />
             <Input id="smName" label="Employee Name" value={form.employeeName} onChange={(e) => setForm({ ...form, employeeName: e.target.value })} disabled={mode === 'view'} error={errors.employeeName} />
-            <Input id="smDept" label="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} disabled={mode === 'view'} />
-            <Input id="smLevel" label="Level" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} disabled={mode === 'view'} />
+            <Input id="smDept" label="Department" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} disabled placeholder="Auto-filled" />
+            <Input id="smLevel" label="Level" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} disabled placeholder="Auto-filled" />
+            <Input id="smRole" label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} disabled placeholder="Auto-filled" />
           </div>
 
           <div className="space-y-2">
