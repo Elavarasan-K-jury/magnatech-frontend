@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -19,15 +18,14 @@ import type { SkillMatrixField } from '@/types'
 
 interface FormData {
   name: string
-  fieldType: 'number' | 'text'
   sortOrder: string
   isActive: boolean
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
-const emptyForm: FormData = { name: '', fieldType: 'text', sortOrder: '0', isActive: true }
+const emptyForm: FormData = { name: '', sortOrder: '0', isActive: true }
 
-export default function SkillMatrixFieldPage() {
+export default function MatrixSkillsPage() {
   const { skillMatrixFields, fetchSkillMatrixFields, addSkillMatrixField, updateSkillMatrixField, deleteSkillMatrixField } = useSettingsStore()
   const { getName } = useFeatureNames()
   useEffect(() => { fetchSkillMatrixFields() }, [])
@@ -65,7 +63,7 @@ export default function SkillMatrixFieldPage() {
 
   function validate(): Errors {
     const e: Errors = {}
-    if (!form.name.trim()) e.name = 'Name is required'
+    if (!form.name.trim()) e.name = 'Skill name is required'
     return e
   }
 
@@ -78,7 +76,7 @@ export default function SkillMatrixFieldPage() {
   }
 
   function openEdit(item: SkillMatrixField) {
-    setForm({ name: item.name, fieldType: item.fieldType, sortOrder: String(item.sortOrder ?? 0), isActive: item.isActive })
+    setForm({ name: item.name, sortOrder: String(item.sortOrder ?? 0), isActive: item.isActive })
     setErrors({})
     setEditId(item.id)
     setMode('edit')
@@ -98,16 +96,16 @@ export default function SkillMatrixFieldPage() {
     try {
       const payload = {
         name: form.name.trim(),
-        fieldType: form.fieldType,
+        fieldType: 'number' as const,
         sortOrder: parseInt(form.sortOrder, 10) || 0,
         isActive: form.isActive,
       }
       if (editId) {
         await updateSkillMatrixField(editId, payload)
-        toast.success('Field updated')
+        toast.success('Skill updated')
       } else {
         await addSkillMatrixField(payload)
-        toast.success('Field created')
+        toast.success('Skill created')
       }
       setShowForm(false)
       setEditId(null)
@@ -122,7 +120,7 @@ export default function SkillMatrixFieldPage() {
     if (!deleteId) return
     try {
       await deleteSkillMatrixField(deleteId)
-      toast.success('Field deleted')
+      toast.success('Skill deleted')
       setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
@@ -148,13 +146,13 @@ export default function SkillMatrixFieldPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('skill_matrix_fields')}</h1><p className="text-sm text-text-muted mt-0.5">Configure dynamic skill matrix fields used on employee skill matrix forms</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('skill_matrix_fields')}</h1><p className="text-sm text-text-muted mt-0.5">Manage the list of skills available in the Skill Matrix dropdown</p></div>
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
           </div>
         </CardHeader>
         <CardContent>
           <FilterBar
-            searchPlaceholder="Search fields..."
+            searchPlaceholder="Search skills..."
             searchValue={search}
             onSearchChange={setSearch}
             dateFrom={dateFrom}
@@ -170,22 +168,22 @@ export default function SkillMatrixFieldPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching fields found' : 'No fields yet. Click "Create New" to add a skill matrix field.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching skills found' : 'No skills yet. Click "Create New" to add a skill.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Name</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Type</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">#</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Skill Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Sort</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
+                  {paged.map((item, idx) => (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2 text-text-muted">{(safePage - 1) * pageSize + idx + 1}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{item.name}</td>
-                      <td className="px-3 py-2 text-text-muted capitalize">{item.fieldType}</td>
                       <td className="px-3 py-2 text-text-muted">{item.sortOrder ?? 0}</td>
                       <td className="px-3 py-2">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{item.isActive ? 'Active' : 'Inactive'}</span>
@@ -210,7 +208,7 @@ export default function SkillMatrixFieldPage() {
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => { setShowForm(false); setEditId(null) }}
-        title={editId ? 'Edit Skill Matrix Field' : 'Add Skill Matrix Field'}
+        title={editId ? 'Edit Skill' : 'Add Skill'}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -220,19 +218,18 @@ export default function SkillMatrixFieldPage() {
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <div className="col-span-2">
-            <Input id="smfName" label="Name *" placeholder="e.g. CNC Programming" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} disabled={mode === 'view'} />
+            <Input id="smfName" label="Skill Name *" placeholder="e.g. CNC Programming" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} disabled={mode === 'view'} />
           </div>
-          <Select id="smfType" label="Field Type" options={[{ value: 'text', label: 'Text' }, { value: 'number', label: 'Number' }]} value={form.fieldType} onChange={(e) => setVal('fieldType', e.target.value as 'number' | 'text')} disabled={mode === 'view'} />
           <Input id="smfSort" label="Sort Order" type="number" value={form.sortOrder} onChange={(e) => setVal('sortOrder', e.target.value)} disabled={mode === 'view'} />
-          <div className="col-span-2 flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-6">
             <input type="checkbox" id="smfActive" checked={form.isActive} onChange={(e) => setVal('isActive', e.target.checked)} disabled={mode === 'view'} className="w-4 h-4" />
             <label htmlFor="smfActive" className="text-sm text-text-primary">Active</label>
           </div>
         </div>
       </SlidePanel>
 
-      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Skill Matrix Field" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
-        <p className="text-xs text-text-muted">Are you sure you want to delete this skill matrix field? This action cannot be undone.</p>
+      <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Skill" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
+        <p className="text-xs text-text-muted">Are you sure you want to delete this skill? This action cannot be undone.</p>
       </Modal>
     </div>
   )

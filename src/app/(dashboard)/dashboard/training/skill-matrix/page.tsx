@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { useTrainingStore } from '@/store/trainingStore'
@@ -13,10 +12,17 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { Plus, Pencil, Trash2, Layers, User } from 'lucide-react'
+import { Plus, Pencil, Trash2, Layers, X } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { getUsers } from '@/lib/api'
 import type { SkillMatrix, User as UserType } from '@/types'
+
+const MAX_SCORE = 4
+
+interface SkillRow {
+  skill: string
+  score: string
+}
 
 interface FormData {
   employeeId: string
@@ -24,11 +30,20 @@ interface FormData {
   employeeName: string
   department: string
   level: string
-  data: Record<string, string>
+  skills: SkillRow[]
   remarks: string
 }
 
-const emptyForm: FormData = { employeeId: '', employeeCode: '', employeeName: '', department: '', level: '', data: {}, remarks: '' }
+const emptyForm: FormData = { employeeId: '', employeeCode: '', employeeName: '', department: '', level: '', skills: [], remarks: '' }
+
+function calcScores(skills: SkillRow[]) {
+  const scores = skills
+    .map((s) => (s.score === '' ? null : Number(s.score)))
+    .filter((n): n is number => n !== null && !Number.isNaN(n))
+  const total = scores.reduce((a, b) => a + b, 0)
+  const skillScore = scores.length > 0 ? Math.round((total / scores.length) * 100) / 100 : 0
+  return { totalScore: total, skillScore }
+}
 
 export default function SkillMatrixPage() {
   const { skillMatrices, fetchSkillMatrices, addSkillMatrix, updateSkillMatrix, deleteSkillMatrix } = useTrainingStore()
@@ -65,15 +80,25 @@ export default function SkillMatrixPage() {
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const del = useDeleteConfirmation({ service: 'training', model: 'skillmatrix', recordName: '', recordType: 'Skill Matrix' })
   const [form, setForm] = useState<FormData>({ ...emptyForm })
-  const [errors, setErrors] = useState<Partial<Record<keyof FormData | string, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [skillPick, setSkillPick] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const activeFields = useMemo(
+  const activeSkills = useMemo(
     () => skillMatrixFields.filter((f) => f.isActive !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
     [skillMatrixFields]
   )
+
+  const skillOpts = useMemo(
+    () => activeSkills
+      .filter((s) => !form.skills.some((r) => r.skill === s.name))
+      .map((s) => ({ value: s.name, label: s.name })),
+    [activeSkills, form.skills]
+  )
+
+  const { totalScore, skillScore } = calcScores(form.skills)
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -107,28 +132,58 @@ export default function SkillMatrixPage() {
     if (errors.employeeId) setErrors((prev) => { const n = { ...prev }; delete n.employeeId; return n })
   }
 
+  function addSkill(name: string) {
+    if (!name) return
+    if (form.skills.some((r) => r.skill === name)) return
+    setForm((prev) => ({ ...prev, skills: [...prev.skills, { skill: name, score: '' }] }))
+    setSkillPick('')
+  }
+
+  function removeSkill(name: string) {
+    setForm((prev) => ({ ...prev, skills: prev.skills.filter((r) => r.skill !== name) }))
+  }
+
+  function setScore(name: string, value: string) {
+    let v = value
+    if (v !== '') {
+      const n = Number(v)
+      if (Number.isNaN(n)) return
+      if (n > MAX_SCORE) v = String(MAX_SCORE)
+      if (n < 0) v = '0'
+    }
+    setForm((prev) => ({
+      ...prev,
+      skills: prev.skills.map((r) => (r.skill === name ? { ...r, score: v } : r)),
+    }))
+    if (errors[`score_${name}`]) setErrors((prev) => { const n = { ...prev }; delete n[`score_${name}`]; return n })
+  }
+
   function openCreate() {
     setForm({ ...emptyForm })
     setErrors({})
     setEditId(null)
+    setSkillPick('')
     setMode('create')
     setShowForm(true)
   }
 
   function openEdit(item: SkillMatrix) {
-    const data: Record<string, string> = {}
-    for (const f of activeFields) data[f.name] = item.data?.[f.name] != null ? String(item.data[f.name]) : ''
+    const skills: SkillRow[] = Object.entries(item.data || {}).map(([skill, score]) => ({
+      skill,
+      score: score != null && score !== '' ? String(score) : '',
+    }))
     setForm({
       employeeId: item.employeeId,
       employeeCode: item.employeeCode || '',
       employeeName: item.employeeName,
       department: item.department || '',
       level: item.level || '',
-      data,
+      skills,
       remarks: item.remarks || '',
     })
     setErrors({})
     setEditId(item.id)
+    setSkillPick('')
     setMode('edit')
     setShowForm(true)
   }
@@ -138,25 +193,21 @@ export default function SkillMatrixPage() {
     setMode('view')
   }
 
-  function setField(name: string, value: string) {
-    setForm((prev) => ({ ...prev, data: { ...prev.data, [name]: value } }))
-    if (errors[name]) setErrors((prev) => { const n = { ...prev }; delete n[name]; return n })
-  }
-
   async function handleSave() {
     const e: Partial<Record<string, string>> = {}
     if (!form.employeeId) e.employeeId = 'Select an employee'
     if (!form.employeeName.trim()) e.employeeName = 'Employee name is required'
+    if (form.skills.length === 0) e.skills = 'Select at least one skill'
+    for (const row of form.skills) {
+      if (row.score === '') e[`score_${row.skill}`] = `Score is required (max ${MAX_SCORE})`
+      else if (Number(row.score) > MAX_SCORE) e[`score_${row.skill}`] = `Max score is ${MAX_SCORE}`
+    }
     setErrors(e)
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
       const data: Record<string, string | number> = {}
-      for (const f of activeFields) {
-        const raw = form.data[f.name] ?? ''
-        if (raw === '' || raw == null) continue
-        data[f.name] = f.fieldType === 'number' && raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw
-      }
+      for (const row of form.skills) data[row.skill] = Number(row.score)
       const payload = {
         employeeId: form.employeeId,
         employeeCode: form.employeeCode || null,
@@ -187,6 +238,15 @@ export default function SkillMatrixPage() {
       await deleteSkillMatrix(id)
       toast.success('Skill matrix deleted')
     })
+  }
+
+  function rowScores(item: SkillMatrix) {
+    return calcScores(
+      Object.entries(item.data || {}).map(([skill, score]) => ({
+        skill,
+        score: score != null && score !== '' ? String(score) : '',
+      }))
+    )
   }
 
   return (
@@ -222,9 +282,9 @@ export default function SkillMatrixPage() {
                   <th className="px-4 py-3">Employee Name</th>
                   <th className="px-4 py-3">Department</th>
                   <th className="px-4 py-3">Level</th>
-                  {activeFields.map((f) => (
-                    <th key={f.id} className="px-4 py-3">{f.name}</th>
-                  ))}
+                  <th className="px-4 py-3">Skills</th>
+                  <th className="px-4 py-3">Skill Score</th>
+                  <th className="px-4 py-3">Total Score</th>
                   <th className="px-4 py-3">Remarks</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -232,31 +292,32 @@ export default function SkillMatrixPage() {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={5 + activeFields.length + 1} className="px-4 py-8 text-center text-sm text-text-muted">
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-text-muted">
                       No skill matrices yet. Click &quot;New Skill Matrix&quot; to create one.
                     </td>
                   </tr>
                 )}
-                {paged.map((s) => (
-                  <tr key={s.id} className="border-b border-border hover:bg-sidebar-hover/40">
-                    <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(s)}>{s.employeeName}</td>
-                    <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
-                    <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
-                    {activeFields.map((f) => (
-                      <td key={f.id} className="px-4 py-3 text-sm text-text-primary">
-                        {s.data?.[f.name] != null && s.data[f.name] !== '' ? s.data[f.name] : '-'}
+                {paged.map((s) => {
+                  const scores = rowScores(s)
+                  return (
+                    <tr key={s.id} className="border-b border-border hover:bg-sidebar-hover/40">
+                      <td className="px-4 py-3 text-sm font-mono text-text-muted">{s.employeeCode || '-'}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-text-primary cursor-pointer" onClick={() => openView(s)}>{s.employeeName}</td>
+                      <td className="px-4 py-3 text-sm text-text-muted">{s.department || '-'}</td>
+                      <td className="px-4 py-3 text-sm text-text-muted">{s.level || '-'}</td>
+                      <td className="px-4 py-3 text-sm text-text-muted">{Object.keys(s.data || {}).length}</td>
+                      <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.skillScore}</td>
+                      <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.totalScore}</td>
+                      <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
+                          <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                        </div>
                       </td>
-                    ))}
-                    <td className="px-4 py-3 text-sm text-text-muted max-w-[200px] truncate">{s.remarks || '-'}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
-                        <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -299,26 +360,75 @@ export default function SkillMatrixPage() {
             <Input id="smLevel" label="Level" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} disabled={mode === 'view'} />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">Skill Fields</label>
-            {activeFields.length === 0 ? (
-              <p className="text-xs text-text-muted">No active skill matrix fields configured. Add fields in Settings → Skill Matrix Fields.</p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                {activeFields.map((f) => (
-                  <Input
-                    key={f.id}
-                    id={`field-${f.id}`}
-                    label={f.name}
-                    type={f.fieldType === 'number' ? 'number' : 'text'}
-                    value={form.data[f.name] ?? ''}
-                    onChange={(e) => setField(f.name, e.target.value)}
-                    disabled={mode === 'view'}
-                    error={errors[f.name]}
-                  />
-                ))}
-              </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-text-primary">Skills</label>
+              <span className="text-xs text-text-muted">Max score: {MAX_SCORE}</span>
+            </div>
+            <p className="text-xs text-text-muted">Select a skill from the dropdown. Each skill appears on the right with a score field (0–{MAX_SCORE}).</p>
+            {mode !== 'view' && (
+              <SearchableSelect
+                id="smSkillPick"
+                label="Select Skill"
+                placeholder="Type to search skills..."
+                entity="skill"
+                options={skillOpts}
+                value={skillPick}
+                onChange={addSkill}
+                error={errors.skills}
+              />
             )}
+
+            <div className="space-y-2 mt-3">
+              {form.skills.length === 0 && (
+                <p className="text-xs text-text-muted py-2">No skills selected yet.</p>
+              )}
+              {form.skills.map((row) => (
+                <div key={row.skill} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted px-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm text-text-primary font-medium truncate">{row.skill}</span>
+                    {mode !== 'view' && (
+                      <button type="button" onClick={() => removeSkill(row.skill)} className="p-1 text-text-muted hover:text-error" title="Remove">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label className="text-xs text-text-muted" htmlFor={`score-${row.skill}`}>Score</label>
+                    <input
+                      id={`score-${row.skill}`}
+                      type="number"
+                      min={0}
+                      max={MAX_SCORE}
+                      step={1}
+                      disabled={mode === 'view'}
+                      className="w-20 h-8 rounded-lg border border-border bg-surface px-2 text-sm text-text-primary text-right focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                      value={row.score}
+                      onChange={(e) => setScore(row.skill, e.target.value)}
+                    />
+                    <span className="text-xs text-text-muted">/ {MAX_SCORE}</span>
+                  </div>
+                  {errors[`score_${row.skill}`] && (
+                    <p className="text-error text-xs basis-full">{errors[`score_${row.skill}`]}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-4 rounded-lg border border-border bg-sidebar-hover/40 px-3 py-2 mt-2">
+              <div className="text-sm">
+                <span className="text-text-muted">Skill Score: </span>
+                <span className="font-semibold text-text-primary">{skillScore}</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-text-muted">Total Score: </span>
+                <span className="font-semibold text-text-primary">{totalScore}</span>
+              </div>
+              <div className="text-xs text-text-muted ml-auto">
+                Skill Score = average · Total Score = sum
+              </div>
+            </div>
+            <p className="text-xs text-text-muted">Note: Maximum score per skill is {MAX_SCORE}.</p>
           </div>
 
           <div>

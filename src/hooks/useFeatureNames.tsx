@@ -68,7 +68,7 @@ const DEFAULT_NAMES: Record<string, string> = {
   training_external: 'External Training',
   skill_matrix: 'Skill Matrix',
   competency: 'Competency',
-  skill_matrix_fields: 'Skill Matrix Fields',
+  skill_matrix_fields: 'Matrix Skills',
 }
 
 interface FeatureNamesContextValue {
