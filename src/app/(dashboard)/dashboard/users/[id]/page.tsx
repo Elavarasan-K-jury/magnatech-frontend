@@ -19,6 +19,7 @@ const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELE
 
 function groupPerms(perms: { slug: string; name: string; module: string }[]) {
   const groups: Record<string, { module: string; crud: Record<string, { slug: string; name: string }[]>; others: { slug: string; name: string }[] }> = {}
+  if (!Array.isArray(perms)) return []
   for (const p of perms) {
     if (!groups[p.module]) groups[p.module] = { module: p.module, crud: {}, others: [] }
     const action = ACTIONS.find((a) => p.slug.endsWith(`_${a}`))
@@ -62,10 +63,13 @@ export default function EditUserPage() {
 
   useEffect(() => {
     getUserPermissionActions(id).then((res) => {
-      setPermData(res)
-      if (!res.allAccess) {
+      const data = res && !Array.isArray(res) && typeof res === 'object'
+        ? { allAccess: !!res.allAccess, permissions: Array.isArray(res.permissions) ? res.permissions : [] }
+        : { allAccess: false, permissions: [] }
+      setPermData(data)
+      if (!data.allAccess) {
         const init: Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }> = {}
-        for (const p of res.permissions) {
+        for (const p of data.permissions) {
           init[p.permissionId] = { ...p.actions }
         }
         setActionSelections(init)
