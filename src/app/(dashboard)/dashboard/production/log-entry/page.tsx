@@ -133,6 +133,16 @@ export default function LogEntryPage() {
   const producedSoFar = history.reduce((acc, e) => acc + (e.quantityProduced || 0), 0)
   const remaining = targetQty != null ? Math.max(targetQty - producedSoFar, 0) : null
 
+  const finalQaPending = useMemo(() => {
+    if (!selectedRouteCard || !form.operationDetail) return [] as string[]
+    const lines = selectedRouteCard.lines || []
+    const finalLine = lines.find((l) => l.isFinalInspection === true)
+    if (!finalLine || form.operationDetail !== finalLine.operationDetail) return []
+    return lines
+      .filter((l) => l !== finalLine && !logEntries.some((e) => e.routeCardNo === form.routeCardNo && e.operationDetail === l.operationDetail && (e.qaBy || '').trim()))
+      .map((l) => l.operationDetail || `#${l.sequenceNo}`)
+  }, [selectedRouteCard, form.operationDetail, form.routeCardNo, logEntries])
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     return logEntries.filter(
@@ -234,6 +244,19 @@ export default function LogEntryPage() {
     } else if (remaining != null && form.quantityProduced > remaining) {
       e.quantityProduced = `Quantity produced (${form.quantityProduced}) exceeds the remaining batch target for this operation (${remaining}). Max ${remaining} allowed.`
     }
+    if (form.routeCardNo.trim() && form.operationDetail.trim() && selectedRouteCard) {
+      const lines = selectedRouteCard.lines || []
+      const finalLine = lines.find((l) => l.isFinalInspection === true)
+      if (finalLine && form.operationDetail === finalLine.operationDetail) {
+        const missing = lines.filter(
+          (l) => l !== finalLine && !logEntries.some((e) => e.routeCardNo === form.routeCardNo && e.operationDetail === l.operationDetail && (e.qaBy || '').trim())
+        )
+        if (missing.length > 0) {
+          const names = missing.map((l) => `"${l.operationDetail || `#${l.sequenceNo}`}"`).join(', ')
+          e.operationDetail = `QA must be submitted for ${names} before logging the final inspection process.`
+        }
+      }
+    }
     if (form.startTime && form.endTime) {
       const startDt = `${form.date || todayStr()}T${form.startTime}:00`
       const endDt = `${form.endDate || form.date || todayStr()}T${form.endTime}:00`
@@ -278,7 +301,7 @@ export default function LogEntryPage() {
       try {
         await updateLogEntry(viewId, {
           acceptedQty: form.acceptableQty ?? null,
-          quantityRejected: form.rejectedQty ?? null,
+          quantityRejected: form.rejectedQty ?? (form.acceptableQty != null ? 0 : null),
           rejectionReason: form.rejectionReason.trim() || null,
           remarks: form.remarks.trim() || null,
           qaBy: userName,
@@ -509,6 +532,12 @@ export default function LogEntryPage() {
               )}
               {selectedRouteCard && opOptions.length === 0 && (
                 <p className="col-span-2 text-xs text-warning">This route card has no operations. Select a route card that has processes.</p>
+              )}
+              {finalQaPending.length > 0 && (
+                <div className="col-span-2 flex items-center gap-2 p-2.5 rounded-lg bg-warning/10 border border-warning/30">
+                  <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+                  <p className="text-[11px] text-warning">QA not yet submitted for {finalQaPending.map((n) => `"${n}"`).join(', ')}. Submit QA for all other processes before logging the final inspection process.</p>
+                </div>
               )}
               <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} />
               <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />

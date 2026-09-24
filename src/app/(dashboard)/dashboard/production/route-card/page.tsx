@@ -343,7 +343,6 @@ export default function RouteCardPage() {
       const wasCompleted = line.originalStatus === 'Completed'
       if (isCompleted && (!wasCompleted || allLinesCompleted)) {
         if (line.acceptedQty === '' || line.acceptedQty == null) lineErrors.push(`Line ${i + 1}: Accepted Quantity is required to mark this process as Completed`)
-        if (line.rejectedQty === '' || line.rejectedQty == null) lineErrors.push(`Line ${i + 1}: Rejected Quantity is required to mark this process as Completed`)
       }
       if (line.isFinalInspection && isCompleted && !wasCompleted) {
         const pending = form.lines.filter((l) => !l.isFinalInspection && (l.status || 'Pending') !== 'Completed')
@@ -513,7 +512,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         operationImages: l.operationImages.length > 0 ? l.operationImages : null,
         status: l.status || 'Pending',
         acceptedQty: l.acceptedQty === '' ? null : l.acceptedQty,
-        rejectedQty: l.rejectedQty === '' ? null : l.rejectedQty,
+        rejectedQty: l.rejectedQty === '' ? (l.acceptedQty !== '' && l.acceptedQty != null ? '0' : null) : l.rejectedQty,
         rejectionRemarks: l.rejectionRemarks || null,
         nonConformingQty: l.nonConformingQty === '' ? null : l.nonConformingQty,
         nonConformingRemarks: l.nonConformingRemarks || null,
@@ -924,9 +923,13 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         toast.error('Accepted Quantity is required to mark this process as Completed')
         return
       }
-      if (rejRaw === '' || rejRaw == null) {
-        toast.error('Rejected Quantity is required to mark this process as Completed')
+      const rejNum = rejRaw === '' || rejRaw == null ? 0 : Number(rejRaw)
+      if (rejNum > 0 && !(lineForm.rejectionRemarks || '').trim()) {
+        toast.error('Rejection Remarks is required when Rejected Quantity is more than 0')
         return
+      }
+      if (rejRaw === '' || rejRaw == null) {
+        lineForm.rejectedQty = '0'
       }
       const rc = routeCards.find((r) => r.id === editingLine.routeCardId)
       const serialErr = await assertCompletedLinesHaveSerials(

@@ -41,8 +41,8 @@ const draftOpts = [
 ]
 
 export default function FinalInspectionPage() {
-  const { finalInspections, qualityPlans, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections } = useQualityStore()
-  const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
+  const { finalInspections, qualityPlans, inprocessInspections, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections, fetchInprocessInspections } = useQualityStore()
+  const { batches, fetchBatches, routeCards, fetchRouteCards, logEntries, fetchLogEntries } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders } = useSalesStore()
   const { getName } = useFeatureNames()
@@ -68,7 +68,7 @@ export default function FinalInspectionPage() {
   const [creditedInspIds, setCreditedInspIds] = useState<Set<string>>(new Set())
   const [creditingId, setCreditingId] = useState<string | null>(null)
   useEffect(() => {
-    fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' })
+    fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchInprocessInspections({ limit: '500' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' }); fetchLogEntries({ limit: '500' })
     getFGCredits({ limit: '500' })
       .then((res) => {
         const ids = (res.data || []).filter((c) => c.finalInspectionId && c.status !== 'Cancelled').map((c) => c.finalInspectionId as string)
@@ -87,6 +87,14 @@ export default function FinalInspectionPage() {
     [products]
   )
   const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
+  const logQaDone = (rcNo?: string | null, op?: string | null) =>
+    !!rcNo && !!op && logEntries.some((e) => e.routeCardNo === rcNo && e.operationDetail === op && (e.qaBy || '').trim() !== '')
+  const ipiDone = (batchNumber: string, op: string) =>
+    inprocessInspections.some((i) =>
+      i.batchNumber === batchNumber &&
+      i.status === 'Completed' &&
+      norm(i.operationDetail || qualityPlans.find((p) => p.planId === i.qpRef)?.processName) === norm(op)
+    )
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -124,16 +132,36 @@ export default function FinalInspectionPage() {
     const rc = routeCards.find((r) => r.batchId === batch.id)
     if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
     const lines = rc.lines || []
+    const finalLine = lines.find((l) => l.isFinalInspection === true)
+    if (!finalLine) return { ok: false, message: 'Route card has no final inspection process. Mark one process as Final Inspection on the route card first.' }
     const processName = plan.processName || ''
-    const line = lines.find((l) => l.operationDetail === processName)
-    if (!line) return { ok: false, message: `Route card has no line for process "${processName}". Please add it to the route card.` }
-    const pending = lines.filter((l) => l.operationDetail !== processName && l.status !== 'Completed')
+    if (!processName || finalLine.operationDetail !== processName) {
+      return { ok: false, message: `Quality plan process "${processName || '-'}" does not match the route card final inspection process "${finalLine.operationDetail || '-'}". Align the plan with the final inspection process.` }
+    }
+    const pending = lines.filter((l) => l !== finalLine && (l.status || 'Pending') !== 'Completed')
     if (pending.length > 0) {
       const names = pending.map((l) => `"${l.operationDetail}"`).join(', ')
-      return { ok: false, message: `Complete all other processes before final inspection process "${processName}". Pending: ${names}.` }
+      return { ok: false, message: `These processes are not yet Completed on the route card: ${names}. Complete them before starting final inspection.` }
+    }
+    const missingIpi = lines.filter((l) => l !== finalLine && !ipiDone(batch.batchNumber, l.operationDetail || ''))
+    if (missingIpi.length > 0) {
+      const names = missingIpi.map((l) => `"${l.operationDetail}"`).join(', ')
+      return { ok: false, message: `In-process inspection is not Completed for: ${names}. Complete it under Quality → In-process Inspection.` }
+    }
+    const noQa = lines.filter((l) => !logQaDone(rc.routeCardNo, l.operationDetail))
+    if (noQa.length > 0) {
+      const names = noQa.map((l) => `"${l.operationDetail}"`).join(', ')
+      return { ok: false, message: `QA is not submitted on the log entries for: ${names}. Submit QA under Production → Log Entry.` }
     }
     return { ok: true, message: '' }
-  }, [form.workOrderBatchNumber, form.qpRef, batches, qualityPlans, routeCards])
+  }, [form.workOrderBatchNumber, form.qpRef, batches, qualityPlans, routeCards, logEntries, inprocessInspections])
+
+  const formRc = useMemo(() => {
+    if (!form.workOrderBatchNumber) return null
+    const batch = batches.find((b) => b.batchNumber === form.workOrderBatchNumber)
+    return routeCards.find((r) => r.workOrderBatchNumber === form.workOrderBatchNumber) ||
+      (batch ? routeCards.find((r) => r.batchId === batch.id) : null) || null
+  }, [form.workOrderBatchNumber, batches, routeCards])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -144,6 +172,8 @@ export default function FinalInspectionPage() {
       date: string | null
       partNumber: string | null
       batchNumber: string | null
+      routeCardNo: string | null
+      processName: string | null
       serials: number
       failed: number
         rejectionRemarks: string | null
@@ -161,9 +191,12 @@ export default function FinalInspectionPage() {
         const rc = routeCards.find((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
         if (!rc) return false
         const lines = rc.lines || []
-        const hasPlanLine = lines.some((l) => l.operationDetail === plan.processName)
-        if (!hasPlanLine) return false
-        return lines.filter((l) => l.operationDetail !== plan.processName).every((l) => l.status === 'Completed')
+        const finalLine = lines.find((l) => l.isFinalInspection === true)
+        if (!finalLine) return false
+        if (!plan.processName || finalLine.operationDetail !== plan.processName) return false
+        if (!lines.filter((l) => l !== finalLine).every((l) => (l.status || 'Pending') === 'Completed')) return false
+        if (!lines.filter((l) => l !== finalLine).every((l) => ipiDone(b.batchNumber, l.operationDetail || ''))) return false
+        return lines.every((l) => logQaDone(rc.routeCardNo, l.operationDetail))
       })
       for (const batch of planBatches) {
         const key = `${plan.planId}|${batch.batchNumber}`
@@ -183,6 +216,8 @@ export default function FinalInspectionPage() {
           date: insp?.date || null,
           partNumber: plan.productPartNo,
           batchNumber: batch.batchNumber,
+          routeCardNo: rc?.routeCardNo || null,
+          processName: plan.processName || rcLine?.operationDetail || (rc?.lines || []).find((l) => l.isFinalInspection === true)?.operationDetail || null,
           serials: [...new Set((insp?.readings || []).map((r) => r.serialNumber))].length,
           failed: insp?.quantityRejected || 0,
           rejectionRemarks: (insp?.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
@@ -192,8 +227,12 @@ export default function FinalInspectionPage() {
           routeCardStatus: rcLine?.status || null,
         })
       }
-      // Surface final plans that have no ready batch/route-card yet so they are visible
-      if (!planBatches.length && !plansWithRows.has(plan.planId)) {
+      // Surface final plans that have no batch + route card yet (hidden while a batch exists but gates are not met)
+      const hasBatchWithRc = batches.some((b) => {
+        if (plan.productPartNo && norm(b.productNo) !== norm(plan.productPartNo)) return false
+        return routeCards.some((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
+      })
+      if (!planBatches.length && !plansWithRows.has(plan.planId) && !hasBatchWithRc) {
         const key = `${plan.planId}|awaiting`
         if (seen.has(key)) continue
         seen.add(key)
@@ -206,6 +245,8 @@ export default function FinalInspectionPage() {
           date: null,
           partNumber: plan.productPartNo,
           batchNumber: null,
+          routeCardNo: null,
+          processName: plan.processName || null,
           serials: 0,
           failed: 0,
           rejectionRemarks: null,
@@ -223,6 +264,7 @@ export default function FinalInspectionPage() {
       if (selectedProductNo && norm(i.partNumber) !== norm(selectedProductNo)) continue
       const fplan = i.qpRef ? qualityPlans.find((p) => p.planId === i.qpRef) : null
       if (selectedProcessId && fplan?.processId !== selectedProcessId) continue
+      const hRc = i.workOrderBatchNumber ? routeCards.find((r) => r.workOrderBatchNumber === i.workOrderBatchNumber) || routeCards.find((r) => r.batchId === (batches.find((b) => b.batchNumber === i.workOrderBatchNumber)?.id || '')) : null
       rows.push({
         key: i.id,
         planId: i.qpRef || '-',
@@ -230,6 +272,8 @@ export default function FinalInspectionPage() {
         date: i.date || null,
         partNumber: i.partNumber || null,
         batchNumber: i.workOrderBatchNumber,
+        routeCardNo: hRc?.routeCardNo || null,
+        processName: fplan?.processName || null,
         serials: [...new Set((i.readings || []).map((r) => r.serialNumber))].length,
         failed: i.quantityRejected || 0,
         rejectionRemarks: (i.readings || []).filter((r) => r.result === 'Fail').map((r) => r.remarks).filter(Boolean).join('; ') || null,
@@ -246,9 +290,11 @@ export default function FinalInspectionPage() {
           r.planId.toLowerCase().includes(q) ||
           (r.inspectionNo || '').toLowerCase().includes(q) ||
           (r.partNumber || '').toLowerCase().includes(q) ||
-          (r.batchNumber || '').toLowerCase().includes(q))
+          (r.batchNumber || '').toLowerCase().includes(q) ||
+          (r.routeCardNo || '').toLowerCase().includes(q) ||
+          (r.processName || '').toLowerCase().includes(q))
     )
-  }, [finalInspections, qualityPlans, finalPlans, batches, routeCards, selectedBatchNo, selectedProductNo, selectedProcessId, search, status])
+  }, [finalInspections, qualityPlans, finalPlans, batches, routeCards, logEntries, inprocessInspections, selectedBatchNo, selectedProductNo, selectedProcessId, search, status])
 
   function nextInspectionNo() {
     const prefix = `FI-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-`
@@ -449,7 +495,7 @@ export default function FinalInspectionPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Plans marked as Final Inspection appear here once all other route card processes are Completed</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Hidden until every other process is Completed, its in-process inspection is done, and QA is submitted on all log entries — then the route card, batch and final process appear here</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -486,14 +532,16 @@ export default function FinalInspectionPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No plans ready yet. Mark a quality plan as "Final Inspection" and ensure all other route card processes are completed.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No final inspections ready yet. A batch appears here after all other processes are Completed, their in-process inspections are Completed, and QA is submitted on every log entry.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Inspection No / Plan</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order / Batch</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Serials</th>
@@ -511,7 +559,9 @@ export default function FinalInspectionPage() {
                         {row.inspectionNo && <span className="block text-[10px] text-text-muted">plan {row.planId}</span>}
                       </td>
                       <td className="px-3 py-2 text-text-muted">{row.date || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary">{row.routeCardNo || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{row.batchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.processName || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{(row.insp as any)?.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.serials}</td>
@@ -620,7 +670,7 @@ export default function FinalInspectionPage() {
             <div className="bg-sidebar-hover/50 rounded-lg px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
-              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'}</span>
+              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'}{formRc ? ` · RC ${formRc.routeCardNo}` : ''}</span>
               <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
             </div>
           )}
