@@ -300,13 +300,16 @@ function openView(item: typeof incomingInspections[0]) {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!deleteId || savingRef.current) return
+    savingRef.current = true
     try {
       await deleteIncomingInspection(deleteId)
       toast.success('Inspection deleted')
       setDeleteId(null)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    } finally {
+      savingRef.current = false
     }
   }
 
