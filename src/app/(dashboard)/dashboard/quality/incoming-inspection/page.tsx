@@ -616,6 +616,7 @@ function openView(item: typeof incomingInspections[0]) {
               value={form.supplierName}
               onChange={(v) => setVal('supplierName', v)}
               maxResults={20}
+              error={errors.supplierName}
             />
           </div>
           {partOpts.length > 0 ? (
