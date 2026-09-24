@@ -630,9 +630,6 @@ function openView(item: typeof incomingInspections[0]) {
             <Input id="iiQpRef" label="Quality Plan Reference" placeholder={form.partNumber ? `No quality plans for ${form.partNumber} yet` : 'Select a part to load quality plans'} disabled value={form.qpRef} />
           )}
           <Input id="iiQtyInsp" label="Quantity Inspected *" type="number" placeholder="e.g. 100" value={form.quantityInspected} onChange={(e) => setVal('quantityInspected', e.target.value)} error={errors.quantityInspected} />
-          <Input id="iiQtyAcc" label="Quantity Accepted" type="number" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} />
-          <Input id="iiQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
-          <Input id="iiRejReason" label="Rejection Reason" placeholder="e.g. Dimensional issue" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} />
           <Input id="iiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
           <Select id="iiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
         </div>
@@ -686,6 +683,17 @@ function openView(item: typeof incomingInspections[0]) {
             />
           </div>
         )}
+
+        <div className="mt-4 rounded-lg border border-border bg-surface-muted px-4 py-3">
+          <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">After Testing — Enter Results</p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <Input id="iiQtyAcc" label="Quantity Accepted" type="number" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} />
+            <Input id="iiQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
+            <div className="col-span-2">
+              <Input id="iiRejReason" label="Rejection Reason" placeholder="e.g. Dimensional issue" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} />
+            </div>
+          </div>
+        </div>
       </SlidePanel>
 
       <SlidePanel mode="edit"
@@ -713,11 +721,6 @@ function openView(item: typeof incomingInspections[0]) {
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="inInspNo" label="Inspection No (Auto-generated)" placeholder="Auto-generated on open" disabled value={inspectForm.inspectionNo} />
-              <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
-              <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
-              <div className="col-span-2">
-                <Input id="inRejReason" label="Rejection Reason" placeholder="e.g. Dimensional deviation on 2 bars" value={inspectForm.rejectionReason} onChange={(e) => setInspectForm((p) => ({ ...p, rejectionReason: e.target.value }))} />
-              </div>
               <Input id="inInspBy" label="Inspected By *" value={inspectForm.inspectedBy} disabled error={inspectErrors.inspectedBy} />
               <div className="col-span-2">
                 {inspectQpOpts.length > 0 ? (
@@ -797,6 +800,17 @@ function openView(item: typeof incomingInspections[0]) {
                 />
               </div>
             )}
+
+            <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
+              <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">After Testing — Enter Results</p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
+                <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
+                <div className="col-span-2">
+                  <Input id="inRejReason" label="Rejection Reason" placeholder="e.g. Dimensional deviation on 2 bars" value={inspectForm.rejectionReason} onChange={(e) => setInspectForm((p) => ({ ...p, rejectionReason: e.target.value }))} />
+                </div>
+              </div>
+            </div>
 
             <p className="text-[11px] text-text-muted">Accepted quantity is posted to the Stock Register automatically. Rejected quantity is not added to stock.</p>
           </div>

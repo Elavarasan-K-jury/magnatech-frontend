@@ -129,8 +129,11 @@ export default function PartDetailPage() {
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
-      const makes = form.rows.map((r) => r.make.trim()).filter(Boolean)
-      const mfgs = form.rows.map((r) => r.manufacturingNo.trim()).filter(Boolean)
+      const pairs = form.rows
+        .map((r) => ({ make: r.make.trim(), mfg: r.manufacturingNo.trim() }))
+        .filter((r) => r.make || r.mfg)
+      const makes = pairs.map((r) => r.make).filter(Boolean)
+      const mfgs = pairs.map((r) => r.mfg).filter(Boolean)
       const payload = {
         partNo: form.partNo, name: form.name, revision: form.revision || null,
         drawingNo: form.drawingNo || null, drawingRevision: form.drawingRevision || null,

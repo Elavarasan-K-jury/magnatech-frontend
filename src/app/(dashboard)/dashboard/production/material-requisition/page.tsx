@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect, useCallback, Fragment } from 'react'
+import { useState, useMemo, useEffect, useCallback, useRef, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -59,6 +59,13 @@ interface MRGroup {
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
+const fmtDate = (d?: string | null): string => {
+  if (!d) return '-'
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return String(d).slice(0, 10)
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
 export default function MaterialRequisitionPage() {
   const { getName } = useFeatureNames()
   const [items, setItems] = useState<MaterialRequirement[]>([])
@@ -76,6 +83,8 @@ export default function MaterialRequisitionPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [loadingBom, setLoadingBom] = useState(false)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const routeCardReqRef = useRef(0)
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
 
@@ -112,17 +121,19 @@ export default function MaterialRequisitionPage() {
 
   const filteredGroups = useMemo(() => {
     const q = search.toLowerCase().trim()
-    return groups.filter((g) =>
-      inDateRange(g.records[0].workOrderDate || '', dateFrom || fyStart, dateTo || fyEnd) &&
-      (!q ||
-        g.records.some((r) =>
-          (r.mrNumber || '').toLowerCase().includes(q) ||
-          r.componentPartNo.toLowerCase().includes(q) ||
-          (r.componentPartName || '').toLowerCase().includes(q) ||
-          (r.productPartNo || '').toLowerCase().includes(q) ||
-          (r.workOrderBatchNumber || '').toLowerCase().includes(q)
-        ))
-    )
+    return groups.filter((g) => {
+      const first = g.records[0]
+      const createdDate = first.createdAt || first.workOrderDate || ''
+      return inDateRange(createdDate, dateFrom || fyStart, dateTo || fyEnd) &&
+        (!q ||
+          g.records.some((r) =>
+            (r.mrNumber || '').toLowerCase().includes(q) ||
+            r.componentPartNo.toLowerCase().includes(q) ||
+            (r.componentPartName || '').toLowerCase().includes(q) ||
+            (r.productPartNo || '').toLowerCase().includes(q) ||
+            (r.workOrderBatchNumber || '').toLowerCase().includes(q)
+          ))
+    })
   }, [groups, search, dateFrom, dateTo, fyStart, fyEnd])
 
   const productNoFromName = useCallback((partNumberName: string | null) => {
@@ -131,6 +142,7 @@ export default function MaterialRequisitionPage() {
   }, [])
 
   async function handleRouteCardChange(routeCardNo: string) {
+    const reqId = ++routeCardReqRef.current
     setHeader((prev) => ({ ...prev, routeCardNo, workOrderBatchNumber: '', batchNumber: '', productPartNo: '', productPartName: '', quantity: '' }))
     setRows([])
     setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
@@ -142,10 +154,12 @@ export default function MaterialRequisitionPage() {
     if (rc.batchId) {
       try {
         const batch = await getProductionBatch(rc.batchId)
+        if (reqId !== routeCardReqRef.current) return
         batchNumber = batch?.batchNumber || ''
         batchQty = batch?.batchQuantity ? Number(batch.batchQuantity) : null
       } catch { /* ignore */ }
     }
+    if (reqId !== routeCardReqRef.current) return
     setHeader((prev) => ({
       ...prev,
       workOrderBatchNumber: rc.workOrderBatchNumber || '',
@@ -154,12 +168,34 @@ export default function MaterialRequisitionPage() {
       productPartName: rc.partNumberName || '',
       quantity: batchQty != null ? String(batchQty) : '',
     }))
+    if (rc.workOrderBatchNumber) {
+      const existingMr = items.find((r) =>
+        r.workOrderBatchNumber === rc.workOrderBatchNumber &&
+        (!productPartNo || r.productPartNo === productPartNo)
+      )
+      if (existingMr?.mrNumber) {
+        setErrors((prev) => ({
+          ...prev,
+          rows: `Material requisition ${existingMr.mrNumber} already exists for batch ${rc.workOrderBatchNumber}. Edit that MR instead of creating a duplicate.`,
+        }))
+        setLoadingBom(false)
+        return
+      }
+    }
     if (!productPartNo) return
     setLoadingBom(true)
     try {
       const res = await getBoms({ productPartNo })
+      if (reqId !== routeCardReqRef.current) return
       const boms: BOM[] = res.data || []
-      setRows(boms.map((b) => ({
+      const seen = new Set<string>()
+      const uniqueBoms = boms.filter((b) => {
+        const key = (b.componentPartNo || '').trim().toLowerCase()
+        if (!key || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      setRows(uniqueBoms.map((b) => ({
         key: genKey(),
         componentPartNo: b.componentPartNo || '',
         componentPartName: b.componentPartName || '',
@@ -171,11 +207,12 @@ export default function MaterialRequisitionPage() {
         delete n.rows
         return n
       })
-      if (boms.length === 0) setErrors((prev) => ({ ...prev, rows: `No BOM found for product ${productPartNo}` }))
+      if (uniqueBoms.length === 0) setErrors((prev) => ({ ...prev, rows: `No BOM found for product ${productPartNo}` }))
     } catch {
+      if (reqId !== routeCardReqRef.current) return
       setErrors((prev) => ({ ...prev, rows: 'Failed to load BOM. Check the engineering service.' }))
     } finally {
-      setLoadingBom(false)
+      if (reqId === routeCardReqRef.current) setLoadingBom(false)
     }
   }
 
@@ -262,9 +299,11 @@ export default function MaterialRequisitionPage() {
   }
 
   async function handleCreate() {
+    if (savingRef.current) return
     const e = validateCreate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    savingRef.current = true
     setSaving(true)
     const payload = rows.map((r) => ({
       mrNumber: header.mrNumber.trim(),
@@ -281,18 +320,21 @@ export default function MaterialRequisitionPage() {
     }))
     try {
       const created = await createMaterialRequirements(payload)
-      setItems((prev) => [...created, ...prev])
+      const res = await getMaterialRequirements()
+      setItems(res.data || [])
       setShowForm(false)
-      setPreview(buildPreview(payload.map((p, i) => ({ ...created[i], ...p })), true))
+      setPreview(buildPreview(payload.map((p, i) => ({ ...(created[i] || {}), ...p })), true))
       toast.success('Material requisition created')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to create material requisition')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   async function handleEditSave() {
+    if (savingRef.current) return
     const e: Errors = {}
     if (!(batchQty > 0)) e.quantity = 'Batch Quantity must be greater than 0'
     rows.forEach((r) => {
@@ -301,6 +343,7 @@ export default function MaterialRequisitionPage() {
     })
     setErrors(e)
     if (Object.keys(e).length > 0) return
+    savingRef.current = true
     setSaving(true)
     const base = {
       mrNumber: header.mrNumber.trim(),
@@ -329,6 +372,7 @@ export default function MaterialRequisitionPage() {
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to update material requisition')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -462,6 +506,7 @@ export default function MaterialRequisitionPage() {
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">MR Number</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Components</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Part No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order Batch</th>
@@ -483,6 +528,7 @@ export default function MaterialRequisitionPage() {
                           <button onClick={(e) => { e.stopPropagation(); toggleGroup(g.key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
                         </td>
                         <td className="px-3 py-2 text-text-primary font-medium">{g.mrNumber || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">{fmtDate(first.createdAt)}</td>
                         <td className="px-3 py-2 text-text-muted max-w-[260px]">
                           <span className="text-text-muted">{shown}{more}</span>
                           <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">{g.records.length} part{g.records.length !== 1 ? 's' : ''}</span>
@@ -500,7 +546,7 @@ export default function MaterialRequisitionPage() {
                       </tr>
                       {open && (
                         <tr>
-                          <td colSpan={7} className="px-6 py-3 bg-surface-muted">
+                          <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                             <div className="overflow-x-auto border border-border rounded-lg">
                               <table className="w-full text-xs">
                                 <thead><tr className="border-b border-border bg-surface">

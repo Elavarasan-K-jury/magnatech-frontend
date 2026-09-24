@@ -261,6 +261,13 @@ export default function QualityPlanPage() {
     const product = products.find((p) => p.productNo === productNo)
     return processDetails
       .filter((pd) => (product ? pd.productId === product.id : false) || (pd.productNumber && pd.productNumber === productNo))
+      .slice()
+      .sort((a, b) => {
+        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        if (sa !== sb) return sa - sb
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      })
       .map((pd) => ({
         value: pd.id,
         label: `${pd.operationDetail}${pd.machine ? ` | ${pd.machine}` : ''}${pd.description ? ` | ${pd.description}` : ''}`,

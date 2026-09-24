@@ -613,6 +613,7 @@ export interface ProcessDetail {
   id: string
   productId: string
   productNumber: string | null
+  sequenceNo?: number | null
   operationDetail: string
   description: string | null
   revision: string | null

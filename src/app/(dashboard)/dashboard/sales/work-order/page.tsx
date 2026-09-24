@@ -197,6 +197,7 @@ function openView(item: WorkOrder) {
 
   }
   async function handleSave() {
+    if (saving) return
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return

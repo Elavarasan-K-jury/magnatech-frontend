@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect, Fragment } from 'react'
+import { useState, useMemo, useEffect, useRef, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -79,6 +79,7 @@ export default function MaterialIssuePage() {
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -209,8 +210,14 @@ export default function MaterialIssuePage() {
 
   function handleMrChange(val: string) {
     const list = mrGroups.get(val) || []
+    const seen = new Set<string>()
+    const unique = list.filter((r) => {
+      if (seen.has(r.id)) return false
+      seen.add(r.id)
+      return true
+    })
     setForm((prev) => ({ ...prev, mrNumber: val }))
-    setRows(list.map((r) => {
+    setRows(unique.map((r) => {
       const total = Number(r.quantityTotal) || 0
       const issued = Number(r.issuedQuantity ?? 0)
       return {
@@ -237,9 +244,11 @@ export default function MaterialIssuePage() {
   }
 
   function doSave(): boolean {
+    if (savingRef.current) return false
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return false
+    savingRef.current = true
     setSaving(true)
     if (editId) {
       const row = rows[0]
@@ -252,7 +261,7 @@ export default function MaterialIssuePage() {
       })
         .then(() => { toast.success('Material issue updated') })
         .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
-        .finally(() => { setSaving(false) })
+        .finally(() => { savingRef.current = false; setSaving(false) })
       return true
     }
     Promise.all(rows.map((r) =>
@@ -265,11 +274,12 @@ export default function MaterialIssuePage() {
       })
     )).then(() => {
       toast.success('Material issue created')
-      getMaterialRequirements()
+      return fetchMaterialIssues()
+    }).then(() => getMaterialRequirements()
         .then((res) => setRequisitions(res.data || []))
         .catch(() => {})
-    }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
-      .finally(() => { setSaving(false) })
+    ).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
+      .finally(() => { savingRef.current = false; setSaving(false) })
     return true
   }
 

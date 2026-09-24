@@ -93,7 +93,16 @@ export default function ProcessMachineMappingPage() {
   }, [machines])
 
   const productProcessOpts = useMemo(
-    () => processDetails.filter((pd) => pd.productId === form.productId).map((pd) => ({ value: pd.id, label: pd.operationDetail })),
+    () => processDetails
+      .filter((pd) => pd.productId === form.productId)
+      .slice()
+      .sort((a, b) => {
+        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        if (sa !== sb) return sa - sb
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      })
+      .map((pd) => ({ value: pd.id, label: pd.operationDetail })),
     [processDetails, form.productId]
   )
 
@@ -116,13 +125,23 @@ export default function ProcessMachineMappingPage() {
       const key = `${m.productNumber || 'unknown'}||${m.revision || ''}`
       map.set(key, [...(map.get(key) || []), m])
     }
+    const seqOf = (m: ProcessMachineMapping) => {
+      if (!m.processDetailId) return Number.MAX_SAFE_INTEGER
+      const pd = processDetails.find((p) => p.id === m.processDetailId)
+      return pd?.sequenceNo ?? Number.MAX_SAFE_INTEGER
+    }
     return [...map.entries()].map(([key, items]) => ({
       key,
       productNumber: items[0].productNumber || '',
       revision: items[0].revision || '',
-      items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+      items: [...items].sort((a, b) => {
+        const sa = seqOf(a)
+        const sb = seqOf(b)
+        if (sa !== sb) return sa - sb
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      }),
     }))
-  }, [filtered])
+  }, [filtered, processDetails])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
   const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -225,7 +244,15 @@ export default function ProcessMachineMappingPage() {
 
   function handleProductChange(id: string) {
     const p = products.find((x) => x.id === id)
-    const processes = processDetails.filter((pd) => pd.productId === id)
+    const processes = processDetails
+      .filter((pd) => pd.productId === id)
+      .slice()
+      .sort((a, b) => {
+        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        if (sa !== sb) return sa - sb
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      })
     const existingMappings = processMachineMappings.filter((m) => m.productId === id || (p && m.productId === p.productNo))
     setForm((prev) => ({
       ...prev,

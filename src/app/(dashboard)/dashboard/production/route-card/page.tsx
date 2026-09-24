@@ -144,16 +144,57 @@ export default function RouteCardPage() {
 
   const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
   const selectedBatch = form.batchId ? woBatches.find((b) => b.id === form.batchId) : null
-  const currentProduct = products.find((p) => p.id === form.productId)
-  const currentProductNo = currentProduct?.productNo || ''
-  const processOpts = processDetails
-    .filter((p) => {
-      if (form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail)) return false
-      if (p.productId === form.productId) return true
-      if (currentProductNo && p.productId === currentProductNo) return true
+  const processOpts = matchingProcessDetails(form.productId)
+    .filter((p) => !form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail))
+    .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
+
+  function sortProcessDetails(list: typeof processDetails) {
+    return list.slice().sort((a, b) => {
+      const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+      const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+      if (sa !== sb) return sa - sb
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    })
+  }
+
+  function matchingProcessDetails(productId: string) {
+    if (!productId) return []
+    const productNo = products.find((p) => p.id === productId)?.productNo || ''
+    return sortProcessDetails(
+      processDetails.filter((p) => p.productId === productId || (productNo && p.productId === productNo))
+    )
+  }
+
+  function buildLineFromProcess(p: (typeof processDetails)[number], sequenceNo: number, productId: string): LineForm {
+    const productNo = products.find((x) => x.id === productId)?.productNo || ''
+    const mapping = processMachineMappings.find((m) => {
+      if (m.processDetailId === p.id) return true
+      if (m.operationDetail !== p.operationDetail) return false
+      if (m.productId === productId) return true
+      if (productNo && m.productId === productNo) return true
       return false
     })
-    .map((p) => ({ value: p.id, label: `${p.operationDetail}${p.machine ? ` - ${p.machine}` : ''}` }))
+    return {
+      ...emptyLine(),
+      sequenceNo,
+      processId: p.id,
+      operationDetail: p.operationDetail,
+      description: p.description || '',
+      fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
+      toolList: p.toolList || '', toolIds: p.toolIds || [],
+      machineAssigned: mapping?.machineName || p.machine || '',
+      alternateMachines: [],
+      setupTime: p.setupTime || '',
+      machineTime: p.machineTime || '',
+      ncProgram: p.ncProgram || '',
+      operationImages: p.operationImages || [],
+      isFinalInspection: p.isFinalInspection === true,
+    }
+  }
+
+  function loadProcessesForProduct(productId: string): LineForm[] {
+    return matchingProcessDetails(productId).map((p, i) => buildLineFromProcess(p, i + 1, productId))
+  }
 
   function handleWorkOrderChange(id: string) {
     const wo = workOrders.find((w) => w.id === id)
@@ -164,10 +205,14 @@ export default function RouteCardPage() {
         const found = products.find((p) => p.id === wo.productId || p.productNo === wo.productId)
         if (found) matchedProductId = found.id
       }
+      const lines = prev.lines.length === 0 && matchedProductId && matchedProductId !== prev.productId
+        ? loadProcessesForProduct(matchedProductId)
+        : prev.lines
       return {
         ...prev,
         workOrderId: id,
         productId: matchedProductId,
+        lines,
         batchId: linkedBatches.length === 1 ? linkedBatches[0].id : (linkedBatches.length > 1 ? '' : prev.batchId),
         workOrderBatchNumber: wo?.workOrderBatchNumber || prev.workOrderBatchNumber,
         partNumberName: wo?.partNumberName || prev.partNumberName,
@@ -178,7 +223,17 @@ export default function RouteCardPage() {
   }
 
   function handleProductChange(id: string) {
-    setForm((prev) => ({ ...prev, productId: id, workOrderId: '', batchId: '', lines: [] }))
+    if (mode === 'view') {
+      setForm((prev) => ({ ...prev, productId: id }))
+      return
+    }
+    setForm((prev) => ({
+      ...prev,
+      productId: id,
+      workOrderId: '',
+      batchId: '',
+      lines: loadProcessesForProduct(id),
+    }))
   }
 
   function handleRevisionChange(revision: string) {
@@ -198,30 +253,7 @@ export default function RouteCardPage() {
     if (!processId) return
     const p = processDetails.find((x) => x.id === processId)
     if (!p) return
-    const curProductNo = products.find((p) => p.id === form.productId)?.productNo || ''
-    const mapping = processMachineMappings.find((m) => {
-      if (m.processDetailId === processId) return true
-      if (m.operationDetail !== p.operationDetail) return false
-      if (m.productId === form.productId) return true
-      if (curProductNo && m.productId === curProductNo) return true
-      return false
-    })
-    const line: LineForm = {
-      ...emptyLine(),
-      sequenceNo: form.lines.length + 1,
-      processId: p.id,
-      operationDetail: p.operationDetail,
-      description: p.description || '',
-      fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
-      toolList: p.toolList || '', toolIds: p.toolIds || [],
-      machineAssigned: mapping?.machineName || p.machine || '',
-      alternateMachines: [],
-      setupTime: p.setupTime || '',
-      machineTime: p.machineTime || '',
-      ncProgram: p.ncProgram || '',
-      operationImages: p.operationImages || [],
-      isFinalInspection: p.isFinalInspection === true,
-    }
+    const line = buildLineFromProcess(p, form.lines.length + 1, form.productId)
     setForm((prev) => ({ ...prev, lines: [...prev.lines, line] }))
   }
 
