@@ -593,18 +593,6 @@ export default function InprocessInspectionPage() {
             )}
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
-            <Input id="ipiAcceptedQty" label="Accepted Quantity" type="number" min="0" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => {
-              const v = e.target.value
-              setForm((prev) => ({ ...prev, quantityAccepted: v, quantityRejected: v !== '' && prev.quantityRejected === '' ? '0' : prev.quantityRejected }))
-              if (errors.quantityAccepted) setErrors((prev) => { const n = { ...prev }; delete n.quantityAccepted; return n })
-              setFormError('')
-            }} disabled={!editing} />
-            <Input id="ipiRejectedQty" label="Rejected Quantity" type="number" min="0" placeholder="0" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} disabled={!editing} />
-            {Number(form.quantityRejected) > 0 && (
-              <div className="col-span-2">
-                <Input id="ipiRejectionReason" label="Rejection Reason *" placeholder="e.g. Surface finish out of tolerance" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} disabled={!editing} />
-              </div>
-            )}
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
             <Input id="ipiRc" label="Route Card / Batch" placeholder="Filled from selected route card" disabled value={form.routeCardNo ? `${form.routeCardNo}${form.batchNumber ? ` · ${form.batchNumber}` : ''}` : ''} />
           </div>
@@ -658,6 +646,24 @@ export default function InprocessInspectionPage() {
               />
             </div>
           )}
+
+          <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
+            <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Input id="ipiAcceptedQty" label="Accepted Quantity" type="number" min="0" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => {
+                const v = e.target.value
+                setForm((prev) => ({ ...prev, quantityAccepted: v, quantityRejected: v !== '' && prev.quantityRejected === '' ? '0' : prev.quantityRejected }))
+                if (errors.quantityAccepted) setErrors((prev) => { const n = { ...prev }; delete n.quantityAccepted; return n })
+                setFormError('')
+              }} disabled={!editing} />
+              <Input id="ipiRejectedQty" label="Rejected Quantity" type="number" min="0" placeholder="0" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} disabled={!editing} />
+              {Number(form.quantityRejected) > 0 && (
+                <div className="col-span-2">
+                  <Input id="ipiRejectionReason" label="Rejection Reason *" placeholder="e.g. Surface finish out of tolerance" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} disabled={!editing} />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
             </div>
           </div>

@@ -24,13 +24,14 @@ import { creditFromFinalInspection, getFGCredits } from '@/lib/api'
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
   qpRef: string; inspectedBy: string; customerName: string; orderNumber: string; workOrderId: string
-  revision: string
+  revision: string; quantityAccepted: string; quantityRejected: string; rejectionReason: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   inspectionNo: '', date: '', workOrderBatchNumber: '', partNumber: '',
   qpRef: '', inspectedBy: '', customerName: '', orderNumber: '', workOrderId: '', revision: '',
+  quantityAccepted: '', quantityRejected: '', rejectionReason: '',
 }
 
 const draftOpts = [
@@ -148,7 +149,7 @@ export default function FinalInspectionPage() {
       const names = missingIpi.map((l) => `"${l.operationDetail}"`).join(', ')
       return { ok: false, message: `In-process inspection is not Completed for: ${names}. Complete it under Quality → In-process Inspection.` }
     }
-    const noQa = lines.filter((l) => !logQaDone(rc.routeCardNo, l.operationDetail))
+    const noQa = lines.filter((l) => l !== finalLine && !logQaDone(rc.routeCardNo, l.operationDetail))
     if (noQa.length > 0) {
       const names = noQa.map((l) => `"${l.operationDetail}"`).join(', ')
       return { ok: false, message: `QA is not submitted on the log entries for: ${names}. Submit QA under Production → Log Entry.` }
@@ -196,7 +197,7 @@ export default function FinalInspectionPage() {
         if (!plan.processName || finalLine.operationDetail !== plan.processName) return false
         if (!lines.filter((l) => l !== finalLine).every((l) => (l.status || 'Pending') === 'Completed')) return false
         if (!lines.filter((l) => l !== finalLine).every((l) => ipiDone(b.batchNumber, l.operationDetail || ''))) return false
-        return lines.every((l) => logQaDone(rc.routeCardNo, l.operationDetail))
+        return lines.filter((l) => l !== finalLine).every((l) => logQaDone(rc.routeCardNo, l.operationDetail))
       })
       for (const batch of planBatches) {
         const key = `${plan.planId}|${batch.batchNumber}`
@@ -350,6 +351,9 @@ export default function FinalInspectionPage() {
       customerName: (item as any).customerName || '', orderNumber: (item as any).orderNumber || '',
       workOrderId: (item as any).workOrderId || '',
       revision: (item as any).revision || '',
+      quantityAccepted: item.quantityAccepted != null ? String(item.quantityAccepted) : '',
+      quantityRejected: item.quantityRejected != null ? String(item.quantityRejected) : '',
+      rejectionReason: item.rejectionReason || '',
     })
     setReadings((item.readings || []).map((r) => ({ serialNumber: r.serialNumber, qualityPlanLineId: r.qualityPlanLineId, actualValue: r.actualValue, remarks: r.remarks || '' })))
     setErrors({})
@@ -396,6 +400,13 @@ export default function FinalInspectionPage() {
     if (!form.workOrderBatchNumber.trim()) return 'Work Order / Batch Number is required'
     if (!form.qpRef) return 'Select a Quality Plan (only plans marked as Final Inspection are available)'
     if (!routeCardCheck.ok) return routeCardCheck.message
+    const accRaw = form.quantityAccepted.trim()
+    const rejRaw = form.quantityRejected.trim()
+    if (accRaw === '' && rejRaw !== '') return 'Enter Accepted Quantity first — rejected quantity is counted against it'
+    if (accRaw !== '' && (Number.isNaN(Number(accRaw)) || Number(accRaw) < 0)) return 'Accepted Quantity must be a number 0 or more'
+    if (rejRaw !== '' && (Number.isNaN(Number(rejRaw)) || Number(rejRaw) < 0)) return 'Rejected Quantity must be a number 0 or more'
+    const rejNum = rejRaw === '' ? 0 : Number(rejRaw)
+    if (rejNum > 0 && !form.rejectionReason.trim()) return 'Rejection reason is required when rejected quantity is more than 0'
     if (!serials.length) return 'Add at least one serial number'
     const lines = selectedPlan?.lines || []
     if (statusFlag === 'Completed') {
@@ -414,6 +425,11 @@ export default function FinalInspectionPage() {
     const lines = readings
       .filter((r) => r.actualValue.trim() || r.remarks.trim())
       .map((r) => ({ qualityPlanId: selectedPlan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
+    const accRaw = form.quantityAccepted.trim()
+    const rejRaw = form.quantityRejected.trim()
+    const quantityAccepted = accRaw === '' ? null : Number(accRaw)
+    let quantityRejected = rejRaw === '' ? null : Number(rejRaw)
+    if (quantityAccepted !== null && quantityRejected === null) quantityRejected = 0
     const payload = {
       inspectionNo: form.inspectionNo, date: form.date || null,
       workOrderBatchNumber: form.workOrderBatchNumber, partNumber: form.partNumber || null,
@@ -421,6 +437,8 @@ export default function FinalInspectionPage() {
       customerName: form.customerName || null, orderNumber: form.orderNumber || null,
       workOrderId: form.workOrderId || null,
       revision: form.revision || null,
+      quantityAccepted, quantityRejected,
+      rejectionReason: (quantityRejected !== null && quantityRejected > 0) ? form.rejectionReason.trim() : (form.rejectionReason.trim() || null),
       status: statusFlag, lines,
     }
     savingRef.current = true
@@ -495,7 +513,7 @@ export default function FinalInspectionPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Hidden until every other process is Completed, its in-process inspection is done, and QA is submitted on all log entries — then the route card, batch and final process appear here</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('final_inspection')}</h1>            <p className="text-sm text-text-muted mt-0.5">Hidden until every other process is Completed, its in-process inspection is done, and QA is submitted on each of their log entries — then the route card, batch and final process appear here</p></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -532,7 +550,7 @@ export default function FinalInspectionPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No final inspections ready yet. A batch appears here after all other processes are Completed, their in-process inspections are Completed, and QA is submitted on every log entry.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching inspections found' : 'No final inspections ready yet. A batch appears here after all other processes are Completed, their in-process inspections are Completed, and QA is submitted on each of their log entries (the final process\'s own QA is entered after final inspection).'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -716,6 +734,24 @@ export default function FinalInspectionPage() {
               />
             </div>
           )}
+
+          <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
+            <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <Input id="fiAcceptedQty" label="Accepted Quantity" type="number" min="0" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => {
+                const v = e.target.value
+                setForm((prev) => ({ ...prev, quantityAccepted: v, quantityRejected: v !== '' && prev.quantityRejected === '' ? '0' : prev.quantityRejected }))
+                if (errors.quantityAccepted) setErrors((prev) => { const n = { ...prev }; delete n.quantityAccepted; return n })
+                setFormError('')
+              }} disabled={!editing} />
+              <Input id="fiRejectedQty" label="Rejected Quantity" type="number" min="0" placeholder="0" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} disabled={!editing} />
+              {Number(form.quantityRejected) > 0 && (
+                <div className="col-span-2">
+                  <Input id="fiRejectionReason" label="Rejection Reason *" placeholder="e.g. Surface finish out of tolerance" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} disabled={!editing} />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
             </div>
           </div>

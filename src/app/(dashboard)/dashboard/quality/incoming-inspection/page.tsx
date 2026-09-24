@@ -685,7 +685,7 @@ function openView(item: typeof incomingInspections[0]) {
         )}
 
         <div className="mt-4 rounded-lg border border-border bg-surface-muted px-4 py-3">
-          <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">After Testing — Enter Results</p>
+          <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Input id="iiQtyAcc" label="Quantity Accepted" type="number" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} />
             <Input id="iiQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
@@ -802,7 +802,7 @@ function openView(item: typeof incomingInspections[0]) {
             )}
 
             <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
-              <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">After Testing — Enter Results</p>
+              <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-4">
                 <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
                 <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
