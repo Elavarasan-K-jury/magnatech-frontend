@@ -130,7 +130,7 @@ export default function FinalInspectionPage() {
     if (!batch) return { ok: true, message: '' }
     const plan = qualityPlans.find((q) => q.planId === form.qpRef)
     if (!plan || !plan.processId) return { ok: true, message: '' }
-    const rc = routeCards.find((r) => r.batchId === batch.id)
+    const rc = routeCards.find((r) => r.batchId === batch.id || r.workOrderBatchNumber === batch.batchNumber)
     if (!rc) return { ok: false, message: 'No route card found for this batch. Please create a route card first.' }
     const lines = rc.lines || []
     const finalLine = lines.find((l) => l.isFinalInspection === true)
@@ -652,7 +652,7 @@ export default function FinalInspectionPage() {
                   qpRef: '',
                 }))
                 setReadings([]); setSerialInput(''); setSerialError('')
-              }} disabled={!editing} />
+              }} disabled />
             </div>
             {form.partNumber ? (
               filteredBatchOpts.length > 0 ? (
@@ -660,7 +660,7 @@ export default function FinalInspectionPage() {
                   const b = batches.find((x) => x.batchNumber === e.target.value)
                   setForm((prev) => ({ ...prev, workOrderBatchNumber: e.target.value, workOrderId: b?.workOrderId || '', qpRef: '' }))
                   setReadings([]); setSerialInput(''); setSerialError('')
-                }} error={errors.workOrderBatchNumber} disabled={!editing} />
+                }} error={errors.workOrderBatchNumber} disabled />
               ) : (
                 <Input id="fiWo" label="Batch / Work Order" placeholder="No batches for this product" disabled value={form.workOrderBatchNumber} />
               )
@@ -670,14 +670,15 @@ export default function FinalInspectionPage() {
                   const b = batches.find((x) => x.batchNumber === e.target.value)
                   setForm((prev) => ({ ...prev, workOrderBatchNumber: e.target.value, partNumber: b?.productNo || b?.productName || prev.partNumber, workOrderId: b?.workOrderId || '', qpRef: '', revision: b?.revision || prev.revision }))
                   setReadings([]); setSerialInput(''); setSerialError('')
-                }} error={errors.workOrderBatchNumber} disabled={!editing} />
+                }} error={errors.workOrderBatchNumber} disabled />
               ) : (
                 <Input id="fiWo" label="Batch / Work Order *" placeholder="No batches yet" disabled value={form.workOrderBatchNumber} />
               )
             )}
             <Input id="fiWorkOrder" label="Work Order" placeholder="Auto-filled from batch" disabled value={workOrders.find((w) => w.id === form.workOrderId)?.workOrderBatchNumber || form.workOrderId} />
+            <Input id="fiRc" label="Route Card" placeholder="Auto-filled from batch" disabled value={formRc?.routeCardNo || ''} />
             {qpOpts.length > 0 ? (
-              <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with ready route card batches..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled={!editing} />
+              <Select id="fiQpRef" label="Quality Plan *" options={qpOpts} placeholder="Plans with ready route card batches..." value={form.qpRef} onChange={(e) => setVal('qpRef', e.target.value)} disabled />
             ) : (
               <Input id="fiQpRef" label="Quality Plan" placeholder={form.workOrderBatchNumber ? 'No final inspection plans for this batch' : 'Select a batch to load quality plans'} disabled value={form.qpRef} />
             )}
