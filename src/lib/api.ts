@@ -19,6 +19,17 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 api.interceptors.response.use(
   (res: AxiosResponse) => res,
   async (error: AxiosError) => {
+    const status = error.response?.status
+    if (status === 502 || status === 503 || status === 504) {
+      const body = error.response?.data as { message?: string } | undefined
+      error.message = body?.message || 'Service is temporarily unavailable. Please try again shortly.'
+      if (error.response && !error.response.data) {
+        error.response.data = { success: false, message: error.message }
+      } else if (error.response && typeof error.response.data === 'object' && error.response.data) {
+        const data = error.response.data as Record<string, unknown>
+        if (!data.message) data.message = error.message
+      }
+    }
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     if (error.response?.status === 401 && !originalRequest._retry && typeof window !== 'undefined') {
       originalRequest._retry = true
