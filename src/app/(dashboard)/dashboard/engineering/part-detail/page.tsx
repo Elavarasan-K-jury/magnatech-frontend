@@ -290,7 +290,7 @@ export default function PartDetailPage() {
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('raw_material')}</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export</Button>
+              <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export PDF</Button>
               <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
             </div>
           </div>

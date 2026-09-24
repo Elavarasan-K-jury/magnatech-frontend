@@ -14,16 +14,16 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { RouteCard, RouteCardLine } from '@/types'
+import type { RouteCard, RouteCardLine, LogEntry, DispatchDetail, Company } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
-import { updateRouteCardLine, getInprocessInspections, getFinalInspections } from '@/lib/api'
+import { updateRouteCardLine, getInprocessInspections, getFinalInspections, getLogEntries, getDispatchDetails, getCompany } from '@/lib/api'
 import type { InprocessInspection, InspectionReading, FinalInspection } from '@/types'
 
 interface LineForm {
@@ -63,7 +63,11 @@ export default function RouteCardPage() {
   const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
-  useEffect(() => { fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails(); fetchQuotations() }, [])
+  const [companyData, setCompanyData] = useState<Company | null>(null)
+  useEffect(() => {
+    fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails(); fetchQuotations()
+    getCompany().then((c) => setCompanyData(c)).catch(() => {})
+  }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -515,6 +519,337 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     }
   }
 
+  function escapeHtml(v: unknown): string {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
+
+  async function handleExportPdf(rc: RouteCard & { lines?: RouteCardLine[] }) {
+    try {
+      const lines = (rc.lines && rc.lines.length > 0 ? rc.lines : routeCardLines.filter((l) => l.routeCardId === rc.id))
+        .slice()
+        .sort((a, b) => (a.sequenceNo || 0) - (b.sequenceNo || 0))
+      const product = rc.productId ? products.find((p) => p.id === rc.productId) : null
+      const batch = rc.batchId ? batches.find((b) => b.id === rc.batchId) : null
+      const wo = rc.workOrderId ? workOrders.find((w) => w.id === rc.workOrderId) : null
+      const company = companyData || await getCompany().catch(() => null)
+      const [logsRes, inprocRes, finalRes, dispatchRes] = await Promise.all([
+        getLogEntries({ routeCardNo: rc.routeCardNo, limit: '500' }).catch(() => ({ data: [] as LogEntry[] })),
+        getInprocessInspections({ routeCardNo: rc.routeCardNo, limit: '500' }).catch(() => ({ data: [] as InprocessInspection[] })),
+        rc.workOrderBatchNumber
+          ? getFinalInspections({ workOrderBatchNumber: rc.workOrderBatchNumber, limit: '500' }).catch(() => ({ data: [] as FinalInspection[] }))
+          : Promise.resolve({ data: [] as FinalInspection[] }),
+        getDispatchDetails({ limit: '200' }).catch(() => ({ data: [] as DispatchDetail[] })),
+      ])
+      const logs = (Array.isArray(logsRes?.data) ? logsRes.data : []) as LogEntry[]
+      const inprocs = (Array.isArray(inprocRes?.data) ? inprocRes.data : []) as InprocessInspection[]
+      const finals = (Array.isArray(finalRes?.data) ? finalRes.data : []) as FinalInspection[]
+      const dispatches = (Array.isArray(dispatchRes?.data) ? dispatchRes.data : []) as DispatchDetail[]
+
+      const esc = escapeHtml
+      const fmtDate = (d?: string | null) => {
+        if (!d) return '—'
+        const dt = new Date(d)
+        if (Number.isNaN(dt.getTime())) return '—'
+        return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      }
+      const num = (v: string | number | null | undefined): number | null => {
+        if (v === '' || v == null) return null
+        const n = Number(v)
+        return Number.isFinite(n) ? n : null
+      }
+      const showQty = (v: string | number | null | undefined): string => {
+        const n = num(v)
+        if (n == null) return '—'
+        return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '')
+      }
+      const showNum = (n: number | null): string => (n == null || n <= 0 ? (n === 0 ? '0' : '—') : Number.isInteger(n) ? String(n) : String(n))
+      const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
+      const opsMatch = (a: string | null | undefined, b: string | null | undefined) => {
+        const na = norm(a)
+        const nb = norm(b)
+        if (!na || !nb) return false
+        return na === nb || na.includes(nb) || nb.includes(na)
+      }
+      const c = company as Company | null
+      const logoTag = c?.logoUrl ? `<img src="${esc(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+
+      const productNo = product?.productNo || batch?.productNo || ''
+      const productDesc =
+        rc.partNumberName ||
+        (productNo && product?.name ? `${productNo} / ${product.name}` : product?.name) ||
+        (batch?.productNo && batch?.productName ? `${batch.productNo} / ${batch.productName}` : batch?.productName) ||
+        wo?.partNumberName ||
+        ''
+      const headerDate = rc.dateCreated || wo?.workOrderDate || rc.createdAt
+      const batchQty = batch?.batchQuantity ? num(batch.batchQuantity) : null
+      const woQty = wo?.quantity != null ? num(wo.quantity) : null
+
+      const matchTerms = [
+        productNo,
+        product?.name,
+        batch?.productNo,
+        batch?.productName,
+        rc.partNumberName,
+        productDesc,
+        rc.workOrderBatchNumber,
+        wo?.workOrderBatchNumber,
+        wo?.customerOrderNumber,
+        batch?.batchNumber,
+      ].filter((t): t is string => !!t && t.trim().length > 0)
+
+      const outwardDispatches = dispatches.filter((d) => {
+        if ((d.direction || '').toLowerCase() !== 'outward') return false
+        const hay = `${d.description || ''} ${d.remarks || ''} ${d.customerName || ''}`.toLowerCase()
+        return matchTerms.some((t) => hay.includes(t.toLowerCase()))
+      })
+      const dispatchRows = outwardDispatches.length > 0
+        ? outwardDispatches.map((d) => `
+            <tr>
+              <td>${esc(d.dcNumber) || '—'}</td>
+              <td>${fmtDate(d.dcDate)}</td>
+              <td>${showQty(d.quantity)}</td>
+              <td>${esc(d.customerName) || '—'}</td>
+            </tr>`).join('')
+        : `<tr><td colspan="4" style="color:#94a3b8;text-align:center;background:#f8fafc">No outward dispatch recorded for this product / work order</td></tr>`
+
+      const processBlocks = lines.map((line, idx) => {
+        const status = line.status || 'Pending'
+        const isCompleted = status === 'Completed'
+        const lineLogs = logs.filter(
+          (l) => l.routeCardNo === rc.routeCardNo && opsMatch(l.operationDetail, line.operationDetail)
+        )
+        const startDates = lineLogs.map((l) => l.date).filter(Boolean).sort() as string[]
+        const endDates = lineLogs.map((l) => l.endDate || l.date).filter(Boolean).sort() as string[]
+        const processStart = startDates[0] || null
+        const processEnd = endDates[endDates.length - 1] || null
+
+        const logInput = lineLogs.reduce((s, l) => s + (num(l.quantityProduced) || 0), 0)
+        const logAccepted = lineLogs.reduce((s, l) => s + (num(l.acceptedQty) || 0), 0)
+        const logRejected = lineLogs.reduce((s, l) => s + (num(l.quantityRejected) || 0), 0)
+        const lineAccepted = num(line.acceptedQty)
+        const lineRejected = num(line.rejectedQty)
+        const lineNc = num(line.nonConformingQty)
+
+        const inputQty = lineAccepted != null || logInput > 0
+          ? (logInput > 0 ? logInput : lineAccepted)
+          : lineAccepted
+        const acceptedQty = lineAccepted ?? (logAccepted > 0 ? logAccepted : (isCompleted && logInput > 0 ? logInput - logRejected : null))
+        const rejectedQty = lineRejected ?? (logRejected > 0 ? logRejected : null)
+        const outputQty = acceptedQty ?? (isCompleted && logInput > 0 ? logInput - logRejected : logInput > 0 ? logInput : null)
+        const ncQty = lineNc
+
+        const operatorRows = lineLogs.length > 0
+          ? lineLogs.map((l) => `
+              <tr>
+                <td>${esc(l.operatorName) || '—'}</td>
+                <td>${showQty(l.quantityProduced)}</td>
+                <td>${fmtDate(l.date)}</td>
+                <td>${esc(l.logNo) || '—'}</td>
+              </tr>`).join('')
+          : `<tr><td colspan="4" style="color:#94a3b8;text-align:center;background:#f8fafc">No operator logs recorded</td></tr>`
+
+        let inspectedBy = '—'
+        let qualDate: string | null = null
+        let inspNote = ''
+        if (line.isFinalInspection) {
+          const fi = finals.find((f) => !f.workOrderBatchNumber || f.workOrderBatchNumber === rc.workOrderBatchNumber) || finals[0]
+          if (fi) {
+            inspectedBy = fi.inspectedBy || '—'
+            qualDate = fi.date
+            if (fi.result) inspNote = `Result: ${fi.result}`
+          }
+        } else {
+          const ip =
+            inprocs.find((i) => i.routeCardNo === rc.routeCardNo && opsMatch(i.operationDetail, line.operationDetail)) ||
+            inprocs.find((i) => opsMatch(i.operationDetail, line.operationDetail))
+          if (ip) {
+            inspectedBy = ip.inspectedBy || '—'
+            qualDate = ip.date
+            if (ip.result) inspNote = `Result: ${ip.result}`
+          }
+        }
+        if (inspectedBy === '—') {
+          const qa = lineLogs.find((l) => l.qaBy)
+          if (qa?.qaBy) {
+            inspectedBy = qa.qaBy
+            qualDate = qa.qaAt || qa.date
+          }
+        }
+        if (inspectedBy === '—' && isCompleted && finals[0]?.inspectedBy) {
+          inspectedBy = finals[0].inspectedBy
+          qualDate = qualDate || finals[0].date
+        }
+
+        const notes = [line.description, line.rejectionRemarks, line.nonConformingRemarks, inspNote]
+          .filter(Boolean)
+          .join(' · ')
+
+        const statusCell = isCompleted
+          ? ''
+          : `<div class="cell"><span class="lbl">Status</span><span class="val status-pending">${esc(status)}</span></div>`
+
+        return `
+          <section class="process-block">
+            <div class="proc-head">
+              <div class="proc-title">
+                <span class="proc-no">${idx + 1}.</span>
+                <span>${esc(line.operationDetail)}</span>
+                ${line.isFinalInspection ? '<span class="fi-tag">Final Inspection</span>' : ''}
+              </div>
+              <span class="badge ${isCompleted ? 'badge-ok' : 'badge-pending'}">${esc(status)}</span>
+            </div>
+            <div class="proc-grid">
+              <div class="cell"><span class="lbl">Machine / Process</span><span class="val">${esc(line.machineAssigned) || '—'}</span></div>
+              <div class="cell"><span class="lbl">Process Start Date</span><span class="val">${fmtDate(processStart)}</span></div>
+              <div class="cell"><span class="lbl">Process End Date</span><span class="val">${fmtDate(processEnd)}</span></div>
+              ${statusCell}
+            </div>
+            <div class="proc-grid">
+              <div class="cell"><span class="lbl">Input Qty</span><span class="val">${showNum(inputQty)}</span></div>
+              <div class="cell"><span class="lbl">Output Qty</span><span class="val">${showNum(outputQty)}</span></div>
+              <div class="cell"><span class="lbl">NC Qty</span><span class="val">${showNum(ncQty)}</span></div>
+              <div class="cell"><span class="lbl">Accepted Qty</span><span class="val">${showNum(acceptedQty)}</span></div>
+              <div class="cell"><span class="lbl">Rejected Qty</span><span class="val">${showNum(rejectedQty)}</span></div>
+              <div class="cell"><span class="lbl">Inspected by</span><span class="val">${esc(inspectedBy)}</span></div>
+              <div class="cell"><span class="lbl">Qualification Date</span><span class="val">${fmtDate(qualDate)}</span></div>
+              <div class="cell"><span class="lbl">Log Entries</span><span class="val">${lineLogs.length || '—'}</span></div>
+            </div>
+            <div class="sub-h">Operators</div>
+            <table class="ops">
+              <thead><tr><th>Operator</th><th>Qty</th><th>Date</th><th>Log No</th></tr></thead>
+              <tbody>${operatorRows}</tbody>
+            </table>
+            <div class="notes"><span class="lbl">Notes:</span> ${esc(notes) || '—'}</div>
+          </section>`
+      }).join('')
+
+      const printHtml = `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Production Route Card — ${esc(rc.routeCardNo)}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #ffffff !important; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #333333; padding: 24px; }
+  @page { size: A4 portrait; margin: 12mm; }
+  .title-bar { background: #1B2A4A; color: #ffffff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .title-bar h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .title-bar .t-meta { font-size: 10px; text-align: right; line-height: 1.5; }
+  .gold-rule { height: 2px; background: #D4AF37; margin-bottom: 12px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .company { font-size: 18px; font-weight: 700; color: #1B2A4A; }
+  .company-sub { font-size: 10px; color: #666666; margin-top: 2px; }
+  .report-title { text-align: right; }
+  .report-title p { font-size: 10px; color: #666666; margin-top: 2px; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; margin-bottom: 16px; padding: 10px 12px; background: #F5F5F5; border: 1px solid #e5e5e5; }
+  .meta .cell { display: flex; flex-direction: column; gap: 2px; }
+  .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; color: #666666; font-weight: 600; }
+  .val { font-size: 11px; color: #222222; font-weight: 600; word-break: break-word; }
+  .process-block { border: 1px solid #e5e5e5; margin-bottom: 12px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .proc-head { display: flex; justify-content: space-between; align-items: center; background: #1B2A4A; color: #fff; padding: 7px 12px; }
+  .proc-title { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .proc-no { color: #D4AF37; }
+  .fi-tag { font-size: 9px; font-weight: 600; background: rgba(212,175,55,0.25); color: #D4AF37; padding: 2px 6px; margin-left: 4px; }
+  .badge { font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .badge-ok { background: #dcfce7; color: #166534; }
+  .badge-pending { background: #fef3c7; color: #92400e; }
+  .proc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 12px; padding: 10px 12px; }
+  .proc-grid + .proc-grid { padding-top: 0; }
+  .proc-grid .cell { display: flex; flex-direction: column; gap: 2px; }
+  .status-pending { color: #b45309; }
+  .sub-h { font-size: 10px; font-weight: 700; color: #1B2A4A; padding: 0 12px 6px; text-transform: uppercase; letter-spacing: 0.3px; }
+  table.ops, table.dispatch { width: calc(100% - 24px); margin: 0 12px 10px; border-collapse: collapse; }
+  th { background: #F5F5F5; color: #666666; padding: 6px 10px; text-align: left; font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #ddd; }
+  td { padding: 5px 10px; font-size: 10px; color: #333; border-bottom: 1px solid #e5e5e5; }
+  tr:nth-child(even) td { background: #fafafa; }
+  .notes { padding: 0 12px 10px; font-size: 10px; color: #333; }
+  .dispatch { margin-top: 4px; }
+  .section-title { font-size: 12px; font-weight: 700; color: #1B2A4A; margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #D4AF37; }
+  .footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid #D4AF37; display: flex; justify-content: space-between; font-size: 9px; color: #666666; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; }
+  .sign div { border-top: 1px solid #999; padding-top: 6px; font-size: 10px; color: #666666; text-align: center; }
+  @media print {
+    body { padding: 0; background: #fff !important; }
+    .no-print { display: none !important; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  }
+</style>
+</head><body>
+  <div class="no-print" style="text-align:right;margin-bottom:12px">
+    <button onclick="window.print()" style="background:#1B2A4A;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Print / Save PDF</button>
+    <button onclick="window.close()" style="background:#F5F5F5;color:#1B2A4A;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
+  </div>
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      ${logoTag}
+      <h1>Production Route Card / Traveler</h1>
+    </div>
+    <div class="t-meta">
+      <div>Route Card No: <b>${esc(rc.routeCardNo)}</b></div>
+      <div>Generated: ${fmtDate(new Date().toISOString())}</div>
+    </div>
+  </div>
+  <div class="gold-rule"></div>
+  <div class="header">
+    <div>
+      <div class="company">${esc(c?.name) || 'Aerospace ERP'}</div>
+      <div class="company-sub">${esc(c?.address) || ''}${c?.pincode ? ' - ' + esc(c.pincode) : ''}</div>
+      <div class="company-sub">${esc(c?.state) || ''}${c?.country ? ', ' + esc(c.country) : ''}</div>
+      <div class="company-sub">GSTIN: ${esc(c?.gstNumber) || '-'} | Phone: ${esc(c?.phone) || '-'}</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div class="cell"><span class="lbl">Route Card No</span><span class="val">${esc(rc.routeCardNo)}</span></div>
+    <div class="cell"><span class="lbl">Date</span><span class="val">${fmtDate(headerDate)}</span></div>
+    <div class="cell"><span class="lbl">Product No</span><span class="val">${esc(productNo) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Revision No</span><span class="val">${esc(rc.revision || product?.revision || batch?.revision) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Product Description</span><span class="val">${esc(productDesc) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Heat Code</span><span class="val">${esc(batch?.heatCode) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Work Order</span><span class="val">${esc(rc.workOrderBatchNumber || wo?.workOrderBatchNumber) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Batch No</span><span class="val">${esc(batch?.batchNumber) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Order Qty</span><span class="val">${showNum(woQty ?? batchQty)}</span></div>
+    <div class="cell"><span class="lbl">Customer Order</span><span class="val">${esc(wo?.customerOrderNumber) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Card Status</span><span class="val">${esc(rc.status) || '—'}</span></div>
+    <div class="cell"><span class="lbl">Operations</span><span class="val">${lines.length}</span></div>
+  </div>
+
+  ${processBlocks || '<p style="color:#94a3b8;text-align:center;padding:16px">No process lines on this route card.</p>'}
+
+  <div class="section-title">Dispatch Details</div>
+  <table class="dispatch">
+    <thead><tr><th>DC No</th><th>DC Date</th><th>Quantity</th><th>Customer</th></tr></thead>
+    <tbody>${dispatchRows}</tbody>
+  </table>
+
+  <div class="sign">
+    <div>Prepared By</div>
+    <div>Quality / Inspected By</div>
+    <div>Approved By</div>
+  </div>
+
+  <div class="footer">
+    <span>Production Route Card / Traveler — ${esc(c?.name) || 'Aerospace ERP'}</span>
+    <span>${esc(rc.routeCardNo)}</span>
+  </div>
+</body></html>`
+
+      const w = window.open('', '_blank')
+      if (w) {
+        w.document.write(printHtml)
+        w.document.close()
+      } else {
+        toast.error('Popup blocked. Please allow popups to export PDF.')
+      }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to export PDF')
+    }
+  }
+
   function openLineEdit(routeCardId: string, line: RouteCardLine) {
     setEditingLine({ routeCardId, line })
     setLineForm({
@@ -662,9 +997,10 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                           <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.status === 'Completed' ? 'bg-success/10 text-success' : r.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.status}</span></td>
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                              <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => handleExportPdf(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Export PDF"><Printer className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
                           </td>
                         </tr>
@@ -726,6 +1062,12 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
+            {mode === 'view' && editId && (() => {
+              const rc = tableRows.find((x) => x.id === editId)
+              return rc ? (
+                <Button variant="secondary" onClick={() => handleExportPdf(rc)}><Printer className="w-4 h-4 mr-1" />Export PDF</Button>
+              ) : null
+            })()}
             {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }

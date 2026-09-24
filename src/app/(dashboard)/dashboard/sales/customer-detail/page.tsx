@@ -22,6 +22,9 @@ interface FormData {
   customerName: string; customerId: string; contactPerson1: string; contactPerson2: string
   phone1: string; phone2: string; email1: string; email2: string
   addressLine1: string; addressLine2: string; addressLine3: string; addressLine4: string
+  sameBillingShipping: boolean
+  shippingAddressLine1: string; shippingAddressLine2: string; shippingAddressLine3: string; shippingAddressLine4: string
+  shippingGstinNo: string
   gstinNo: string; panNo: string; isCustomerActive: boolean; customerSegment: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
@@ -30,6 +33,9 @@ const emptyForm: FormData = {
   customerName: '', customerId: '', contactPerson1: '', contactPerson2: '',
   phone1: '', phone2: '', email1: '', email2: '',
   addressLine1: '', addressLine2: '', addressLine3: '', addressLine4: '',
+  sameBillingShipping: true,
+  shippingAddressLine1: '', shippingAddressLine2: '', shippingAddressLine3: '', shippingAddressLine4: '',
+  shippingGstinNo: '',
   gstinNo: '', panNo: '', isCustomerActive: true, customerSegment: '',
 }
 
@@ -78,6 +84,10 @@ export default function SalesCustomerDetailPage() {
     if (!form.phone1.trim()) e.phone1 = 'Phone 1 is required'
     if (!form.addressLine1.trim()) e.addressLine1 = 'Address Line 1 is required'
     if (!form.addressLine2.trim()) e.addressLine2 = 'Address Line 2 is required'
+    if (!form.sameBillingShipping) {
+      if (!form.shippingAddressLine1.trim()) e.shippingAddressLine1 = 'Shipping Address Line 1 is required'
+      if (!form.shippingAddressLine2.trim()) e.shippingAddressLine2 = 'Shipping Address Line 2 is required'
+    }
     if (form.email1.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email1)) e.email1 = 'Enter a valid email address'
     if (form.email2.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email2)) e.email2 = 'Enter a valid email address'
     if (!form.customerSegment.trim()) e.customerSegment = 'Customer Segment is required'
@@ -99,6 +109,12 @@ export default function SalesCustomerDetailPage() {
       email1: item.email1 || '', email2: item.email2 || '',
       addressLine1: item.addressLine1 || '', addressLine2: item.addressLine2 || '',
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
+      sameBillingShipping: item.sameBillingShipping ?? true,
+      shippingAddressLine1: item.shippingAddressLine1 || '',
+      shippingAddressLine2: item.shippingAddressLine2 || '',
+      shippingAddressLine3: item.shippingAddressLine3 || '',
+      shippingAddressLine4: item.shippingAddressLine4 || '',
+      shippingGstinNo: item.shippingGstinNo || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isCustomerActive: item.isCustomerActive, customerSegment: item.customerSegment,
     })
@@ -117,6 +133,12 @@ function openView(item: SalesCustomer) {
       email1: item.email1 || '', email2: item.email2 || '',
       addressLine1: item.addressLine1 || '', addressLine2: item.addressLine2 || '',
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
+      sameBillingShipping: item.sameBillingShipping ?? true,
+      shippingAddressLine1: item.shippingAddressLine1 || '',
+      shippingAddressLine2: item.shippingAddressLine2 || '',
+      shippingAddressLine3: item.shippingAddressLine3 || '',
+      shippingAddressLine4: item.shippingAddressLine4 || '',
+      shippingGstinNo: item.shippingGstinNo || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isCustomerActive: item.isCustomerActive, customerSegment: item.customerSegment,
     })
@@ -132,10 +154,18 @@ function openView(item: SalesCustomer) {
     if (Object.keys(e).length > 0) return
     setSaving(true)
     try {
+      const payload: FormData = form.sameBillingShipping
+        ? {
+            ...form,
+            shippingAddressLine1: '', shippingAddressLine2: '',
+            shippingAddressLine3: '', shippingAddressLine4: '',
+            shippingGstinNo: '',
+          }
+        : form
       if (editId) {
-        await updateCustomer(editId, form)
+        await updateCustomer(editId, payload)
       } else {
-        await addCustomer(form)
+        await addCustomer(payload)
       }
       toast.success(editId ? 'Customer updated' : 'Customer created')
       setShowForm(false)
@@ -265,6 +295,49 @@ function openView(item: SalesCustomer) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Select id="isCustomerActive" label="Is Customer Active" options={[{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]} value={form.isCustomerActive ? 'true' : 'false'} onChange={(e) => setVal('isCustomerActive', e.target.value === 'true')} />
             <Select id="customerSegment" label="Customer Segment *" options={segmentOpts} placeholder="Select segment..." value={form.customerSegment} onChange={(e) => setVal('customerSegment', e.target.value)} error={errors.customerSegment} />
+          </div>
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Shipping Address</h3>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.sameBillingShipping}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setVal('sameBillingShipping', checked)
+                  if (checked) {
+                    setForm((prev) => ({
+                      ...prev,
+                      sameBillingShipping: true,
+                      shippingAddressLine1: '',
+                      shippingAddressLine2: '',
+                      shippingAddressLine3: '',
+                      shippingAddressLine4: '',
+                      shippingGstinNo: '',
+                    }))
+                  }
+                }}
+                disabled={mode === 'view'}
+                className="w-4 h-4 accent-[var(--color-primary)]"
+              />
+              <span className="text-xs text-text-primary font-medium">Billing address as shipping address</span>
+            </label>
+            {form.sameBillingShipping ? (
+              <div className="mt-3 p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-muted space-y-1">
+                {[form.addressLine1, form.addressLine2, form.addressLine3, form.addressLine4].filter((l) => l && l.trim()).map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+                {!form.addressLine1.trim() && <p>Fill billing address above — shipping will match billing.</p>}
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4">
+                <Input id="custShipAddr1" label="Shipping Address Line 1 *" placeholder="e.g. 456 Warehouse Road" value={form.shippingAddressLine1} onChange={(e) => setVal('shippingAddressLine1', e.target.value)} error={errors.shippingAddressLine1} />
+                <Input id="custShipAddr2" label="Shipping Address Line 2 *" placeholder="e.g. Pune Hadapsar" value={form.shippingAddressLine2} onChange={(e) => setVal('shippingAddressLine2', e.target.value)} error={errors.shippingAddressLine2} />
+                <Input id="custShipAddr3" label="Shipping Address Line 3" placeholder="e.g. Pune" value={form.shippingAddressLine3} onChange={(e) => setVal('shippingAddressLine3', e.target.value)} />
+                <Input id="custShipAddr4" label="Shipping Address Line 4" placeholder="e.g. Maharashtra" value={form.shippingAddressLine4} onChange={(e) => setVal('shippingAddressLine4', e.target.value)} />
+                <Input id="custShipGstin" label="Shipping GSTIN" placeholder="e.g. 27AABCU9603R1ZN" value={form.shippingGstinNo} onChange={(e) => setVal('shippingGstinNo', e.target.value)} />
+              </div>
+            )}
           </div>
         </div>
       </SlidePanel>

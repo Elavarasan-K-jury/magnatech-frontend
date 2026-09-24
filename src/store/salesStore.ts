@@ -32,8 +32,8 @@ interface SalesStore {
   updateWorkOrder: (id: string, data: Partial<WorkOrder>) => Promise<void>
   deleteWorkOrder: (id: string) => Promise<void>
 
-  addSaleInvoice: (data: Omit<SaleInvoice, 'id' | 'createdAt' | 'updatedAt'>) => Promise<SaleInvoice>
-  updateSaleInvoice: (id: string, data: Partial<SaleInvoice>) => Promise<void>
+  addSaleInvoice: (data: Partial<SaleInvoice> & { lines?: SaleInvoice['lines'] }) => Promise<SaleInvoice>
+  updateSaleInvoice: (id: string, data: Partial<SaleInvoice> & { lines?: SaleInvoice['lines'] }) => Promise<void>
   deleteSaleInvoice: (id: string) => Promise<void>
 }
 
@@ -123,7 +123,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
   },
 
   addSaleInvoice: async (data) => {
-    const record = await api.createSaleInvoice(data as Partial<SaleInvoice>)
+    const record = await api.createSaleInvoice(data)
     set((s) => ({ saleInvoices: [...s.saleInvoices, record] }))
     return record
   },

@@ -19,7 +19,7 @@ import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X, CheckCircle } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
-import { creditFromFinalInspection } from '@/lib/api'
+import { creditFromFinalInspection, getFGCredits } from '@/lib/api'
 
 interface FormData {
   inspectionNo: string; date: string; workOrderBatchNumber: string; partNumber: string
@@ -48,7 +48,6 @@ export default function FinalInspectionPage() {
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' }) }, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [selectedBatchNo, setSelectedBatchNo] = useState('')
@@ -66,6 +65,17 @@ export default function FinalInspectionPage() {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const [creditedInspIds, setCreditedInspIds] = useState<Set<string>>(new Set())
+  const [creditingId, setCreditingId] = useState<string | null>(null)
+  useEffect(() => {
+    fetchQualityPlans({ limit: '200' }); fetchFinalInspections({ limit: '200' }); fetchBatches({ limit: '200' }); fetchProducts(); fetchWorkOrders(); fetchRouteCards({ limit: '200' })
+    getFGCredits({ limit: '500' })
+      .then((res) => {
+        const ids = (res.data || []).filter((c) => c.finalInspectionId && c.status !== 'Cancelled').map((c) => c.finalInspectionId as string)
+        setCreditedInspIds(new Set(ids))
+      })
+      .catch(() => {})
+  }, [])
 
   const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
   const filteredBatchOpts = useMemo(() => form.partNumber ? batchOpts.filter((o) => {
@@ -407,11 +417,19 @@ export default function FinalInspectionPage() {
   }
 
   async function handleCreditToFG(inspId: string) {
+    if (creditingId || creditedInspIds.has(inspId)) return
+    setCreditingId(inspId)
     try {
       const record = await creditFromFinalInspection(inspId)
-      toast.success(`FG Credit ${record.fgCreditNo} created — ${record.quantityCredited} units credited`)
+      setCreditedInspIds((prev) => new Set(prev).add(inspId))
+      toast.success(`Moved to FG — FG Credit ${record.fgCreditNo} created (${record.quantityCredited} units)`)
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to create FG credit')
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to move to FG')
+      if (err?.response?.status === 400 && String(err?.response?.data?.message || '').toLowerCase().includes('already')) {
+        setCreditedInspIds((prev) => new Set(prev).add(inspId))
+      }
+    } finally {
+      setCreditingId(null)
     }
   }
 
@@ -511,7 +529,11 @@ export default function FinalInspectionPage() {
                             <>
                               <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                               {row.insp?.result === 'Accepted' && row.insp?.status === 'Completed' && (
-                                <Button size="sm" variant="secondary" onClick={() => handleCreditToFG(row.insp!.id)}><CheckCircle className="w-3 h-3 mr-1" />Move to FG</Button>
+                                creditedInspIds.has(row.insp.id) ? (
+                                  <Button size="sm" variant="secondary" disabled title="Already moved to FG"><CheckCircle className="w-3 h-3 mr-1" />Already Moved to FG</Button>
+                                ) : (
+                                  <Button size="sm" variant="secondary" disabled={creditingId === row.insp.id} onClick={() => handleCreditToFG(row.insp!.id)}><CheckCircle className="w-3 h-3 mr-1" />Move to FG</Button>
+                                )
                               )}
                               {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
                               <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>

@@ -656,7 +656,7 @@ export default function PurchaseOrderPage() {
                                   <button onClick={async () => { try { await approvePurchaseOrder(latest.id); toast.success('PO approved') } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed') } }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover"><Check className="w-3.5 h-3.5" /></button>
                                 </>
                               )}
-                              <button onClick={() => handlePrint(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Printer className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => handlePrint(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Print"><Printer className="w-3.5 h-3.5" /></button>
                               <button onClick={() => del.openDeleteModal(latest.id, latest.poNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
                           </td>

@@ -304,6 +304,12 @@ export interface SalesCustomer {
   addressLine2: string | null
   addressLine3: string | null
   addressLine4: string | null
+  sameBillingShipping?: boolean | null
+  shippingAddressLine1?: string | null
+  shippingAddressLine2?: string | null
+  shippingAddressLine3?: string | null
+  shippingAddressLine4?: string | null
+  shippingGstinNo?: string | null
   gstinNo: string | null
   panNo: string | null
   isCustomerActive: boolean
@@ -437,15 +443,60 @@ export interface WorkOrder {
   updatedAt: string
 }
 
+export interface SaleInvoiceLine {
+  id?: string
+  saleInvoiceId?: string
+  sequenceNo: number
+  description: string
+  hsnSac?: string | null
+  unit?: string | null
+  quantity: number
+  unitPrice: number
+  discountPercent?: number | null
+  taxableAmount?: number | null
+  taxRate?: number | null
+  taxAmount?: number | null
+  lineTotal?: number | null
+}
+
 export interface SaleInvoice {
   id: string
   invoiceNumber: string
   date: string | null
+  poReference?: string | null
   customerName: string
   workOrderBatchNumber: string | null
   partNumberName: string | null
   quantity: number | null
   amount: number | null
+  billingName?: string | null
+  billingLine1?: string | null
+  billingLine2?: string | null
+  billingCity?: string | null
+  billingState?: string | null
+  billingStateCode?: string | null
+  billingPincode?: string | null
+  billingGstin?: string | null
+  shippingName?: string | null
+  shippingLine1?: string | null
+  shippingLine2?: string | null
+  shippingCity?: string | null
+  shippingState?: string | null
+  shippingStateCode?: string | null
+  shippingPincode?: string | null
+  shippingGstin?: string | null
+  taxMode?: 'intra' | 'inter' | null
+  totalTaxable?: number | null
+  totalDiscount?: number | null
+  cgst?: number | null
+  sgst?: number | null
+  igst?: number | null
+  cess?: number | null
+  otherCharges?: number | null
+  totalAmount?: number | null
+  notes?: string | null
+  status?: string | null
+  lines?: SaleInvoiceLine[]
   createdAt: string
   updatedAt: string
 }
