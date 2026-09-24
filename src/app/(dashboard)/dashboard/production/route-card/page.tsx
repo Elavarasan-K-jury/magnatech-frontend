@@ -103,11 +103,31 @@ export default function RouteCardPage() {
 
   const selectedProduct = products.find((p) => p.id === form.productId)
 
-  const routeCardWoIds = new Set(routeCards.map((rc) => rc.workOrderId).filter(Boolean))
+  const editRc = editId ? routeCards.find((rc) => rc.id === editId) : null
+  const editWoId = editRc?.workOrderId || null
+  const rcBatchKeys = new Set<string>()
+  routeCards.forEach((rc) => {
+    if (rc.batchId) rcBatchKeys.add(rc.batchId)
+    if (rc.workOrderBatchNumber) rcBatchKeys.add(`no:${rc.workOrderBatchNumber}`)
+  })
+  const batchHasRc = (b: { id: string; batchNumber: string }) =>
+    rcBatchKeys.has(b.id) || rcBatchKeys.has(`no:${b.batchNumber}`)
+  const batchAvailable = (b: { id: string; batchNumber: string }) =>
+    (editRc && (editRc.batchId === b.id || editRc.workOrderBatchNumber === b.batchNumber)) || !batchHasRc(b)
   const selectedProductNo = selectedProduct?.productNo || ''
   const workOrderOpts = workOrders
     .filter((w) => {
-      if (routeCardWoIds.has(w.id) && !(editId && routeCards.find((rc) => rc.id === editId)?.workOrderId === w.id)) return false
+      // Hide the work order only when its FULL quantity is covered by batches that all have route cards
+      // (e.g. WO 100 → batches 50+30+20 each with an RC → hidden; any batch missing or lacking RC → still shown)
+      const wBatches = batches.filter((b) => b.workOrderId === w.id)
+      const coveredQty = wBatches
+        .filter((b) => batchHasRc(b))
+        .reduce((sum, b) => sum + (Number(b.batchQuantity) || 0), 0)
+      const woQty = Number(w.quantity) || 0
+      const fullyConsumed = woQty > 0
+        ? coveredQty >= woQty
+        : wBatches.length > 0 && wBatches.every((b) => batchHasRc(b))
+      if (fullyConsumed && w.id !== editWoId) return false
       if (!form.productId) return true
       if (w.productId === form.productId) return true
       if (selectedProductNo && w.productId === selectedProductNo) return true
@@ -142,7 +162,8 @@ export default function RouteCardPage() {
     .filter((p) => p.status !== 'Inactive' && (orderReceivedProductIds.has(p.id) || (woProduct && p.id === woProduct.id)))
     .map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
 
-  const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId)
+  const woBatches = batches.filter((b) => b.workOrderId === form.workOrderId && batchAvailable(b))
+  const woBatchesAll = batches.filter((b) => b.workOrderId === form.workOrderId)
   const selectedBatch = form.batchId ? woBatches.find((b) => b.id === form.batchId) : null
   const processOpts = matchingProcessDetails(form.productId)
     .filter((p) => !form.lines.some((l) => l.processId === p.id || l.operationDetail === p.operationDetail))
@@ -198,7 +219,7 @@ export default function RouteCardPage() {
 
   function handleWorkOrderChange(id: string) {
     const wo = workOrders.find((w) => w.id === id)
-    const linkedBatches = batches.filter((b) => b.workOrderId === id)
+    const linkedBatches = batches.filter((b) => b.workOrderId === id && batchAvailable(b))
     setForm((prev) => {
       let matchedProductId = prev.productId
       if (!matchedProductId && wo?.productId && wo.productId.trim()) {
@@ -1116,7 +1137,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               <SearchableSelect id="rcProduct" label="Product No (load processes)" entity="product" options={productOpts} placeholder="Search product to fetch its processes..." value={form.productId} onChange={handleProductChange} disabled={mode === 'view'} />
               <SearchableSelect id="rcWorkOrder" label="Work Order" entity="work order" options={workOrderOpts} placeholder={workOrderOpts.length > 0 ? 'Search and select work order...' : 'No work orders available'} value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
               {woBatches.length === 0 ? (
-                <Input id="rcBatch" label="Batch" placeholder="No batch linked to this work order" disabled />
+                <Input id="rcBatch" label="Batch" placeholder={woBatchesAll.length > 0 ? 'All batches already have a route card' : 'No batch linked to this work order'} disabled />
               ) : woBatches.length === 1 ? (
                 <Input id="rcBatch" label="Batch (auto)" value={`${woBatches[0].batchNumber} (${woBatches[0].batchQuantity ?? '-'})`} disabled />
               ) : (

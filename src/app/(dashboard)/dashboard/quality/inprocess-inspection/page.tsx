@@ -23,7 +23,7 @@ interface FormData {
   inspectionNo: string; date: string; operationDetail: string
   partNumber: string; qpRef: string; inspectedBy: string; batchId: string; batchNumber: string
   productNo: string; workOrderId: string; workOrderBatchNumber: string
-  revision: string; routeCardNo: string
+  revision: string; routeCardNo: string; rcId: string
   quantityAccepted: string; quantityRejected: string; rejectionReason: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
@@ -31,9 +31,11 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = {
   inspectionNo: '', date: '', operationDetail: '',
   partNumber: '', qpRef: '', inspectedBy: '', batchId: '', batchNumber: '',
-  productNo: '', workOrderId: '', workOrderBatchNumber: '', revision: '', routeCardNo: '',
+  productNo: '', workOrderId: '', workOrderBatchNumber: '', revision: '', routeCardNo: '', rcId: '',
   quantityAccepted: '', quantityRejected: '', rejectionReason: '',
 }
+
+const normOp = (s: string | null | undefined) => String(s || '').trim().toLowerCase()
 
 const draftOpts = [
     { value: 'Not Started', label: 'Not Started' },
@@ -100,25 +102,49 @@ export default function InprocessInspectionPage() {
     return map
   }, [inprocessInspections, qualityPlans])
 
-  const panelBatchOpts = useMemo(() => {
-    return batches
-      .filter((b) => routeCards.some((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber))
-      .map((b) => {
-        const rc = routeCards.find((r) => r.batchId === b.id || r.workOrderBatchNumber === b.batchNumber)
-        return { value: b.id, label: `${b.batchNumber} — RC ${rc?.routeCardNo || '-'}${b.productNo ? ` · ${b.productNo}` : ''}${b.revision ? ` (Rev ${b.revision})` : ''}` }
+  function rcProductNo(rc: (typeof routeCards)[number]): string {
+    const b = rc.batchId ? batches.find((x) => x.id === rc.batchId) : null
+    if (b?.productNo) return b.productNo
+    if (rc.partNumberName) return rc.partNumberName.split('/')[0].trim()
+    const p = products.find((x) => x.id === rc.productId)
+    return p?.productNo || ''
+  }
+
+  const startProductNos = useMemo(() => new Set(routeCards.map((rc) => rcProductNo(rc)).filter(Boolean)), [routeCards, batches, products])
+  const startProductOpts = products
+    .filter((p) => p.status !== 'Inactive' && startProductNos.has(p.productNo))
+    .map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` }))
+
+  const startRcOpts = useMemo(() => {
+    if (!form.productNo) return []
+    return routeCards
+      .filter((rc) => rcProductNo(rc) === form.productNo)
+      .map((rc) => {
+        const b = rc.batchId ? batches.find((x) => x.id === rc.batchId) : null
+        return { value: rc.id, label: `${rc.routeCardNo} — ${b?.batchNumber || 'no batch'}${rc.revision ? ` (Rev ${rc.revision})` : ''}` }
       })
-  }, [batches, routeCards])
+  }, [routeCards, batches, form.productNo])
+
+  const selectedRc = form.rcId ? routeCards.find((r) => r.id === form.rcId) || null : null
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const procOpts = useMemo(() => {
+    if (!form.productNo || !selectedRc) return []
+    const rcOps = new Set(
+      (selectedRc.lines || [])
+        .filter((l) => !l.isFinalInspection)
+        .map((l) => normOp(l.operationDetail))
+        .filter(Boolean)
+    )
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
       if (q.productPartNo !== form.productNo || !q.processId) continue
       if (q.finalInspection === true) continue
+      if (!normOp(q.processName) || !rcOps.has(normOp(q.processName))) continue
       if (seen.has(q.processId)) continue
       seen.set(q.processId, { value: q.processId, label: `${q.processName || q.processId} (${q.planId})` })
     }
     return [...seen.values()]
-  }, [qualityPlans, form.productNo])
+  }, [qualityPlans, form.productNo, selectedRc])
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -134,14 +160,13 @@ export default function InprocessInspectionPage() {
   const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
 
   const routeCardCheck = useMemo(() => {
-    if (!form.batchId || !selectedPlan?.processId) return { ok: true, message: '' }
-    const rc = routeCards.find((r) => r.batchId === form.batchId || r.workOrderBatchNumber === form.batchNumber)
-    if (!rc) return { ok: false, message: 'No route card found for this batch. Create a route card first (Production → Route Card).' }
-    const line = (rc.lines || []).find((l) => l.operationDetail === selectedPlan.processName)
-    if (!line) return { ok: false, message: `Process "${selectedPlan.processName}" is not part of route card ${rc.routeCardNo}. Pick another process.` }
+    if (!form.rcId || !selectedPlan?.processId) return { ok: true, message: '' }
+    if (!selectedRc) return { ok: false, message: 'Select a route card first.' }
+    const line = (selectedRc.lines || []).find((l) => normOp(l.operationDetail) === normOp(selectedPlan.processName))
+    if (!line) return { ok: false, message: `Process "${selectedPlan.processName}" is not part of route card ${selectedRc.routeCardNo}. Pick another process.` }
     if (line.isFinalInspection) return { ok: false, message: `"${selectedPlan.processName}" is the Final Inspection process. Record it under Quality → Final Inspection instead.` }
     return { ok: true, message: '' }
-  }, [form.batchId, form.batchNumber, selectedPlan, routeCards])
+  }, [form.rcId, selectedRc, selectedPlan])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -222,6 +247,9 @@ export default function InprocessInspectionPage() {
 
   function openEdit(item: typeof inprocessInspections[0], view = false) {
     const plan = item.qpRef ? qualityPlans.find((p) => p.planId === item.qpRef) : null
+    const rc = routeCards.find((r) => r.routeCardNo === item.routeCardNo && (!item.batchId || r.batchId === item.batchId))
+      || (item.batchId ? routeCards.find((r) => r.batchId === item.batchId) : null)
+      || null
     setForm({
       inspectionNo: item.inspectionNo, date: item.date || '',
       operationDetail: item.operationDetail || plan?.processName || '',
@@ -232,6 +260,7 @@ export default function InprocessInspectionPage() {
       workOrderBatchNumber: (item as any).workOrderBatchNumber || '',
       revision: (item as any).revision || '',
       routeCardNo: item.routeCardNo || '',
+      rcId: rc?.id || '',
       quantityAccepted: item.quantityAccepted != null ? String(item.quantityAccepted) : '',
       quantityRejected: item.quantityRejected != null ? String(item.quantityRejected) : '',
       rejectionReason: item.rejectionReason || '',
@@ -276,7 +305,9 @@ export default function InprocessInspectionPage() {
   }
 
   function validateFor(statusFlag: 'Draft' | 'Completed'): string {
-    if (!form.batchId) return 'Select a batch (with route card) first'
+    if (!form.productNo) return 'Select a product first'
+    if (!form.rcId) return 'Select a route card first'
+    if (!form.batchId) return 'The selected route card has no batch linked. Link a batch to the route card first (Production → Route Card).'
     if (!form.qpRef) return 'Select a Process to auto-load its quality plan lines'
     if (!routeCardCheck.ok) return routeCardCheck.message
     if (!form.inspectionNo.trim()) return 'Inspection No is required'
@@ -311,13 +342,13 @@ export default function InprocessInspectionPage() {
     const quantityAccepted = accRaw === '' ? null : Number(accRaw)
     let quantityRejected = rejRaw === '' ? null : Number(rejRaw)
     if (quantityAccepted !== null && quantityRejected === null) quantityRejected = 0
-    const rc = routeCards.find((r) => r.batchId === form.batchId || r.workOrderBatchNumber === form.batchNumber)
+    const rc = selectedRc
     const payload = {
       inspectionNo: form.inspectionNo, date: form.date || null,
       operationDetail: form.operationDetail || null,
       partNumber: form.partNumber || null, qpRef: form.qpRef || null,
       batchId: form.batchId || null, batchNumber: form.batchNumber || null,
-      routeCardNo: rc?.routeCardNo || null,
+      routeCardNo: rc?.routeCardNo || form.routeCardNo || null,
       inspectedBy: form.inspectedBy || null,
       workOrderId: form.workOrderId || null,
       revision: form.revision || null,
@@ -375,7 +406,7 @@ export default function InprocessInspectionPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div><h1 className="text-lg font-bold text-text-primary">{getName('inprocess_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Start by picking a batch (with its route card), then the process — enter accepted / rejected quantity and serial readings</p></div>
+            <div><h1 className="text-lg font-bold text-text-primary">{getName('inprocess_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Start by picking product → route card → process (only processes on that route card are shown) — enter accepted / rejected quantity and serial readings</p></div>
             <Button size="sm" onClick={openStart}><Play className="w-4 h-4 mr-1" />Start Inspection</Button>
           </div>
         </CardHeader>
@@ -414,7 +445,7 @@ export default function InprocessInspectionPage() {
 
           {filtered.length === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">
-              {search ? 'No matching inspections found' : 'No inspections yet. Click "Start Inspection" — select a batch (with route card) and process to begin.'}
+              {search ? 'No matching inspections found' : 'No inspections yet. Click "Start Inspection" — select product, route card and process to begin.'}
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -483,30 +514,69 @@ export default function InprocessInspectionPage() {
             <div className="flex-1 overflow-auto min-h-0 p-5">
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <Select id="ipiBatch" label="Batch (with Route Card) *" options={panelBatchOpts.length > 0 ? panelBatchOpts : []} placeholder={panelBatchOpts.length ? '1. Select batch with route card...' : 'No batches with route cards yet'} value={form.batchId} onChange={(e) => {
-              if (e.target.value === form.batchId) return
-              const b = batches.find((x) => x.id === e.target.value)
-              const rc = routeCards.find((r) => r.batchId === (b?.id || '') || r.workOrderBatchNumber === b?.batchNumber)
-              setForm((prev) => ({
-                ...prev,
-                batchId: e.target.value,
-                batchNumber: b?.batchNumber || '',
-                routeCardNo: rc?.routeCardNo || '',
-                productNo: b?.productNo || '',
-                partNumber: b?.productNo || prev.partNumber,
-                workOrderId: b?.workOrderId || '',
-                workOrderBatchNumber: b?.batchNumber || '',
-                revision: b?.revision || prev.revision,
-                operationDetail: '',
-                qpRef: '',
-              }))
-              setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
-            }} disabled={!editing || panelBatchOpts.length === 0} />
-            {form.batchId ? (
+            <SearchableSelect
+              id="ipiProduct"
+              label="Product *"
+              entity="product"
+              options={startProductOpts}
+              placeholder={startProductOpts.length > 0 ? '1. Select product (has route cards)...' : 'No products with route cards yet'}
+              value={form.productNo}
+              onChange={(v) => {
+                if (v === form.productNo) return
+                setForm((prev) => ({
+                  ...prev,
+                  productNo: v,
+                  partNumber: v,
+                  rcId: '', batchId: '', batchNumber: '', routeCardNo: '',
+                  workOrderId: '', workOrderBatchNumber: '', revision: '',
+                  operationDetail: '', qpRef: '',
+                }))
+                setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
+              }}
+              disabled={!editing}
+            />
+            {form.productNo ? (
+              startRcOpts.length > 0 ? (
+                <Select
+                  id="ipiRcSelect"
+                  label="Route Card *"
+                  options={startRcOpts}
+                  placeholder="2. Select route card..."
+                  value={form.rcId}
+                  onChange={(e) => {
+                    if (e.target.value === form.rcId) return
+                    const rc = routeCards.find((r) => r.id === e.target.value)
+                    const b = rc?.batchId ? batches.find((x) => x.id === rc.batchId) : null
+                    setForm((prev) => ({
+                      ...prev,
+                      rcId: e.target.value,
+                      batchId: b?.id || '',
+                      batchNumber: b?.batchNumber || '',
+                      routeCardNo: rc?.routeCardNo || '',
+                      productNo: b?.productNo || prev.productNo,
+                      partNumber: b?.productNo || prev.partNumber,
+                      workOrderId: b?.workOrderId || rc?.workOrderId || '',
+                      workOrderBatchNumber: b?.batchNumber || rc?.workOrderBatchNumber || '',
+                      revision: b?.revision || rc?.revision || prev.revision,
+                      operationDetail: '',
+                      qpRef: '',
+                    }))
+                    setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
+                  }}
+                  disabled={!editing}
+                />
+              ) : (
+                <Input id="ipiRcSelect" label="Route Card" placeholder="No route cards for this product yet" disabled value="" />
+              )
+            ) : (
+              <Input id="ipiRcSelect" label="Route Card" placeholder="Select a product first" disabled value="" />
+            )}
+            {form.rcId ? (
               procOpts.length > 0 ? (
-                <Select id="ipiProc" label="Process *" options={procOpts} placeholder="2. Select process..." value={selectedPlan?.processId || ''} onChange={(e) => {
+                <Select id="ipiProc" label="Process *" options={procOpts} placeholder="3. Select process..." value={selectedPlan?.processId || ''} onChange={(e) => {
                   if (e.target.value === selectedPlan?.processId) return
-                  const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value)
+                  const q = qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value && x.finalInspection !== true)
+                    || qualityPlans.find((x) => x.productPartNo === form.productNo && x.processId === e.target.value)
                   setForm((prev) => ({
                     ...prev,
                     qpRef: q?.planId || '',
@@ -516,10 +586,10 @@ export default function InprocessInspectionPage() {
                   setReadings([]); setSerialInput(''); setSerialError(''); setFormError('')
                 }} disabled={!editing} />
               ) : (
-                <Input id="ipiProc" label="Process" placeholder="No quality plans for this batch's product" disabled value={form.operationDetail} />
+                <Input id="ipiProc" label="Process" placeholder="No quality plans for this route card's processes" disabled value={form.operationDetail} />
               )
             ) : (
-              <Input id="ipiProc" label="Process" placeholder="Select a batch first" disabled value="" />
+              <Input id="ipiProc" label="Process" placeholder="Select a route card first" disabled value="" />
             )}
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
@@ -536,7 +606,7 @@ export default function InprocessInspectionPage() {
               </div>
             )}
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
-            <Input id="ipiRc" label="Route Card" placeholder="Filled from selected batch" disabled value={form.routeCardNo} />
+            <Input id="ipiRc" label="Route Card / Batch" placeholder="Filled from selected route card" disabled value={form.routeCardNo ? `${form.routeCardNo}${form.batchNumber ? ` · ${form.batchNumber}` : ''}` : ''} />
           </div>
 
           {selectedPlan && (
@@ -548,7 +618,7 @@ export default function InprocessInspectionPage() {
             </div>
           )}
 
-          {form.batchId && selectedPlan && !routeCardCheck.ok && (
+          {form.rcId && selectedPlan && !routeCardCheck.ok && (
             <div className="bg-warning/10 border border-warning/30 rounded-lg px-4 py-3 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
               <span className="text-warning font-medium">{routeCardCheck.message}</span>
