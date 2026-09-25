@@ -81,7 +81,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addProduct: async (data) => {
     const record = await api.createProduct(data as Partial<ProductDetail>)
-    set((s) => ({ products: [...s.products, record] }))
+    set((s) => ({ products: [record, ...s.products] }))
     return record
   },
   updateProduct: async (id, data) => {
@@ -95,7 +95,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addPart: async (data) => {
     const record = await api.createPart(data as Partial<PartDetail>)
-    set((s) => ({ parts: [...s.parts, record] }))
+    set((s) => ({ parts: [record, ...s.parts] }))
     return record
   },
   updatePart: async (id, data) => {
@@ -109,7 +109,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addBOM: async (data) => {
     const record = await api.createBom(data as Partial<BOM>)
-    set((s) => ({ boms: [...s.boms, record] }))
+    set((s) => ({ boms: [record, ...s.boms] }))
     return record
   },
   updateBOM: async (id, data) => {
@@ -123,7 +123,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addECN: async (data) => {
     const record = await api.createEcn(data)
-    set((s) => ({ ecns: [...s.ecns, record] }))
+    set((s) => ({ ecns: [record, ...s.ecns] }))
     return record
   },
   updateECN: async (id, data) => {
@@ -145,7 +145,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addProcessDetail: async (data) => {
     const record = await api.createProcessDetail(data as Partial<ProcessDetail>)
-    set((s) => ({ processDetails: [...s.processDetails, record] }))
+    set((s) => ({ processDetails: [record, ...s.processDetails] }))
     return record
   },
   updateProcessDetail: async (id, data) => {
@@ -159,7 +159,7 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addProcessMachineMapping: async (data) => {
     const record = await api.createProcessMachineMapping(data as Partial<ProcessMachineMapping>)
-    set((s) => ({ processMachineMappings: [...s.processMachineMappings, record] }))
+    set((s) => ({ processMachineMappings: [record, ...s.processMachineMappings] }))
     return record
   },
   updateProcessMachineMapping: async (id, data) => {

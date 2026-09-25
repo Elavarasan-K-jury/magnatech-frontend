@@ -90,7 +90,7 @@ export default function EngineeringChangeNoteReviewPage() {
         (e.name || '').toLowerCase().includes(q) ||
         (e.ecnDetails || '').toLowerCase().includes(q)
     })
-    .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
 
   function toggleExpand(id: string) {
     setExpandedIds((prev) => {

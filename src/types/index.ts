@@ -165,6 +165,7 @@ export interface POTerm {
   text: string
   isDefault: boolean
   isActive: boolean
+  createdAt?: string
 }
 
 export interface PurchaseOrder {
@@ -304,11 +305,17 @@ export interface SalesCustomer {
   addressLine2: string | null
   addressLine3: string | null
   addressLine4: string | null
+  country?: string | null
+  pincode?: string | null
+  state?: string | null
   sameBillingShipping?: boolean | null
   shippingAddressLine1?: string | null
   shippingAddressLine2?: string | null
   shippingAddressLine3?: string | null
   shippingAddressLine4?: string | null
+  shippingCountry?: string | null
+  shippingPincode?: string | null
+  shippingState?: string | null
   shippingGstinNo?: string | null
   gstinNo: string | null
   panNo: string | null
@@ -1323,6 +1330,76 @@ export interface FGCredit {
   remarks: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface TraceabilityIdentification {
+  productCode: string
+  productName: string
+  batchNumber: string
+  batchQuantity: string
+  workOrderNumber: string
+  customerOrderNumber: string
+  revision: string
+  workOrderDate: string
+}
+
+export interface TraceabilityRawMaterial {
+  componentPartNo: string
+  componentPartName: string
+  supplierName: string
+  poNumber: string
+  inwardNumber: string
+  supplierLot: string
+  qtyConsumed: number
+  unit: string
+}
+
+export interface TraceabilityProcess {
+  routeCardNo: string
+  sequenceNo: number
+  operation: string
+  machine: string
+  tooling: string
+  operator: string
+  operatorEmpId: string
+  startTime: string
+  endTime: string
+  approvedQty: number
+  rejectedQty: number
+  inspectedBy: string
+  status: string
+}
+
+export interface TraceabilityLogEntry {
+  productionDate: string
+  shift: string
+  workOrderNumber: string
+  batchNumber: string
+  productCode: string
+  sequenceNo: number | string
+  operation: string
+  machine: string
+  tooling: string
+  operator: string
+  operatorEmpId: string
+  specs: string
+  qtyProcessed: number
+  scrap: number
+}
+
+export interface TraceabilityReport {
+  searchedBatch: string
+  identification: TraceabilityIdentification
+  rawMaterials: TraceabilityRawMaterial[]
+  processes: TraceabilityProcess[]
+  productionLog: TraceabilityLogEntry[]
+  counts: {
+    rawMaterials: number
+    processes: number
+    productionLog: number
+    routeCards: number
+  }
+  generatedAt: string
 }
 
 export interface FAIIndexPart {

@@ -82,7 +82,7 @@ export default function LoginLogsPage() {
       acc[key] = { user: log.user, sessions: [] }
     }
     acc[key].sessions.push({ loginAt: new Date(log.createdAt), logoutAt: log.logoutAt ? new Date(log.logoutAt) : null })
-    acc[key].sessions.sort((a, b) => a.loginAt.getTime() - b.loginAt.getTime())
+    acc[key].sessions.sort((a, b) => b.loginAt.getTime() - a.loginAt.getTime())
     return acc
   }, {})
 

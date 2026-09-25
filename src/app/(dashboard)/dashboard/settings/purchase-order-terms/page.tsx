@@ -153,6 +153,7 @@ export default function PurchaseOrderTermsPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Term</th>
                   <th className="px-3 py-2 text-center font-medium text-text-muted">Default</th>
                   <th className="px-3 py-2 text-center font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -167,6 +168,7 @@ export default function PurchaseOrderTermsPage() {
                           {item.isActive ? 'Active' : 'Inactive'}
                         </button>
                       </td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>

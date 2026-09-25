@@ -63,6 +63,7 @@ export default function RouteCardPage() {
   const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
+  const [rcLogs, setRcLogs] = useState<Record<string, LogEntry[]>>({})
   const [companyData, setCompanyData] = useState<Company | null>(null)
   useEffect(() => {
     fetchRouteCards(); fetchBatches(); fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchWorkOrders(); fetchTools(); fetchFixtureDetails(); fetchQuotations()
@@ -311,13 +312,30 @@ export default function RouteCardPage() {
   }, [routeCards, routeCardLines])
 
   function toggleExpand(id: string) {
+    const opening = !expandedCards.has(id)
     setExpandedCards((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
+    if (opening) {
+      const rc = tableRows.find((x) => x.id === id)
+      if (rc) {
+        getLogEntries({ routeCardNo: rc.routeCardNo, limit: '500' })
+          .then((res) => setRcLogs((p) => ({ ...p, [rc.routeCardNo]: Array.isArray(res?.data) ? (res.data as LogEntry[]) : [] })))
+          .catch(() => {})
+      }
+    }
   }
+
+  const opsMatch = (a: string | null | undefined, b: string | null | undefined) => {
+    const na = (a || '').trim().toLowerCase()
+    const nb = (b || '').trim().toLowerCase()
+    if (!na || !nb) return false
+    return na === nb || na.includes(nb) || nb.includes(na)
+  }
+  const fmtQty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -689,10 +707,12 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         const inputQty = lineAccepted != null || logInput > 0
           ? (logInput > 0 ? logInput : lineAccepted)
           : lineAccepted
-        const acceptedQty = lineAccepted ?? (logAccepted > 0 ? logAccepted : (isCompleted && logInput > 0 ? logInput - logRejected : null))
-        const rejectedQty = lineRejected ?? (logRejected > 0 ? logRejected : null)
+        const hasQaLogs = lineLogs.some((l) => (l.qaBy || '').trim() !== '')
+        const acceptedQty = hasQaLogs ? logAccepted : (lineAccepted ?? (logAccepted > 0 ? logAccepted : (isCompleted && logInput > 0 ? logInput - logRejected : null)))
+        const rejectedQty = hasQaLogs ? logRejected : (lineRejected ?? (logRejected > 0 ? logRejected : null))
         const outputQty = acceptedQty ?? (isCompleted && logInput > 0 ? logInput - logRejected : logInput > 0 ? logInput : null)
         const ncQty = lineNc
+        const printReasons = Array.from(new Set(lineLogs.map((l) => (l.rejectionReason || '').trim()).filter(Boolean))).join(' · ')
 
         const operatorRows = lineLogs.length > 0
           ? lineLogs.map((l) => `
@@ -701,8 +721,11 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                 <td>${showQty(l.quantityProduced)}</td>
                 <td>${fmtDate(l.date)}</td>
                 <td>${esc(l.logNo) || '—'}</td>
+                <td>${showNum(num(l.acceptedQty))}</td>
+                <td>${showNum(num(l.quantityRejected))}</td>
+                <td>${esc(l.rejectionReason) || '—'}</td>
               </tr>`).join('')
-          : `<tr><td colspan="4" style="color:#94a3b8;text-align:center;background:#f8fafc">No operator logs recorded</td></tr>`
+          : `<tr><td colspan="7" style="color:#94a3b8;text-align:center;background:#f8fafc">No operator logs recorded</td></tr>`
 
         let inspectedBy = '—'
         let qualDate: string | null = null
@@ -766,13 +789,14 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
               <div class="cell"><span class="lbl">NC Qty</span><span class="val">${showNum(ncQty)}</span></div>
               <div class="cell"><span class="lbl">Accepted Qty</span><span class="val">${showNum(acceptedQty)}</span></div>
               <div class="cell"><span class="lbl">Rejected Qty</span><span class="val">${showNum(rejectedQty)}</span></div>
+              <div class="cell"><span class="lbl">Rejection Reason</span><span class="val">${esc(printReasons) || '—'}</span></div>
               <div class="cell"><span class="lbl">Inspected by</span><span class="val">${esc(inspectedBy)}</span></div>
               <div class="cell"><span class="lbl">Qualification Date</span><span class="val">${fmtDate(qualDate)}</span></div>
               <div class="cell"><span class="lbl">Log Entries</span><span class="val">${lineLogs.length || '—'}</span></div>
             </div>
             <div class="sub-h">Operators</div>
             <table class="ops">
-              <thead><tr><th>Operator</th><th>Qty</th><th>Date</th><th>Log No</th></tr></thead>
+              <thead><tr><th>Operator</th><th>Qty</th><th>Date</th><th>Log No</th><th>Approved</th><th>Rejected</th><th>Reason</th></tr></thead>
               <tbody>${operatorRows}</tbody>
             </table>
             <div class="notes"><span class="lbl">Notes:</span> ${esc(notes) || '—'}</div>
@@ -1032,6 +1056,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Operations</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -1051,6 +1076,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                           <td className="px-3 py-2 text-text-muted">{r.revision || '-'}</td>
                           <td className="px-3 py-2 text-text-muted">{completedLines}/{r.lines.length}</td>
                           <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.status === 'Completed' ? 'bg-success/10 text-success' : r.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{r.status}</span></td>
+                          <td className="px-3 py-2 text-text-muted whitespace-nowrap">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '-'}</td>
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
@@ -1062,7 +1088,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan={9} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={11} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead>
                                   <tr className="border-b border-border bg-surface">
@@ -1073,12 +1099,36 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted">Setup Time</th>
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted">Machine Time</th>
                                     <th className="px-3 py-1.5 text-left font-medium text-text-muted">Status</th>
+                                    <th className="px-3 py-1.5 text-right font-medium text-text-muted">Approved Qty</th>
+                                    <th className="px-3 py-1.5 text-right font-medium text-text-muted">Rejected Qty</th>
+                                    <th className="px-3 py-1.5 text-left font-medium text-text-muted">Reason</th>
                                     <th className="px-3 py-1.5 text-right font-medium text-text-muted">Actions</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border">
-                                  {r.lines.map((line, idx) => (
-                                    <tr key={line.id} className="hover:bg-sidebar-hover/50 transition-colors">
+                                  {r.lines.map((line, idx) => {
+                                    const logs = (rcLogs[r.routeCardNo] || []).filter((l) => l.routeCardNo === r.routeCardNo && opsMatch(l.operationDetail, line.operationDetail))
+                                    const qaLogs = logs.filter((l) => (l.qaBy || '').trim() !== '')
+                                    const approvedSum = qaLogs.reduce((s, l) => s + (Number(l.acceptedQty) || 0), 0)
+                                    const rejectedSum = qaLogs.reduce((s, l) => s + (Number(l.quantityRejected) || 0), 0)
+                                    const reasons = Array.from(new Set(qaLogs.map((l) => (l.rejectionReason || '').trim()).filter(Boolean)))
+                                    const byOp = new Map<string, { produced: number; approved: number; rejected: number; qaCount: number; reasons: string[] }>()
+                                    for (const l of logs) {
+                                      const k = (l.operatorName || '').trim() || 'Unknown'
+                                      const cur = byOp.get(k) || { produced: 0, approved: 0, rejected: 0, qaCount: 0, reasons: [] }
+                                      cur.produced += Number(l.quantityProduced) || 0
+                                      if ((l.qaBy || '').trim() !== '') {
+                                        cur.qaCount += 1
+                                        cur.approved += Number(l.acceptedQty) || 0
+                                        cur.rejected += Number(l.quantityRejected) || 0
+                                        const rr = (l.rejectionReason || '').trim()
+                                        if (rr && !cur.reasons.includes(rr)) cur.reasons.push(rr)
+                                      }
+                                      byOp.set(k, cur)
+                                    }
+                                    return (
+                                    <Fragment key={line.id}>
+                                    <tr className="hover:bg-sidebar-hover/50 transition-colors">
                                       <td className="px-3 py-1.5 text-text-muted">{idx + 1}</td>
                                       <td className="px-3 py-1.5 text-text-primary font-medium">{line.operationDetail}</td>
                                       <td className="px-3 py-1.5 text-text-muted">{line.machineAssigned || '-'}</td>
@@ -1086,6 +1136,9 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                                       <td className="px-3 py-1.5 text-text-muted">{line.setupTime || '-'}</td>
                                       <td className="px-3 py-1.5 text-text-muted">{line.machineTime || '-'}</td>
                                       <td className="px-3 py-1.5"><span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${line.status === 'Completed' ? 'bg-success/10 text-success' : line.status === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{line.status || 'Pending'}</span></td>
+                                      <td className="px-3 py-1.5 text-right text-text-primary">{qaLogs.length > 0 ? fmtQty(approvedSum) : '—'}</td>
+                                      <td className="px-3 py-1.5 text-right text-text-primary">{qaLogs.length > 0 ? fmtQty(rejectedSum) : '—'}</td>
+                                      <td className="px-3 py-1.5 text-text-muted max-w-[180px] truncate" title={reasons.join(' · ')}>{reasons.length > 0 ? reasons.join(' · ') : '—'}</td>
                                       <td className="px-3 py-1.5 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openLineView(r, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -1093,7 +1146,23 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                                         </div>
                                       </td>
                                     </tr>
-                                  ))}
+                                    {logs.length > 0 && (
+                                      <tr className="bg-sidebar-hover/30">
+                                        <td colSpan={11} className="px-3 py-1.5 text-[11px] text-text-muted">
+                                          <span className="font-medium">Operator logs:</span>{' '}
+                                          {Array.from(byOp.entries()).map(([name, v], i, arr) => (
+                                            <span key={name} className="mr-3 inline-flex items-center gap-1">
+                                              <span className="font-medium text-text-primary">{name}</span>
+                                              <span>{fmtQty(v.produced)}{v.qaCount > 0 ? ` · approved ${fmtQty(v.approved)} · rejected ${fmtQty(v.rejected)}` : ''}{v.reasons.length > 0 ? ` · ${v.reasons.join('; ')}` : ''}</span>
+                                              {i < arr.length - 1 && <span className="text-text-muted">|</span>}
+                                            </span>
+                                          ))}
+                                        </td>
+                                      </tr>
+                                    )}
+                                    </Fragment>
+                                    )
+                                  })}
                                 </tbody>
                               </table>
                             </td>

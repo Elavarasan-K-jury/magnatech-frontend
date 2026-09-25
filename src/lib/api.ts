@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -1545,6 +1545,18 @@ export async function creditFromFinalInspection(inspectionId: string) {
 export async function getNextFgCreditNo() {
   const { data } = await api.get('/quality/fg-credits/next-no')
   return data.data as { fgCreditNo: string }
+}
+
+/* ─────────── QUALITY - TRACEABILITY ─────────── */
+
+export async function getBatchTraceabilityReport(batch: string) {
+  const { data } = await api.get('/quality/traceability', { params: { batch } })
+  return data.data as TraceabilityReport
+}
+
+export async function searchTraceabilityBatches(search: string) {
+  const { data } = await api.get('/quality/traceability/batches', { params: { search } })
+  return data.data as string[]
 }
 
 /* ─────────── QUALITY - FAI REPORTS (AS9102 Rev C) ─────────── */

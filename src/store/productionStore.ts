@@ -83,7 +83,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addRouteCard: async (data) => {
     const rc = await api.createRouteCard(data)
-    set((s) => ({ routeCards: [...s.routeCards, rc], routeCardLines: [...s.routeCardLines, ...(rc.lines || [])] }))
+    set((s) => ({ routeCards: [rc, ...s.routeCards], routeCardLines: [...s.routeCardLines, ...(rc.lines || [])] }))
     return rc
   },
   updateRouteCard: async (id, data) => {
@@ -100,7 +100,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addMachineSchedule: async (data) => {
     const record = await api.createMachineSchedule(data as Partial<MachineSchedule>)
-    set((s) => ({ machineSchedules: [...s.machineSchedules, record] }))
+    set((s) => ({ machineSchedules: [record, ...s.machineSchedules] }))
     return record
   },
   updateMachineSchedule: async (id, data) => {
@@ -114,7 +114,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addLogEntry: async (data) => {
     const record = await api.createLogEntry(data as Partial<LogEntry>)
-    set((s) => ({ logEntries: [...s.logEntries, record] }))
+    set((s) => ({ logEntries: [record, ...s.logEntries] }))
     return record
   },
   updateLogEntry: async (id, data) => {
@@ -128,7 +128,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addFixtureDetail: async (data) => {
     const record = await api.createFixtureDetail(data as Partial<FixtureDetail>)
-    set((s) => ({ fixtureDetails: [...s.fixtureDetails, record] }))
+    set((s) => ({ fixtureDetails: [record, ...s.fixtureDetails] }))
     return record
   },
   updateFixtureDetail: async (id, data) => {
@@ -142,7 +142,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addBatch: async (data) => {
     const record = await api.createProductionBatch(data as Partial<ProductionBatch>)
-    set((s) => ({ batches: [...s.batches, record] }))
+    set((s) => ({ batches: [record, ...s.batches] }))
     return record
   },
   updateBatch: async (id, data) => {
@@ -156,7 +156,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
 
   addTool: async (data) => {
     const record = await api.createTool(data as Partial<Tool>)
-    set((s) => ({ tools: [...s.tools, record] }))
+    set((s) => ({ tools: [record, ...s.tools] }))
     return record
   },
   updateTool: async (id, data) => {

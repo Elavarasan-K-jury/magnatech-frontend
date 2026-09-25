@@ -205,7 +205,8 @@ export default function TrainingPlansPage() {
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase">Name</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase">Items</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-text-muted uppercase">Actions</th>
+                <th className="px-4 py-3">Created</th>
+<th className="px-4 py-3 text-right text-xs font-medium text-text-muted uppercase">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -219,7 +220,8 @@ export default function TrainingPlansPage() {
                       {plan.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{plan.createdAt ? new Date(plan.createdAt).toLocaleDateString() : '-'}</td>
+<td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button variant="ghost" size="sm" onClick={() => openEdit(plan)}><Pencil className="w-4 h-4" /></Button>
                       <Button variant="ghost" size="sm" onClick={() => setDeleteId(plan.id)}><Trash2 className="w-4 h-4 text-error" /></Button>
@@ -228,7 +230,7 @@ export default function TrainingPlansPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-12 text-center text-text-muted">No training plans found</td></tr>
+                <tr><td colSpan={6} className="px-4 py-12 text-center text-text-muted">No training plans found</td></tr>
               )}
             </tbody>
           </table>

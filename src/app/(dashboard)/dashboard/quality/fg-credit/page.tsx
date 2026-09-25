@@ -10,7 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, AlertTriangle, CheckCircle, Clock, ArrowRight } from 'lucide-react'
+import { Eye, Pencil, Trash2, AlertTriangle, CheckCircle, Clock, ArrowRight } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
@@ -218,14 +218,6 @@ export default function FGCreditPage() {
     }
   }
 
-  function openCreate() {
-    setForm({ ...emptyForm, date: new Date().toISOString().slice(0, 10), status: 'Draft' })
-    setErrors({})
-    setEditId(null)
-    setMode('create')
-    setShowForm(true)
-  }
-
   function openView(item: FGCredit) {
     setForm({
       fgCreditNo: item.fgCreditNo, date: item.date || '',
@@ -369,7 +361,6 @@ export default function FGCreditPage() {
             <h1 className="text-lg font-bold text-text-primary">{getName('fg_credit')}</h1>
             <p className="text-sm text-text-muted mt-0.5">Finished goods credited to inventory after final inspection</p>
           </div>
-          <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
         </CardHeader>
         <CardContent>
           <FilterBar

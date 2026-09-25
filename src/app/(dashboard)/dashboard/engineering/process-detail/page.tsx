@@ -121,12 +121,7 @@ export default function ProcessDetailPage() {
       }
     }
     for (const g of map.values()) {
-      g.items.sort((a, b) => {
-        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
-        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
-        if (sa !== sb) return sa - sb
-        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      })
+      g.items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     }
     return [...map.values()]
   }, [filtered, products])

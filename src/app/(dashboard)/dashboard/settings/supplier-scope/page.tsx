@@ -158,6 +158,7 @@ export default function SupplierScopePage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -167,7 +168,7 @@ export default function SupplierScopePage() {
                       <Fragment key={item.id}>
                         {locked && (
                           <tr>
-                            <td colSpan={4} className="px-3 pt-3">
+                            <td colSpan={5} className="px-3 pt-3">
                               <div className="border-t-2 border-dashed border-border" />
                               <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wide text-text-muted">System Scope — Not Editable / Deletable</p>
                             </td>
@@ -184,6 +185,7 @@ export default function SupplierScopePage() {
                           <td className="px-3 py-2">
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-primary/10 text-primary' : 'bg-muted/50 text-text-muted'}`}>{item.isActive ? 'Active' : 'Inactive'}</span>
                           </td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                           <td className="px-3 py-2 text-right">
                             {locked ? (
                               <span className="inline-flex items-center gap-1 text-[10px] text-text-muted"><Lock className="w-3 h-3" />Locked</span>

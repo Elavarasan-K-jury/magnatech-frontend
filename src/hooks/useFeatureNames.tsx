@@ -6,6 +6,7 @@ import { getNameConfigurations } from '@/lib/api'
 
 const DEFAULT_NAMES: Record<string, string> = {
   quality_plan: 'Quality Plan',
+  traceability: 'Traceability',
   incoming_inspection: 'Incoming Inspection',
   inprocess_inspection: 'In-process Inspection',
   final_inspection: 'Final Inspection',

@@ -294,13 +294,14 @@ export default function SkillMatrixPage() {
                   <th className="px-4 py-3">Average Skill Score</th>
                   <th className="px-4 py-3">Total Score</th>
                   <th className="px-4 py-3">Remarks</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">Created</th>
+<th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={11} className="px-4 py-8 text-center text-sm text-text-muted">
+                    <td colSpan={12} className="px-4 py-8 text-center text-sm text-text-muted">
                       No skill matrices yet. Click &quot;New Skill Matrix&quot; to create one.
                     </td>
                   </tr>
@@ -338,7 +339,8 @@ export default function SkillMatrixPage() {
                         <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.skillScore}</td>
                         <td className="px-4 py-3 text-sm text-text-primary font-medium">{scores.totalScore}</td>
                         <td className="px-4 py-3 text-sm text-text-muted max-w-[180px] truncate">{s.remarks || '-'}</td>
-                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '-'}</td>
+<td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
                             <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
@@ -348,7 +350,7 @@ export default function SkillMatrixPage() {
                       </tr>
                       {isOpen && (
                         <tr>
-                          <td colSpan={11} className="px-6 py-3 bg-surface-muted">
+                          <td colSpan={12} className="px-6 py-3 bg-surface-muted">
                             {skillEntries.length === 0 ? (
                               <p className="text-xs text-text-muted py-1">No skills recorded.</p>
                             ) : (

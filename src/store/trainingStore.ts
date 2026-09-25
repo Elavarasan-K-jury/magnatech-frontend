@@ -89,7 +89,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
 
   addCategory: async (data) => {
     const record = await api.createTrainingCategory(data)
-    set((s) => ({ categories: [...s.categories, record] }))
+    set((s) => ({ categories: [record, ...s.categories] }))
     return record
   },
   updateCategory: async (id, data) => {
@@ -103,7 +103,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
 
   addItem: async (data) => {
     const record = await api.createTrainingItem(data)
-    set((s) => ({ items: [...s.items, record] }))
+    set((s) => ({ items: [record, ...s.items] }))
     return record
   },
   updateItem: async (id, data) => {
@@ -117,7 +117,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
 
   addPlan: async (data) => {
     const record = await api.createTrainingPlan(data)
-    set((s) => ({ plans: [...s.plans, record] }))
+    set((s) => ({ plans: [record, ...s.plans] }))
     return record
   },
   updatePlan: async (id, data) => {
@@ -131,7 +131,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
 
   addAssignment: async (data) => {
     const record = await api.createTrainingAssignment(data)
-    set((s) => ({ assignments: [...s.assignments, record] }))
+    set((s) => ({ assignments: [record, ...s.assignments] }))
     return record
   },
   updateAssignment: async (id, data) => {
@@ -181,7 +181,7 @@ export const useTrainingStore = create<TrainingStore>((set) => ({
   },
   addCompetency: async (data) => {
     const record = await api.createCompetency(data)
-    set((s) => ({ competencies: [...s.competencies, record] }))
+    set((s) => ({ competencies: [record, ...s.competencies] }))
     return record
   },
   updateCompetency: async (id, data) => {

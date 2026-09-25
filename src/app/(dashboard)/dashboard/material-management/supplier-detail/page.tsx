@@ -262,6 +262,7 @@ function openView(item: SupplierDetail) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Address</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Scope</th>
                   <th className="px-3 py-2 text-center font-medium text-text-muted">Vendor/Supplier Registration Form</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -282,6 +283,7 @@ function openView(item: SupplierDetail) {
                           <span className="text-xs text-text-muted">-</span>
                         )}
                       </td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>

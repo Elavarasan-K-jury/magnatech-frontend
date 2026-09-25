@@ -66,7 +66,7 @@ interface FormData {
 type Errors = Partial<Record<keyof FormData | 'lines', string>>
 
 let lineKey = 0
-const newLine = (): LineRow => ({
+const newLine = (taxRate = 18): LineRow => ({
   _key: ++lineKey,
   description: '',
   hsnSac: '',
@@ -74,7 +74,7 @@ const newLine = (): LineRow => ({
   quantity: null,
   unitPrice: null,
   discountPercent: 0,
-  taxRate: 18,
+  taxRate,
 })
 
 const emptyForm: FormData = {
@@ -101,13 +101,17 @@ const emptyForm: FormData = {
   shippingStateCode: '',
   shippingPincode: '',
   shippingGstin: '',
-  cgst: null,
-  sgst: null,
-  igst: null,
+  cgst: 9,
+  sgst: 9,
+  igst: 0,
   cess: null,
   otherCharges: null,
   notes: '',
   lines: [newLine()],
+}
+
+function rateTotal(f: FormData) {
+  return Math.min(100, r2((Number(f.cgst) || 0) + (Number(f.sgst) || 0) + (Number(f.igst) || 0)))
 }
 
 function todayStr() {
@@ -159,6 +163,32 @@ function formFromInvoice(item: SaleInvoice): FormData {
   const sameAsBilling =
     (item.shippingLine1 || '') === (item.billingLine1 || '') &&
     (item.shippingPincode || '') === (item.billingPincode || '')
+  const totalTaxable = r2(
+    (item.lines || []).reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0)
+  )
+  const amtTotal = r2((Number(item.cgst) || 0) + (Number(item.sgst) || 0) + (Number(item.igst) || 0))
+  const toRate = (amt: number | null | undefined) => {
+    const a = Number(amt) || 0
+    if (a <= 0 || totalTaxable <= 0) return 0
+    return r2((a / totalTaxable) * 100)
+  }
+  let cgstRate: number
+  let sgstRate: number
+  let igstRate: number
+  if (amtTotal > 0 && totalTaxable > 0) {
+    cgstRate = toRate(item.cgst)
+    sgstRate = toRate(item.sgst)
+    igstRate = toRate(item.igst)
+  } else {
+    const lineRate = Math.min(100, Math.max(0, Number(lines[0]?.taxRate) || 0))
+    if (item.taxMode === 'inter') {
+      cgstRate = 0; sgstRate = 0; igstRate = lineRate
+    } else {
+      cgstRate = r2(lineRate / 2); sgstRate = r2(lineRate - r2(lineRate / 2)); igstRate = 0
+    }
+  }
+  const totalRate = Math.min(100, r2(cgstRate + sgstRate + igstRate))
+  lines.forEach((l) => { l.taxRate = totalRate })
   return {
     invoiceNumber: item.invoiceNumber,
     date: item.date || '',
@@ -183,13 +213,13 @@ function formFromInvoice(item: SaleInvoice): FormData {
     shippingStateCode: item.shippingStateCode || '',
     shippingPincode: item.shippingPincode || '',
     shippingGstin: item.shippingGstin || '',
-    cgst: item.cgst != null ? Number(item.cgst) : null,
-    sgst: item.sgst != null ? Number(item.sgst) : null,
-    igst: item.igst != null ? Number(item.igst) : null,
+    cgst: cgstRate,
+    sgst: sgstRate,
+    igst: igstRate,
     cess: item.cess != null ? Number(item.cess) : null,
     otherCharges: item.otherCharges != null ? Number(item.otherCharges) : null,
     notes: item.notes || '',
-    lines: lines.length ? lines : [newLine()],
+    lines: lines.length ? lines : [newLine(totalRate)],
   }
 }
 
@@ -217,13 +247,16 @@ function payloadFromForm(form: FormData) {
     computed.reduce((s, l) => s + (l.quantity * l.unitPrice - l.taxableAmount), 0)
   )
   const totalQuantity = Math.round(computed.reduce((s, l) => s + l.quantity, 0))
-  const cgst = r2(Number(form.cgst) || 0)
-  const sgst = r2(Number(form.sgst) || 0)
-  const igst = r2(Number(form.igst) || 0)
+  const cgstRate = Math.min(100, Math.max(0, Number(form.cgst) || 0))
+  const sgstRate = Math.min(100, Math.max(0, Number(form.sgst) || 0))
+  const igstRate = Math.min(100, Math.max(0, Number(form.igst) || 0))
+  const cgst = r2((totalTaxable * cgstRate) / 100)
+  const sgst = r2((totalTaxable * sgstRate) / 100)
+  const igst = r2((totalTaxable * igstRate) / 100)
   const cess = r2(Number(form.cess) || 0)
   const otherCharges = r2(Number(form.otherCharges) || 0)
   const totalAmount = r2(totalTaxable + cgst + sgst + igst + cess + otherCharges)
-  const taxMode: 'intra' | 'inter' | null = igst > 0 ? 'inter' : cgst > 0 || sgst > 0 ? 'intra' : null
+  const taxMode: 'intra' | 'inter' | null = igstRate > 0 ? 'inter' : cgstRate > 0 || sgstRate > 0 ? 'intra' : null
   const ship = form.sameAsBilling
     ? {
         shippingName: form.billingName,
@@ -284,9 +317,9 @@ function fillFromCustomer(form: FormData, c: SalesCustomer | undefined): FormDat
     billingLine1: c.addressLine1 || '',
     billingLine2: [c.addressLine2, c.addressLine3].filter(Boolean).join(', '),
     billingCity: c.addressLine3 || '',
-    billingState: c.addressLine4 || '',
+    billingState: c.state || c.addressLine4 || '',
     billingStateCode: form.billingStateCode,
-    billingPincode: form.billingPincode,
+    billingPincode: c.pincode || '',
     billingGstin: c.gstinNo || '',
   }
   const useSame = c.sameBillingShipping !== false
@@ -306,9 +339,9 @@ function fillFromCustomer(form: FormData, c: SalesCustomer | undefined): FormDat
         shippingLine1: c.shippingAddressLine1 || '',
         shippingLine2: [c.shippingAddressLine2, c.shippingAddressLine3].filter(Boolean).join(', '),
         shippingCity: c.shippingAddressLine3 || '',
-        shippingState: c.shippingAddressLine4 || '',
+        shippingState: c.shippingState || c.shippingAddressLine4 || '',
         shippingStateCode: form.shippingStateCode,
-        shippingPincode: form.shippingPincode,
+        shippingPincode: c.shippingPincode || '',
         shippingGstin: c.shippingGstinNo || '',
       }
   return { ...form, ...billing, sameAsBilling: useSame, ...shipping }
@@ -327,8 +360,8 @@ function addressHtml(title: string, o: Record<string, string>) {
 }
 
 export default function SaleInvoicePage() {
-  const { saleInvoices, addSaleInvoice, updateSaleInvoice, deleteSaleInvoice, customers, workOrders, fetchCustomers, fetchWorkOrders, fetchSaleInvoices } = useSalesStore()
-  useEffect(() => { fetchCustomers(); fetchWorkOrders(); fetchSaleInvoices() }, [])
+  const { saleInvoices, addSaleInvoice, updateSaleInvoice, deleteSaleInvoice, customers, customerOrders, fetchCustomers, fetchCustomerOrders, fetchSaleInvoices } = useSalesStore()
+  useEffect(() => { fetchCustomers(); fetchSaleInvoices() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
@@ -346,13 +379,15 @@ export default function SaleInvoicePage() {
   const [company, setCompany] = useState<Company | null>(null)
 
   useEffect(() => {
-    fetchCustomers(); fetchWorkOrders(); fetchSaleInvoices()
+    fetchCustomers(); fetchCustomerOrders({ limit: '500' }); fetchSaleInvoices()
     getFGCredits({ limit: '500' }).then((r) => setFgCredits(r.data || [])).catch(() => {})
     getCompany().then(setCompany).catch(() => {})
   }, [])
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
-  const woOpts = workOrders.map((w) => ({ value: w.workOrderBatchNumber, label: w.workOrderBatchNumber }))
+  const coOpts = customerOrders
+    .filter((o) => (o.orderNumber || '').trim())
+    .map((o) => ({ value: o.orderNumber, label: o.customerName ? `${o.orderNumber} — ${o.customerName}` : o.orderNumber }))
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -362,7 +397,7 @@ export default function SaleInvoicePage() {
         (!q ||
           r.invoiceNumber.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q) ||
-          (r.workOrderBatchNumber || '').toLowerCase().includes(q) ||
+          (r.poReference || '').toLowerCase().includes(q) ||
           (r.partNumberName || '').toLowerCase().includes(q))
     )
   }, [saleInvoices, search, dateFrom, dateTo, fyStart, fyEnd])
@@ -372,13 +407,17 @@ export default function SaleInvoicePage() {
     const totalTaxable = r2(computed.reduce((s, d) => s + d.taxable, 0))
     const totalDiscount = r2(computed.reduce((s, d) => s + d.discountAmt, 0))
     const lineTax = r2(computed.reduce((s, d) => s + d.tax, 0))
-    const cgst = r2(Number(form.cgst) || 0)
-    const sgst = r2(Number(form.sgst) || 0)
-    const igst = r2(Number(form.igst) || 0)
+    const cgstRate = Math.min(100, Math.max(0, Number(form.cgst) || 0))
+    const sgstRate = Math.min(100, Math.max(0, Number(form.sgst) || 0))
+    const igstRate = Math.min(100, Math.max(0, Number(form.igst) || 0))
+    const cgst = r2((totalTaxable * cgstRate) / 100)
+    const sgst = r2((totalTaxable * sgstRate) / 100)
+    const igst = r2((totalTaxable * igstRate) / 100)
     const cess = r2(Number(form.cess) || 0)
     const otherCharges = r2(Number(form.otherCharges) || 0)
     const totalAmount = r2(totalTaxable + cgst + sgst + igst + cess + otherCharges)
-    return { totalTaxable, totalDiscount, lineTax, cgst, sgst, igst, cess, otherCharges, totalAmount }
+    const taxRate = Math.min(100, r2(cgstRate + sgstRate + igstRate))
+    return { totalTaxable, totalDiscount, lineTax, cgst, sgst, igst, cess, otherCharges, totalAmount, taxRate }
   }, [form])
 
   function validate(): Errors {
@@ -464,9 +503,25 @@ export default function SaleInvoicePage() {
   function setVal<K extends keyof FormData>(k: K, v: FormData[K]) {
     setForm((prev) => {
       let next = { ...prev, [k]: v }
+      if (k === 'cgst' || k === 'sgst' || k === 'igst') {
+        const rate = rateTotal(next)
+        next.lines = next.lines.map((l) => ({ ...l, taxRate: rate }))
+      }
       if (k === 'customerName') {
         const c = customers.find((x) => x.customerName === v)
         next = fillFromCustomer(next, c)
+      }
+      if (k === 'partNumberName') {
+        const q = typeof v === 'string' ? v.trim().toLowerCase() : ''
+        if (q && !next.customerName.trim()) {
+          const matches = customerOrders.filter((o) => (o.partNumberName || '').trim().toLowerCase() === q)
+          const custs = [...new Set(matches.map((m) => m.customerName).filter(Boolean))]
+          if (custs.length === 1) {
+            next.customerName = custs[0]
+            next = fillFromCustomer(next, customers.find((x) => x.customerName === custs[0]))
+            if (!next.poReference.trim() && matches[0]?.orderNumber) next.poReference = matches[0].orderNumber
+          }
+        }
       }
       if (k === 'billingLine1' || k === 'billingName' || k === 'billingCity' || k === 'billingState' || k === 'billingPincode' || k === 'billingGstin' || k === 'billingStateCode' || k === 'billingLine2') {
         if (next.sameAsBilling) {
@@ -492,6 +547,42 @@ export default function SaleInvoicePage() {
     if (errors[k]) setErrors((prev) => { const n = { ...prev }; delete n[k]; return n })
   }
 
+  function pickCustomerOrder(orderNo: string) {
+    const co = customerOrders.find((o) => o.orderNumber === orderNo)
+    if (!co) {
+      setVal('poReference', orderNo)
+      return
+    }
+    const cust = (co.customerName || '').trim()
+    const desc = (co.partNumberName || '').trim()
+    const qty = co.quantity ?? co.orderQuantity ?? null
+    const linePrice = co.lines?.[0]?.price
+    const price = linePrice != null ? Number(linePrice) : co.price != null ? Number(co.price) : null
+    setForm((prev) => {
+      let next: FormData = { ...prev, poReference: co.orderNumber }
+      if (desc) next.partNumberName = desc
+      if (cust) {
+        next.customerName = cust
+        next = fillFromCustomer(next, customers.find((x) => x.customerName === cust))
+      }
+      const patch = {
+        ...(desc ? { description: desc } : {}),
+        ...(qty != null ? { quantity: qty } : {}),
+        ...(price != null ? { unitPrice: price } : {}),
+      }
+      next.lines = prev.lines.length
+        ? prev.lines.map((l, i) => (i === 0 ? { ...l, ...patch } : l))
+        : [{ ...newLine(rateTotal(prev)), ...patch }]
+      return next
+    })
+    setErrors((prev) => {
+      const n = { ...prev }
+      delete n.customerName
+      delete n.lines
+      return n
+    })
+  }
+
   function setLine(key: number, patch: Partial<LineRow>) {
     setForm((prev) => ({
       ...prev,
@@ -501,27 +592,14 @@ export default function SaleInvoicePage() {
   }
 
   function addLine() {
-    setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }))
+    setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine(rateTotal(prev))] }))
   }
 
   function removeLine(key: number) {
     setForm((prev) => ({
       ...prev,
-      lines: prev.lines.length > 1 ? prev.lines.filter((l) => l._key !== key) : [newLine()],
+      lines: prev.lines.length > 1 ? prev.lines.filter((l) => l._key !== key) : [newLine(rateTotal(prev))],
     }))
-  }
-
-  function applyLineTaxToHeader() {
-    setForm((prev) => {
-      const taxes = prev.lines.filter((l) => l.description.trim()).map((l) => lineDerived(l).tax)
-      const totalTax = r2(taxes.reduce((s, t) => s + t, 0))
-      if (totalTax <= 0) return prev
-      const igstSum = r2(prev.lines.filter((l) => l.description.trim()).reduce((s, l) => s + lineDerived(l).tax, 0))
-      const useInter = Number(prev.igst) > 0
-      if (useInter) return { ...prev, igst: igstSum, cgst: 0, sgst: 0 }
-      return { ...prev, cgst: r2(totalTax / 2), sgst: r2(totalTax - r2(totalTax / 2)), igst: 0 }
-    })
-    toast.info('Tax amounts applied from line rates')
   }
 
   function handlePrint(item: SaleInvoice) {
@@ -630,7 +708,7 @@ export default function SaleInvoicePage() {
     <div class="meta">
       <div>Invoice No: <b>${escapeHtml(inv.invoiceNumber)}</b></div>
       <div>Invoice Date: <b>${fmt(inv.date)}</b></div>
-      ${inv.poReference ? `<div>PO Reference: <b>${escapeHtml(inv.poReference)}</b></div>` : ''}
+      ${inv.poReference ? `<div>Customer Order: <b>${escapeHtml(inv.poReference)}</b></div>` : ''}
     </div>
   </div>
   <div class="gold-rule"></div>
@@ -667,9 +745,8 @@ export default function SaleInvoicePage() {
     })}
   </div>
 
-  ${inv.workOrderBatchNumber || inv.partNumberName ? `
+  ${inv.partNumberName || inv.quantity != null ? `
   <div class="meta-panel">
-    ${inv.workOrderBatchNumber ? `<div class="cell"><span class="lbl">Work Order / Batch</span><span class="val">${escapeHtml(inv.workOrderBatchNumber)}</span></div>` : ''}
     ${inv.partNumberName ? `<div class="cell"><span class="lbl">Product</span><span class="val">${escapeHtml(inv.partNumberName)}</span></div>` : ''}
     ${inv.quantity != null ? `<div class="cell"><span class="lbl">Total Quantity</span><span class="val">${inv.quantity}</span></div>` : ''}
   </div>` : ''}
@@ -750,15 +827,13 @@ export default function SaleInvoicePage() {
   )
 
   function handleCreateFromFG(credit: FGCredit) {
-    const line = newLine()
+    const line = newLine(rateTotal(emptyForm))
     line.description = credit.partNumberName || credit.partNumber || ''
     line.quantity = credit.quantityCredited
-    line.taxRate = 18
     setForm({
       ...emptyForm,
       date: todayStr(),
       customerName: credit.customerName || '',
-      workOrderBatchNumber: credit.workOrderBatchNumber || '',
       partNumberName: credit.partNumberName || credit.partNumber || '',
       lines: [line],
     })
@@ -822,7 +897,7 @@ export default function SaleInvoicePage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Invoice Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Customer</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Customer Order</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Taxable</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">GST</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Total</th>
@@ -837,7 +912,7 @@ export default function SaleInvoicePage() {
                       <td className="px-3 py-2 text-text-primary font-medium">{item.invoiceNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.workOrderBatchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.poReference || '-'}</td>
                       <td className="px-3 py-2 text-text-muted text-right">{money(item.totalTaxable ?? 0)}</td>
                       <td className="px-3 py-2 text-text-muted text-right">{gst > 0 ? money(gst) : '—'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium text-right">{total != null ? money(total) : '—'}</td>
@@ -881,7 +956,7 @@ export default function SaleInvoicePage() {
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <Input id="siInvoiceNo" label="Invoice Number *" placeholder="e.g. INV-2024-001" value={form.invoiceNumber} onChange={(e) => setVal('invoiceNumber', e.target.value)} error={errors.invoiceNumber} disabled={readonly} />
             <Input id="siDate" label="Invoice Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={readonly} />
-            <Input id="siPo" label="PO Reference" placeholder="e.g. PO-998231" value={form.poReference} onChange={(e) => setVal('poReference', e.target.value)} disabled={readonly} />
+            <Select id="siPo" label="Customer Order" options={coOpts} placeholder="Select customer order..." value={form.poReference} onChange={(e) => pickCustomerOrder(e.target.value)} disabled={readonly} />
             <div>
               <SearchableSelect
                 id="siCustomer"
@@ -894,11 +969,6 @@ export default function SaleInvoicePage() {
                 maxResults={20}
               />
             </div>
-            {workOrders.length > 0 ? (
-              <Select id="siWO" label="Work Order / Batch" options={woOpts} placeholder="Select work order..." value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} disabled={readonly} />
-            ) : (
-              <Input id="siWO" label="Work Order / Batch" placeholder="Type manually" value={form.workOrderBatchNumber} onChange={(e) => setVal('workOrderBatchNumber', e.target.value)} disabled={readonly} />
-            )}
             <Input id="siPart" label="Product Number / Name" placeholder="e.g. PRD-001 / Turbine Blade" value={form.partNumberName} onChange={(e) => setVal('partNumberName', e.target.value)} disabled={readonly} />
           </div>
 
@@ -968,7 +1038,7 @@ export default function SaleInvoicePage() {
                       <Input id={`lq${line._key}`} label="Quantity" type="number" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? Number(e.target.value) : null })} disabled={readonly} />
                       <Input id={`lp${line._key}`} label="Unit Price" type="number" step="0.01" value={line.unitPrice ?? ''} onChange={(e) => setLine(line._key, { unitPrice: e.target.value ? Number(e.target.value) : null })} disabled={readonly} />
                       <Input id={`ldisc${line._key}`} label="Discount %" type="number" step="0.01" value={line.discountPercent ?? ''} onChange={(e) => setLine(line._key, { discountPercent: e.target.value ? Number(e.target.value) : 0 })} disabled={readonly} />
-                      <Input id={`ltr${line._key}`} label="Tax Rate %" type="number" step="0.01" value={line.taxRate ?? ''} onChange={(e) => setLine(line._key, { taxRate: e.target.value ? Number(e.target.value) : 0 })} disabled={readonly} />
+                      <Input id={`ltr${line._key}`} label="Tax Rate % (auto)" type="number" step="0.01" value={line.taxRate ?? ''} readOnly disabled />
                       <div className="col-span-2 grid grid-cols-3 gap-2 text-[10px] bg-surface-muted rounded-md px-2 py-1.5">
                         <div><span className="text-text-muted block">Taxable</span><span className="text-text-primary font-semibold">₹{money(d.taxable)}</span></div>
                         <div><span className="text-text-muted block">Tax</span><span className="text-text-primary font-semibold">₹{money(d.tax)}</span></div>
@@ -983,21 +1053,24 @@ export default function SaleInvoicePage() {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide">GST Amounts (manual)</p>
-              {!readonly && (
-                <button type="button" onClick={applyLineTaxToHeader} className="text-[11px] text-primary hover:underline">Apply from line rates</button>
-              )}
+              <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide">GST Rates (%)</p>
+              <span className="text-[11px] text-text-muted">Tax rate = CGST + SGST + IGST (auto)</span>
             </div>
             <div className="grid grid-cols-3 gap-x-3 gap-y-3 rounded-lg border border-border p-3">
-              <Input id="tCgst" label="CGST (₹)" type="number" step="0.01" value={form.cgst ?? ''} onChange={(e) => setVal('cgst', e.target.value ? Number(e.target.value) : null)} disabled={readonly} />
-              <Input id="tSgst" label="SGST (₹)" type="number" step="0.01" value={form.sgst ?? ''} onChange={(e) => setVal('sgst', e.target.value ? Number(e.target.value) : null)} disabled={readonly} />
-              <Input id="tIgst" label="IGST (₹)" type="number" step="0.01" value={form.igst ?? ''} onChange={(e) => setVal('igst', e.target.value ? Number(e.target.value) : null)} disabled={readonly} />
+              <Input id="tCgst" label="CGST (%)" type="number" step="0.01" value={form.cgst ?? ''} onChange={(e) => setVal('cgst', e.target.value ? Number(e.target.value) : 0)} disabled={readonly} />
+              <Input id="tSgst" label="SGST (%)" type="number" step="0.01" value={form.sgst ?? ''} onChange={(e) => setVal('sgst', e.target.value ? Number(e.target.value) : 0)} disabled={readonly} />
+              <Input id="tIgst" label="IGST (%)" type="number" step="0.01" value={form.igst ?? ''} onChange={(e) => setVal('igst', e.target.value ? Number(e.target.value) : 0)} disabled={readonly} />
               <Input id="tCess" label="CESS (₹)" type="number" step="0.01" value={form.cess ?? ''} onChange={(e) => setVal('cess', e.target.value ? Number(e.target.value) : null)} disabled={readonly} />
               <Input id="tOther" label="Other Charges (₹)" type="number" step="0.01" value={form.otherCharges ?? ''} onChange={(e) => setVal('otherCharges', e.target.value ? Number(e.target.value) : null)} disabled={readonly} />
               <div className="text-[11px] flex flex-col justify-end pb-1">
-                <span className="text-text-muted">Line tax preview</span>
-                <span className="text-text-primary font-semibold">₹{money(totals.lineTax)}</span>
+                <span className="text-text-muted">Tax Rate (auto)</span>
+                <span className="text-text-primary font-semibold text-lg leading-tight">{totals.taxRate}%</span>
               </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] bg-surface-muted rounded-md px-2 py-1.5">
+              <div><span className="text-text-muted block">CGST ₹ (auto)</span><span className="text-text-primary font-semibold">₹{money(totals.cgst)}</span></div>
+              <div><span className="text-text-muted block">SGST ₹ (auto)</span><span className="text-text-primary font-semibold">₹{money(totals.sgst)}</span></div>
+              <div><span className="text-text-muted block">IGST ₹ (auto)</span><span className="text-text-primary font-semibold">₹{money(totals.igst)}</span></div>
             </div>
             <div className="mt-3 rounded-lg bg-surface-muted p-3 grid grid-cols-2 gap-y-1.5 text-[11px]">
               <span className="text-text-muted">Total Taxable</span>

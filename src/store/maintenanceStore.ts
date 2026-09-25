@@ -57,7 +57,7 @@ export const useMaintenanceStore = create<MaintenanceStore>((set) => ({
 
   addMachine: async (data) => {
     const record = await api.createMachine(data as Partial<MachineDetail>)
-    set((s) => ({ machines: [...s.machines, record] }))
+    set((s) => ({ machines: [record, ...s.machines] }))
     return record
   },
   updateMachine: async (id, data) => {
@@ -71,7 +71,7 @@ export const useMaintenanceStore = create<MaintenanceStore>((set) => ({
 
   addPlannedMaintenance: async (data) => {
     const record = await api.createPlannedMaintenance(data as Partial<PlannedMaintenance>)
-    set((s) => ({ plannedMaintenances: [...s.plannedMaintenances, record] }))
+    set((s) => ({ plannedMaintenances: [record, ...s.plannedMaintenances] }))
     return record
   },
   updatePlannedMaintenance: async (id, data) => {
@@ -85,7 +85,7 @@ export const useMaintenanceStore = create<MaintenanceStore>((set) => ({
 
   addMaintenanceDetail: async (data) => {
     const record = await api.createMaintenanceDetail(data as Partial<MaintenanceDetail>)
-    set((s) => ({ maintenanceDetails: [...s.maintenanceDetails, record] }))
+    set((s) => ({ maintenanceDetails: [record, ...s.maintenanceDetails] }))
     return record
   },
   updateMaintenanceDetail: async (id, data) => {
@@ -99,7 +99,7 @@ export const useMaintenanceStore = create<MaintenanceStore>((set) => ({
 
   addSpare: async (data) => {
     const record = await api.createSpare(data as Partial<SparesManagement>)
-    set((s) => ({ spares: [...s.spares, record] }))
+    set((s) => ({ spares: [record, ...s.spares] }))
     return record
   },
   updateSpare: async (id, data) => {

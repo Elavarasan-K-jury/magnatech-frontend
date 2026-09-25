@@ -268,6 +268,9 @@ export default function UsersPage() {
               { key: 'isActive', header: 'Status', render: (u: User) => (
                 <Badge variant={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
               )},
+              { key: 'createdAt', header: 'Created', render: (u: User) => (
+                <span className="text-text-muted whitespace-nowrap">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '-'}</span>
+              )},
               {
                 key: 'actions' as const, header: '' as const, render: (u: User) => (
                 <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>

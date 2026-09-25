@@ -49,7 +49,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   },
   addSupplierScope: async (data) => {
     const record = await api.createSupplierScope(data)
-    set((s) => ({ supplierScopes: [...s.supplierScopes, record] }))
+    set((s) => ({ supplierScopes: [record, ...s.supplierScopes] }))
     return record
   },
   updateSupplierScope: async (id, data) => {
@@ -67,7 +67,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   },
   addCustomerSegment: async (data) => {
     const record = await api.createCustomerSegment(data)
-    set((s) => ({ customerSegments: [...s.customerSegments, record] }))
+    set((s) => ({ customerSegments: [record, ...s.customerSegments] }))
     return record
   },
   updateCustomerSegment: async (id, data) => {
@@ -85,7 +85,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   },
   addMachineType: async (data) => {
     const record = await api.createMachineType(data)
-    set((s) => ({ machineTypes: [...s.machineTypes, record] }))
+    set((s) => ({ machineTypes: [record, ...s.machineTypes] }))
     return record
   },
   updateMachineType: async (id, data) => {
@@ -116,7 +116,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   },
   addSkillMatrixField: async (data) => {
     const record = await api.createSkillMatrixField(data)
-    set((s) => ({ skillMatrixFields: [...s.skillMatrixFields, record] }))
+    set((s) => ({ skillMatrixFields: [record, ...s.skillMatrixFields] }))
     return record
   },
   updateSkillMatrixField: async (id, data) => {

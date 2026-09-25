@@ -53,7 +53,6 @@ export default function CompetencyPage() {
     const q = search.toLowerCase().trim()
     return competencies
       .slice()
-      .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       .filter(
         (c) =>
           !q ||
@@ -163,13 +162,14 @@ export default function CompetencyPage() {
                 <th className="px-4 py-3">Eligibility</th>
                 <th className="px-4 py-3">Basic Skills</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">Created</th>
+<th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No competencies yet. Click &quot;New Competency&quot; to create one.</td>
                 </tr>
               )}
               {paged.map((c) => (
@@ -182,7 +182,8 @@ export default function CompetencyPage() {
                       {c.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}</td>
+<td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button onClick={() => openView(c)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
                       <button onClick={() => del.openDeleteModal(c.id, c.name || roleName(c.roleId))} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>

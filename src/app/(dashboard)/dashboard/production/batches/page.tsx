@@ -403,6 +403,7 @@ export default function BatchesPage() {
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Qty</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Committed Date</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                                 </tr></thead>
                                 <tbody className="divide-y divide-border">
@@ -416,6 +417,7 @@ export default function BatchesPage() {
                                       <td className="px-3 py-2 text-text-muted">{b.batchQuantity || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.heatCode || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.committedDate || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{b.createdAt ? new Date(b.createdAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>

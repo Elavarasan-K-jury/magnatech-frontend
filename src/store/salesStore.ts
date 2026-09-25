@@ -68,7 +68,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
 
   addCustomer: async (data) => {
     const record = await api.createSalesCustomer(data as Partial<SalesCustomer>)
-    set((s) => ({ customers: [...s.customers, record] }))
+    set((s) => ({ customers: [record, ...s.customers] }))
     return record
   },
   updateCustomer: async (id, data) => {
@@ -82,7 +82,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
 
   addQuotation: async (data) => {
     const record = await api.createQuotation(data)
-    set((s) => ({ quotations: [...s.quotations, record] }))
+    set((s) => ({ quotations: [record, ...s.quotations] }))
     return record
   },
   updateQuotation: async (id, data) => {
@@ -96,7 +96,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
 
   addCustomerOrder: async (data) => {
     const record = await api.createCustomerOrder(data)
-    set((s) => ({ customerOrders: [...s.customerOrders, record] }))
+    set((s) => ({ customerOrders: [record, ...s.customerOrders] }))
     return record
   },
   updateCustomerOrder: async (id, data) => {
@@ -110,7 +110,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
 
   addWorkOrder: async (data) => {
     const record = await api.createWorkOrder(data as Partial<WorkOrder>)
-    set((s) => ({ workOrders: [...s.workOrders, record] }))
+    set((s) => ({ workOrders: [record, ...s.workOrders] }))
     return record
   },
   updateWorkOrder: async (id, data) => {
@@ -124,7 +124,7 @@ export const useSalesStore = create<SalesStore>((set) => ({
 
   addSaleInvoice: async (data) => {
     const record = await api.createSaleInvoice(data)
-    set((s) => ({ saleInvoices: [...s.saleInvoices, record] }))
+    set((s) => ({ saleInvoices: [record, ...s.saleInvoices] }))
     return record
   },
   updateSaleInvoice: async (id, data) => {

@@ -22,8 +22,10 @@ interface FormData {
   customerName: string; customerId: string; contactPerson1: string; contactPerson2: string
   phone1: string; phone2: string; email1: string; email2: string
   addressLine1: string; addressLine2: string; addressLine3: string; addressLine4: string
+  country: string; pincode: string; state: string
   sameBillingShipping: boolean
   shippingAddressLine1: string; shippingAddressLine2: string; shippingAddressLine3: string; shippingAddressLine4: string
+  shippingCountry: string; shippingPincode: string; shippingState: string
   shippingGstinNo: string
   gstinNo: string; panNo: string; isCustomerActive: boolean; customerSegment: string
 }
@@ -33,8 +35,10 @@ const emptyForm: FormData = {
   customerName: '', customerId: '', contactPerson1: '', contactPerson2: '',
   phone1: '', phone2: '', email1: '', email2: '',
   addressLine1: '', addressLine2: '', addressLine3: '', addressLine4: '',
+  country: '', pincode: '', state: '',
   sameBillingShipping: true,
   shippingAddressLine1: '', shippingAddressLine2: '', shippingAddressLine3: '', shippingAddressLine4: '',
+  shippingCountry: '', shippingPincode: '', shippingState: '',
   shippingGstinNo: '',
   gstinNo: '', panNo: '', isCustomerActive: true, customerSegment: '',
 }
@@ -109,11 +113,15 @@ export default function SalesCustomerDetailPage() {
       email1: item.email1 || '', email2: item.email2 || '',
       addressLine1: item.addressLine1 || '', addressLine2: item.addressLine2 || '',
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
+      country: item.country || '', pincode: item.pincode || '', state: item.state || '',
       sameBillingShipping: item.sameBillingShipping ?? true,
       shippingAddressLine1: item.shippingAddressLine1 || '',
       shippingAddressLine2: item.shippingAddressLine2 || '',
       shippingAddressLine3: item.shippingAddressLine3 || '',
       shippingAddressLine4: item.shippingAddressLine4 || '',
+      shippingCountry: item.shippingCountry || '',
+      shippingPincode: item.shippingPincode || '',
+      shippingState: item.shippingState || '',
       shippingGstinNo: item.shippingGstinNo || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isCustomerActive: item.isCustomerActive, customerSegment: item.customerSegment,
@@ -133,11 +141,15 @@ function openView(item: SalesCustomer) {
       email1: item.email1 || '', email2: item.email2 || '',
       addressLine1: item.addressLine1 || '', addressLine2: item.addressLine2 || '',
       addressLine3: item.addressLine3 || '', addressLine4: item.addressLine4 || '',
+      country: item.country || '', pincode: item.pincode || '', state: item.state || '',
       sameBillingShipping: item.sameBillingShipping ?? true,
       shippingAddressLine1: item.shippingAddressLine1 || '',
       shippingAddressLine2: item.shippingAddressLine2 || '',
       shippingAddressLine3: item.shippingAddressLine3 || '',
       shippingAddressLine4: item.shippingAddressLine4 || '',
+      shippingCountry: item.shippingCountry || '',
+      shippingPincode: item.shippingPincode || '',
+      shippingState: item.shippingState || '',
       shippingGstinNo: item.shippingGstinNo || '',
       gstinNo: item.gstinNo || '', panNo: item.panNo || '',
       isCustomerActive: item.isCustomerActive, customerSegment: item.customerSegment,
@@ -159,6 +171,7 @@ function openView(item: SalesCustomer) {
             ...form,
             shippingAddressLine1: '', shippingAddressLine2: '',
             shippingAddressLine3: '', shippingAddressLine4: '',
+            shippingCountry: '', shippingPincode: '', shippingState: '',
             shippingGstinNo: '',
           }
         : form
@@ -235,6 +248,7 @@ function openView(item: SalesCustomer) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Phone</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Address</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Segment</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -246,6 +260,7 @@ function openView(item: SalesCustomer) {
                       <td className="px-3 py-2 text-text-muted">{item.phone1}</td>
                       <td className="px-3 py-2 text-text-muted">{[item.addressLine1, item.addressLine2, item.addressLine3, item.addressLine4].filter(Boolean).join(', ') || '-'}</td>
                       <td className="px-3 py-2"><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">{item.customerSegment}</span></td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -289,6 +304,9 @@ function openView(item: SalesCustomer) {
             <Input id="addressLine2" label="Address Line 2 *" placeholder="e.g. Andheri East" value={form.addressLine2} onChange={(e) => setVal('addressLine2', e.target.value)} error={errors.addressLine2} />
             <Input id="addressLine3" label="Address Line 3" placeholder="e.g. Mumbai" value={form.addressLine3} onChange={(e) => setVal('addressLine3', e.target.value)} />
             <Input id="addressLine4" label="Address Line 4" placeholder="e.g. Maharashtra" value={form.addressLine4} onChange={(e) => setVal('addressLine4', e.target.value)} />
+            <Input id="country" label="Country" placeholder="e.g. India" value={form.country} onChange={(e) => setVal('country', e.target.value)} />
+            <Input id="pincode" label="Pincode" placeholder="e.g. 400001" value={form.pincode} onChange={(e) => setVal('pincode', e.target.value)} />
+            <Input id="state" label="State" placeholder="e.g. Maharashtra" value={form.state} onChange={(e) => setVal('state', e.target.value)} />
             <Input id="gstinNo" label="GSTIN No" placeholder="e.g. 27AABCU9603R1ZN" value={form.gstinNo} onChange={(e) => setVal('gstinNo', e.target.value)} />
             <Input id="panNo" label="PAN No" placeholder="e.g. ABCDE1234F" value={form.panNo} onChange={(e) => setVal('panNo', e.target.value)} />
           </div>
@@ -313,6 +331,9 @@ function openView(item: SalesCustomer) {
                       shippingAddressLine2: '',
                       shippingAddressLine3: '',
                       shippingAddressLine4: '',
+                      shippingCountry: '',
+                      shippingPincode: '',
+                      shippingState: '',
                       shippingGstinNo: '',
                     }))
                   }
@@ -335,6 +356,9 @@ function openView(item: SalesCustomer) {
                 <Input id="custShipAddr2" label="Shipping Address Line 2 *" placeholder="e.g. Pune Hadapsar" value={form.shippingAddressLine2} onChange={(e) => setVal('shippingAddressLine2', e.target.value)} error={errors.shippingAddressLine2} />
                 <Input id="custShipAddr3" label="Shipping Address Line 3" placeholder="e.g. Pune" value={form.shippingAddressLine3} onChange={(e) => setVal('shippingAddressLine3', e.target.value)} />
                 <Input id="custShipAddr4" label="Shipping Address Line 4" placeholder="e.g. Maharashtra" value={form.shippingAddressLine4} onChange={(e) => setVal('shippingAddressLine4', e.target.value)} />
+                <Input id="custShipCountry" label="Shipping Country" placeholder="e.g. India" value={form.shippingCountry} onChange={(e) => setVal('shippingCountry', e.target.value)} />
+                <Input id="custShipPincode" label="Shipping Pincode" placeholder="e.g. 411013" value={form.shippingPincode} onChange={(e) => setVal('shippingPincode', e.target.value)} />
+                <Input id="custShipState" label="Shipping State" placeholder="e.g. Maharashtra" value={form.shippingState} onChange={(e) => setVal('shippingState', e.target.value)} />
                 <Input id="custShipGstin" label="Shipping GSTIN" placeholder="e.g. 27AABCU9603R1ZN" value={form.shippingGstinNo} onChange={(e) => setVal('shippingGstinNo', e.target.value)} />
               </div>
             )}

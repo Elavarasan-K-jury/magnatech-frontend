@@ -157,7 +157,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addIncomingInspection: async (data) => {
     const record = await api.createIncomingInspection(data as Partial<IncomingInspection>)
-    set((s) => ({ incomingInspections: [...s.incomingInspections, record] }))
+    set((s) => ({ incomingInspections: [record, ...s.incomingInspections] }))
     return record
   },
   updateIncomingInspection: async (id, data) => {
@@ -171,7 +171,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addInprocessInspection: async (data) => {
     const record = await api.createInprocessInspection(data as Partial<InprocessInspection>)
-    set((s) => ({ inprocessInspections: [...s.inprocessInspections, record] }))
+    set((s) => ({ inprocessInspections: [record, ...s.inprocessInspections] }))
     return record
   },
   updateInprocessInspection: async (id, data) => {
@@ -185,7 +185,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addFinalInspection: async (data) => {
     const record = await api.createFinalInspection(data as Partial<FinalInspection>)
-    set((s) => ({ finalInspections: [...s.finalInspections, record] }))
+    set((s) => ({ finalInspections: [record, ...s.finalInspections] }))
     return record
   },
   updateFinalInspection: async (id, data) => {
@@ -213,7 +213,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addDimensionReport: async (data) => {
     const record = await api.createDimensionReport(data as any)
-    set((s) => ({ dimensionReports: [...s.dimensionReports, record], dimensionLines: [...s.dimensionLines, ...((record as any).lines || [])] }))
+    set((s) => ({ dimensionReports: [record, ...s.dimensionReports], dimensionLines: [...s.dimensionLines, ...((record as any).lines || [])] }))
     return record
   },
   updateDimensionReport: async (id, data) => {
@@ -227,7 +227,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addInstrument: async (data) => {
     const record = await api.createInstrument(data as Partial<Instrument>)
-    set((s) => ({ instruments: [...s.instruments, record] }))
+    set((s) => ({ instruments: [record, ...s.instruments] }))
     return record
   },
   updateInstrument: async (id, data) => {
@@ -241,7 +241,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addCalibrationPlan: async (data) => {
     const record = await api.createCalibrationPlan(data as Partial<CalibrationPlan>)
-    set((s) => ({ calibrationPlans: [...s.calibrationPlans, record] }))
+    set((s) => ({ calibrationPlans: [record, ...s.calibrationPlans] }))
     return record
   },
   updateCalibrationPlan: async (id, data) => {
@@ -293,7 +293,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
 
   addCustomerComplaint: async (data) => {
     const record = await api.createCustomerComplaint(data as Partial<CustomerComplaint>)
-    set((s) => ({ customerComplaints: [...s.customerComplaints, record] }))
+    set((s) => ({ customerComplaints: [record, ...s.customerComplaints] }))
     return record
   },
   updateCustomerComplaint: async (id, data) => {

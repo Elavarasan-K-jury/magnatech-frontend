@@ -93,11 +93,7 @@ export default function PlannedMaintenancePage() {
   const machineById = useMemo(() => new Map(machines.map((m) => [m.id, m])), [machines])
 
   const planOpts = [...plannedMaintenances]
-    .sort((a, b) => {
-      if (!a.nextDueDate) return 1
-      if (!b.nextDueDate) return -1
-      return a.nextDueDate.localeCompare(b.nextDueDate)
-    })
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     .map((p) => ({
       value: p.id,
       label: `${p.pmId} — ${p.machineName} | ${p.frequency}${p.frequencyValue && p.frequencyValue > 1 ? ` x${p.frequencyValue}` : ''} | ${(p.checkpoints || []).length} checkpoints | Due ${p.nextDueDate || '—'} | Last ${p.lastDoneDate || '—'} | ${p.status}`,
@@ -143,8 +139,8 @@ export default function PlannedMaintenancePage() {
     }
     const groups = [...map.entries()]
       .filter(([, plans]) => (searching ? plans.length > 0 : true))
-      .sort((a, b) => (machineById.get(a[0])?.machineName || '').localeCompare(machineById.get(b[0])?.machineName || ''))
-    for (const [, plans] of groups) plans.sort((a, b) => a.pmId.localeCompare(b.pmId))
+      .sort((a, b) => new Date(b[1][0]?.createdAt || 0).getTime() - new Date(a[1][0]?.createdAt || 0).getTime())
+    for (const [, plans] of groups) plans.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     return groups
   }, [machines, paged, machineById, searching])
 
@@ -315,6 +311,7 @@ export default function PlannedMaintenancePage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Checkpoints</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Responsible Person</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -334,7 +331,7 @@ export default function PlannedMaintenancePage() {
                             {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </button>
                         </td>
-                        <td colSpan={6} className="px-3 py-2">
+                        <td colSpan={7} className="px-3 py-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <Wrench className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span className="text-text-primary font-semibold">{machine?.machineName || 'Unknown machine'}</span>
@@ -349,7 +346,7 @@ export default function PlannedMaintenancePage() {
                       </tr>
                       {isOpen && (
                         <tr className="bg-sidebar-hover/40">
-                          <td colSpan={7} className="px-4 py-3">
+                          <td colSpan={8} className="px-4 py-3">
                             <p className="text-[11px] font-medium text-text-muted mb-2">Machine Details</p>
                             {machine ? (
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-xs">
@@ -369,7 +366,7 @@ export default function PlannedMaintenancePage() {
                       )}
                       {plans.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-4 py-3 text-xs text-text-muted">No plans created for this machine yet.</td>
+                          <td colSpan={8} className="px-4 py-3 text-xs text-text-muted">No plans created for this machine yet.</td>
                         </tr>
                       ) : plans.map((item) => (
                         <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
@@ -389,6 +386,7 @@ export default function PlannedMaintenancePage() {
                           </td>
                           <td className="px-3 py-2 text-text-muted">{item.responsiblePerson || '-'}</td>
                           <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.status === 'Active' ? 'bg-success/10 text-success' : 'bg-text-muted/10 text-text-muted'}`}>{item.status}</span></td>
+                          <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>

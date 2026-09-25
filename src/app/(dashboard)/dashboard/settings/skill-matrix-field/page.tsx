@@ -52,7 +52,7 @@ export default function MatrixSkillsPage() {
     const q = search.toLowerCase().trim()
     return skillMatrixFields
       .slice()
-      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.name.localeCompare(b.name))
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
       .filter(
         (c) =>
           inDateRange(c.createdAt || '', dateFrom || fyStart, dateTo || fyEnd) &&
@@ -177,6 +177,7 @@ export default function MatrixSkillsPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Skill Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Sort</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -188,6 +189,7 @@ export default function MatrixSkillsPage() {
                       <td className="px-3 py-2">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{item.isActive ? 'Active' : 'Inactive'}</span>
                       </td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>

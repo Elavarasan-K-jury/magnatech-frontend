@@ -86,6 +86,7 @@ const qualityItems = [
   { href: '/dashboard/quality/dimension-report', label: 'Dimension Report', icon: FileText, modulePrefix: 'QUALITY_DIMENSION', featureKey: 'dimension_report' },
   { href: '/dashboard/quality/instrument', label: 'Instrument', icon: Settings, modulePrefix: 'QUALITY_INSTRUMENT', featureKey: 'instrument' },
   { href: '/dashboard/quality/calibration-plan', label: 'Calibration Plan', icon: ClipboardList, modulePrefix: 'QUALITY_CALIBRATION', featureKey: 'calibration_plan' },
+  { href: '/dashboard/quality/traceability', label: 'Traceability', icon: PackageSearch, modulePrefix: 'QUALITY_TRACEABILITY', featureKey: 'traceability' },
 ]
 
 const trainingItems = [

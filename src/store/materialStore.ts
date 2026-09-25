@@ -249,7 +249,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       isSupplierActive: record.isActive !== false, supplierScope: record.supplierScope || '',
       createdAt: record.createdAt, updatedAt: record.updatedAt,
     } as SupplierDetail
-    set((s) => ({ suppliers: [...s.suppliers, mapped] }))
+    set((s) => ({ suppliers: [mapped, ...s.suppliers] }))
     return mapped
   },
   updateSupplier: async (id, data) => {
@@ -293,7 +293,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
     const payload = toPO(data.header, data.lines, data.termIds)
     const po = (await api.createPurchaseOrder(payload as any)) as unknown as PurchaseOrder
     set((s) => ({
-      purchaseOrders: [...s.purchaseOrders.filter((p) => p.id !== po.id), mapPO(po)],
+      purchaseOrders: [mapPO(po), ...s.purchaseOrders.filter((p) => p.id !== po.id)],
       purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== po.id), ...mapPOLine(po)],
     }))
     return mapPO(po)
@@ -320,7 +320,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
 
   addMaterialInward: async (data) => {
     const record = await api.createPurchaseInward(data as any)
-    set((s) => ({ materialInwards: [...s.materialInwards, record as unknown as MaterialInwardRecord] }))
+    set((s) => ({ materialInwards: [record as unknown as MaterialInwardRecord, ...s.materialInwards] }))
     const poRes = await api.getPurchaseOrders()
     const rawPOs = poRes.data as unknown as PurchaseOrder[]
     const POs = rawPOs.map(mapPO)
@@ -363,7 +363,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
 
   addLocation: async (data) => {
     const record = await api.createLocation(data as Partial<Location>)
-    set((s) => ({ locations: [...s.locations, record] }))
+    set((s) => ({ locations: [record, ...s.locations] }))
     return record
   },
   updateLocation: async (id, data) => {
@@ -377,7 +377,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
 
   addMaterialIssue: async (data) => {
     const record = await api.createMaterialIssue(data as Partial<MaterialIssue>)
-    set((s) => ({ materialIssues: [...s.materialIssues, record] }))
+    set((s) => ({ materialIssues: [record, ...s.materialIssues] }))
     return record
   },
   updateMaterialIssue: async (id, data) => {
@@ -391,7 +391,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
 
   addRejectionReturn: async (data) => {
     const record = await api.createRejectionReturn(data as Partial<RejectionReturn>)
-    set((s) => ({ rejectionReturns: [...s.rejectionReturns, record] }))
+    set((s) => ({ rejectionReturns: [record, ...s.rejectionReturns] }))
     return record
   },
   updateRejectionReturn: async (id, data) => {
