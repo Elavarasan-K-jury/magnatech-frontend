@@ -69,7 +69,8 @@ export default function EngineeringChangeNoteReviewPage() {
   const { getName } = useFeatureNames()
   const { ecns, fetchEcns, approveECN, updateECNActionStatus } = useEngineeringStore()
   const { user } = useAuthStore()
-  const canApprove = user?.permissions?.includes('ECN_APPROVE') ?? false
+  const isAdmin = user?.roleSlug === 'system-admin' || user?.role?.slug === 'system-admin' || (user?.permissions || []).includes('ALL_ACCESS') || (user?.permissions || []).includes('SYSTEM_ADMIN')
+  const canApprove = ((user?.permissions?.includes('ECN_APPROVE')) ?? false) || isAdmin
   useEffect(() => { fetchEcns() }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
@@ -222,7 +223,7 @@ export default function EngineeringChangeNoteReviewPage() {
                                       const s = getActionStatus(a.targetDate)
                                       const isAssigned = user ? a.employeeId === user.id : false
                                       const { previousIncomplete } = getActionSequence(actions, a.id)
-                                      const canComplete = isAssigned && a.status !== 'Completed' && !previousIncomplete
+                                      const canComplete = (isAssigned || isAdmin) && a.status !== 'Completed' && (!previousIncomplete || isAdmin)
                                       return (
                                         <tr key={a.id} className="hover:bg-sidebar-hover transition-colors">
                                           <td className="px-3 py-2 text-text-primary whitespace-pre-wrap">{a.action}</td>
@@ -240,7 +241,8 @@ export default function EngineeringChangeNoteReviewPage() {
                                             </span>
                                             {a.status === 'Completed' && a.completedAt && (
                                               <p className="text-[10px] text-text-muted mt-0.5">
-                                                Completed {new Date(a.completedAt).toLocaleDateString()} at{' '}
+                                                Completed by {a.completedBy || a.employeeName || 'assigned employee'} on{' '}
+                                                {new Date(a.completedAt).toLocaleDateString()} at{' '}
                                                 {new Date(a.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                               </p>
                                             )}
@@ -259,7 +261,7 @@ export default function EngineeringChangeNoteReviewPage() {
                                                 <Button
                                                   size="sm"
                                                   disabled={busyActionId === a.id || !canComplete}
-                                                  title={!isAssigned ? 'Only the assigned employee can complete this action' : previousIncomplete ? 'Complete previous actions first' : 'Mark this action as completed'}
+                                                  title={!isAssigned && !isAdmin ? 'Only the assigned employee can complete this action' : previousIncomplete && !isAdmin ? 'Complete previous actions first' : 'Mark this action as completed'}
                                                   onClick={async () => {
                                                     setBusyActionId(a.id)
                                                     try {
@@ -276,10 +278,10 @@ export default function EngineeringChangeNoteReviewPage() {
                                                 </Button>
                                               </div>
                                             )}
-                                            {!isAssigned && a.status !== 'Completed' && (
+                                            {!isAssigned && !isAdmin && a.status !== 'Completed' && (
                                               <p className="text-[10px] text-text-muted mt-1">Assigned employee only</p>
                                             )}
-                                            {isAssigned && a.status !== 'Completed' && previousIncomplete && (
+                                            {isAssigned && !isAdmin && a.status !== 'Completed' && previousIncomplete && (
                                               <p className="text-[10px] text-amber-600 mt-1">Locked - complete previous action first</p>
                                             )}
                                           </td>
@@ -303,7 +305,6 @@ export default function EngineeringChangeNoteReviewPage() {
       </Card>
 
       <SlidePanel
-        mode="view"
         open={!!reviewItem}
         onClose={() => setReviewItem(null)}
         title={liveReviewItem?.approvalStatus === 'Approved' ? `ECN Review - ${liveReviewItem.ecnNo} (Approved)` : liveReviewItem ? `ECN Review - ${liveReviewItem.ecnNo}` : 'ECN Review'}
@@ -363,7 +364,7 @@ export default function EngineeringChangeNoteReviewPage() {
                     const s = getActionStatus(a.targetDate)
                     const isAssigned = user ? a.employeeId === user.id : false
                     const { previousIncomplete } = getActionSequence(liveReviewItem.actions, a.id)
-                    const canComplete = isAssigned && a.status !== 'Completed' && !previousIncomplete
+                    const canComplete = (isAssigned || isAdmin) && a.status !== 'Completed' && (!previousIncomplete || isAdmin)
                     return (
                       <div key={a.id} className="rounded-lg border border-border p-3">
                         <div className="flex items-center justify-between mb-1">
@@ -382,7 +383,7 @@ export default function EngineeringChangeNoteReviewPage() {
                         </div>
                         {a.status === 'Completed' && a.completedAt && (
                           <p className="text-[11px] text-success mt-1">
-                            Completed by {a.employeeName || 'assigned employee'} on{' '}
+                            Completed by {a.completedBy || a.employeeName || 'assigned employee'} on{' '}
                             {new Date(a.completedAt).toLocaleDateString()} at{' '}
                             {new Date(a.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
@@ -395,7 +396,7 @@ export default function EngineeringChangeNoteReviewPage() {
                             <Button
                               size="sm"
                               disabled={busyActionId === a.id || !canComplete}
-                              title={!isAssigned ? 'Only the assigned employee can complete this action' : previousIncomplete ? 'Complete previous actions first' : 'Mark this action as completed'}
+                              title={!isAssigned && !isAdmin ? 'Only the assigned employee can complete this action' : previousIncomplete && !isAdmin ? 'Complete previous actions first' : 'Mark this action as completed'}
                               onClick={async () => {
                                 setBusyActionId(a.id)
                                 try {
@@ -412,10 +413,10 @@ export default function EngineeringChangeNoteReviewPage() {
                             </Button>
                           )}
                         </div>
-                        {!isAssigned && a.status !== 'Completed' && (
+                        {!isAssigned && !isAdmin && a.status !== 'Completed' && (
                           <p className="text-[10px] text-text-muted mt-1">Only the assigned employee can take this action</p>
                         )}
-                        {isAssigned && a.status !== 'Completed' && previousIncomplete && (
+                        {isAssigned && !isAdmin && a.status !== 'Completed' && previousIncomplete && (
                           <p className="text-[10px] text-amber-600 mt-1">Locked - complete previous action first</p>
                         )}
                       </div>
@@ -425,7 +426,7 @@ export default function EngineeringChangeNoteReviewPage() {
               )}
             </div>
             <p className="text-[11px] text-text-muted">
-              Actions are completed in sequence by each assigned employee (date captured automatically). Once all actions are completed, the ECN can be approved from the list.
+              Actions are completed in sequence by each assigned employee (date captured automatically). Administrators can complete any action on behalf of the assignee. Once all actions are completed, the ECN can be approved from the list.
             </p>
           </div>
         )}

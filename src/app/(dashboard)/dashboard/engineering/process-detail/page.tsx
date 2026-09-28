@@ -30,7 +30,7 @@ interface ProcessBox {
   id?: string
   key: string
   operationDetail: string; description: string
-  ncProgram: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machine: string; alternateMachines: string[]; notes: string
+  ncProgram: string; ncProgramRevision: string; fixtureUsed: string; fixtureIds: string[]; toolList: string; toolIds: string[]; machine: string; alternateMachines: string[]; notes: string
   setupTime: string; machineTime: string
   isFinalInspection: boolean
   imageUrls: string[]
@@ -51,7 +51,7 @@ const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toS
 const emptyBox = (): ProcessBox => ({
   key: genKey(),
   operationDetail: '', description: '',
-  ncProgram: '', fixtureUsed: '', fixtureIds: [], toolList: '', toolIds: [], machine: '', alternateMachines: [], notes: '',
+  ncProgram: '', ncProgramRevision: '', fixtureUsed: '', fixtureIds: [], toolList: '', toolIds: [], machine: '', alternateMachines: [], notes: '',
   setupTime: '', machineTime: '',
   isFinalInspection: false,
   imageUrls: [], newImageFiles: [],
@@ -103,6 +103,7 @@ export default function ProcessDetailPage() {
           (p.productNumber || '').toLowerCase().includes(q) ||
           p.operationDetail.toLowerCase().includes(q) ||
           (p.ncProgram || '').toLowerCase().includes(q) ||
+          (p.ncProgramRevision || '').toLowerCase().includes(q) ||
           (p.machine || '').toLowerCase().includes(q))
     )
   }, [processDetails, search, dateFrom, dateTo, fyStart, fyEnd])
@@ -152,7 +153,7 @@ export default function ProcessDetailPage() {
     return {
       id: item.id, key: item.id,
       operationDetail: item.operationDetail, description: item.description || '',
-      ncProgram: item.ncProgram || '', fixtureUsed: item.fixtureUsed || '', fixtureIds: item.fixtureIds || [],
+      ncProgram: item.ncProgram || '', ncProgramRevision: item.ncProgramRevision || '', fixtureUsed: item.fixtureUsed || '', fixtureIds: item.fixtureIds || [],
       toolList: item.toolList || '', toolIds: item.toolIds || [], machine: item.machine || '', alternateMachines: item.alternateMachines || [], notes: item.notes || '',
       setupTime: item.setupTime || '',
       machineTime: item.machineTime || '',
@@ -200,7 +201,7 @@ export default function ProcessDetailPage() {
         const payload = {
           productId: form.productId, productNumber: form.productNumber,
           operationDetail: box.operationDetail, description: box.description || null,
-          revision: form.revision || null, ncProgram: box.ncProgram || null,
+          revision: form.revision || null, ncProgram: box.ncProgram || null, ncProgramRevision: box.ncProgramRevision || null,
           fixtureUsed: selectedFixtures.length > 0 ? selectedFixtures.map((f) => f.fixtureName).join(', ') : (box.fixtureUsed || null),
           fixtureIds: box.fixtureIds.length > 0 ? box.fixtureIds : null,
           toolList: selectedTools.length > 0 ? selectedTools.map((t) => t.partNumber).join(', ') : (box.toolList || null),
@@ -403,7 +404,7 @@ export default function ProcessDetailPage() {
                                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{item.operationDetail}</td>
                                       <td className="px-3 py-2 text-text-muted max-w-[160px] truncate" title={item.description || ''}>{item.description || '-'}</td>
-                                      <td className="px-3 py-2 text-text-muted">{item.ncProgram || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.ncProgram || '-'}{item.ncProgramRevision ? ` (${item.ncProgramRevision})` : ''}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.fixtureUsed || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted max-w-[160px] truncate" title={item.toolList || ''}>{item.toolList || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.machine || '-'}{(item.alternateMachines || []).filter(Boolean).length > 0 && <span className="text-[10px] text-text-muted/70"> +{(item.alternateMachines || []).filter(Boolean).length} alt</span>}</td>
@@ -485,6 +486,7 @@ export default function ProcessDetailPage() {
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                     <Input id={`box-op-${box.key}`} label="Process Details *" placeholder="e.g. CNC Turning" value={box.operationDetail} onChange={(e) => updateBox(box.key, 'operationDetail', e.target.value)} />
                     <Input id={`box-nc-${box.key}`} label="NC Program" placeholder="e.g. O1001" value={box.ncProgram} onChange={(e) => updateBox(box.key, 'ncProgram', e.target.value)} />
+                    <Input id={`box-ncr-${box.key}`} label="NC Program Revision" placeholder="e.g. Rev A" value={box.ncProgramRevision} onChange={(e) => updateBox(box.key, 'ncProgramRevision', e.target.value)} />
                     <div className="col-span-2"><Input id={`box-desc-${box.key}`} label="Description" placeholder="Brief description of the operation" value={box.description} onChange={(e) => updateBox(box.key, 'description', e.target.value)} /></div>
                     <Input id={`box-fixture-${box.key}`} label="Fixture Used" placeholder="e.g. VMC-3Jaw Chuck" value={box.fixtureUsed} disabled />
                     <div className="col-span-2">

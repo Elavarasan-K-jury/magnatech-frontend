@@ -116,6 +116,15 @@ export default function FinalInspectionPage() {
   }, [finalPlans])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const serials = useMemo(() => [...new Set(readings.map((r) => r.serialNumber))], [readings])
+  const inprocessTested = useMemo(() => {
+    if (!form.workOrderBatchNumber) return [] as string[]
+    const set = new Set<string>()
+    for (const ipi of inprocessInspections) {
+      if (ipi.batchNumber !== form.workOrderBatchNumber) continue
+      for (const r of ipi.readings || []) if (r.serialNumber) set.add(r.serialNumber)
+    }
+    return [...set].sort()
+  }, [inprocessInspections, form.workOrderBatchNumber])
   const fails = readings.filter((r) => r.actualValue && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue))).length
   const ootPending = readings.some((r) => r.actualValue.trim() && selectedPlan?.lines?.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
 
@@ -173,6 +182,7 @@ export default function FinalInspectionPage() {
       date: string | null
       partNumber: string | null
       batchNumber: string | null
+      batchQty: string | null
       routeCardNo: string | null
       processName: string | null
       serials: number
@@ -217,6 +227,7 @@ export default function FinalInspectionPage() {
           date: insp?.date || null,
           partNumber: plan.productPartNo,
           batchNumber: batch.batchNumber,
+          batchQty: batch.batchQuantity || null,
           routeCardNo: rc?.routeCardNo || null,
           processName: plan.processName || rcLine?.operationDetail || (rc?.lines || []).find((l) => l.isFinalInspection === true)?.operationDetail || null,
           serials: [...new Set((insp?.readings || []).map((r) => r.serialNumber))].length,
@@ -246,6 +257,7 @@ export default function FinalInspectionPage() {
           date: null,
           partNumber: plan.productPartNo,
           batchNumber: null,
+          batchQty: null,
           routeCardNo: null,
           processName: plan.processName || null,
           serials: 0,
@@ -273,6 +285,7 @@ export default function FinalInspectionPage() {
         date: i.date || null,
         partNumber: i.partNumber || null,
         batchNumber: i.workOrderBatchNumber,
+        batchQty: batches.find((b) => b.batchNumber === i.workOrderBatchNumber)?.batchQuantity || null,
         routeCardNo: hRc?.routeCardNo || null,
         processName: fplan?.processName || null,
         serials: [...new Set((i.readings || []).map((r) => r.serialNumber))].length,
@@ -370,6 +383,7 @@ export default function FinalInspectionPage() {
     setSerialError('')
     if (!s) return
     if (serials.includes(s)) { setSerialError(`Serial number ${s} already added.`); return }
+    if (inprocessTested.includes(s)) { setSerialError(`Serial number ${s} already tested in in-process inspection. Use a different series number.`); return }
     const lines = selectedPlan?.lines || []
     const ootNoRemarks = readings.filter((r) => r.actualValue.trim() && lines.some((l) => l.id === r.qualityPlanLineId && isOutOfTolerance(l, r.actualValue)) && !r.remarks.trim())
     if (ootNoRemarks.length) {
@@ -559,6 +573,7 @@ export default function FinalInspectionPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order / Batch</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
@@ -579,6 +594,7 @@ export default function FinalInspectionPage() {
                       <td className="px-3 py-2 text-text-muted">{row.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{row.routeCardNo || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{row.batchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.batchQty || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.processName || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{(row.insp as any)?.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.partNumber || '-'}</td>
@@ -689,8 +705,8 @@ export default function FinalInspectionPage() {
             <div className="bg-sidebar-hover/50 rounded-lg px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
-              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'}{formRc ? ` · RC ${formRc.routeCardNo}` : ''}</span>
-              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
+              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'} · Qty {batches.find((b) => b.batchNumber === form.workOrderBatchNumber)?.batchQuantity || '-'}{formRc ? ` · RC ${formRc.routeCardNo}` : ''}</span>
+              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? ` · ${selectedPlan.samplesRequired} serials must be tested` : ''}</span>
             </div>
           )}
 
@@ -704,6 +720,9 @@ export default function FinalInspectionPage() {
           {editing && selectedPlan && (
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1.5">Serial Numbers <span className="text-text-muted/70">(serials already tested in in-process cannot be re-tested)</span></label>
+              {inprocessTested.length > 0 && (
+                <p className="mb-2 text-xs text-warning flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />Already tested in in-process for this batch: <span className="font-medium">{inprocessTested.join(', ')}</span> — use different serial numbers</p>
+              )}
               <div className="flex gap-2">
                 <Input className="max-w-xs" placeholder="e.g. SN-101" value={serialInput} onChange={(e) => { setSerialInput(e.target.value); setSerialError('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSerial() } }} />
                 <Button variant="secondary" size="sm" onClick={addSerial} disabled={ootPending || !editing} title={ootPending ? 'Enter remarks for out-of-tolerance readings first' : ''}><Plus className="w-3.5 h-3.5 mr-1" />Add Serial</Button>

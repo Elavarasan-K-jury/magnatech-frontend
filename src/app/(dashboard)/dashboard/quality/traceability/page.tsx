@@ -433,7 +433,6 @@ export default function TraceabilityPage() {
                       <th className="pb-2 pr-3">Tool</th>
                       <th className="pb-2 pr-3">Operator</th>
                       <th className="pb-2 pr-3">Emp ID</th>
-                      <th className="pb-2 pr-3">Specs</th>
                       <th className="pb-2 pr-3 text-right">Qty Processed</th>
                       <th className="pb-2 pr-3 text-right">Scrap</th>
                     </tr>
@@ -452,7 +451,6 @@ export default function TraceabilityPage() {
                         <td className="py-2 pr-3 text-text-muted">{l.tooling}</td>
                         <td className="py-2 pr-3 text-text-primary">{l.operator}</td>
                         <td className="py-2 pr-3 font-mono text-text-primary">{l.operatorEmpId}</td>
-                        <td className="py-2 pr-3 text-text-muted">{l.specs}</td>
                         <td className="py-2 pr-3 text-right font-medium text-text-primary">{fmtQty(l.qtyProcessed)}</td>
                         <td className="py-2 pr-3 text-right text-error">{fmtQty(l.scrap)}</td>
                       </tr>

@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
-import { getPermissions, createPermission, updatePermission, deletePermission, togglePermissionStatus } from '@/lib/api'
+import { getPermissions, createPermission, createPermissionModule, updatePermission, deletePermission, togglePermissionStatus } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Permission } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
@@ -60,11 +60,14 @@ export default function PermissionsPage() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [createForm, setCreateForm] = useState({ name: '', slug: '', module: '', description: '' })
-  const [editPerm, setEditPerm] = useState<Permission | null>(null)
-  const [editForm, setEditForm] = useState({ name: '', description: '' })
-  const [viewPerm, setViewPerm] = useState<Permission | null>(null)
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [toggleId, setToggleId] = useState<string | null>(null)
+  const [showCreateModule, setShowCreateModule] = useState(false)
+  const [moduleForm, setModuleForm] = useState({ module: '', description: '' })
+  const [moduleActions, setModuleActions] = useState<string[]>(['VIEW', 'CREATE', 'EDIT', 'DELETE'])
+  const [editGroup, setEditGroup] = useState<Permission[] | null>(null)
+  const [editForms, setEditForms] = useState<{ id: string; name: string; description: string }[]>([])
+  const [viewGroup, setViewGroup] = useState<Permission[] | null>(null)
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null)
+  const [toggleIds, setToggleIds] = useState<string[] | null>(null)
   const [saving, setSaving] = useState(false)
 
   function autoSlug(name: string) {
@@ -92,21 +95,48 @@ export default function PermissionsPage() {
     }
   }
 
-  function openEdit(p: Permission) {
-    setEditPerm(p)
-    setEditForm({ name: p.name, description: p.description || '' })
+  async function handleCreateModule(e: React.FormEvent) {
+    e.preventDefault()
+    if (moduleActions.length === 0) {
+      toast.error('Select at least one action')
+      return
+    }
+    setSaving(true)
+    try {
+      await createPermissionModule({
+        module: moduleForm.module,
+        actions: moduleActions,
+        description: moduleForm.description || null,
+      })
+      setShowCreateModule(false)
+      setModuleForm({ module: '', description: '' })
+      setModuleActions(['VIEW', 'CREATE', 'EDIT', 'DELETE'])
+      load()
+      toast.success('Module created')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function openView(p: Permission) {
-    setViewPerm(p)
+  function openEdit(group: Permission[]) {
+    setEditGroup(group)
+    setEditForms(group.map(p => ({ id: p.id, name: p.name, description: p.description || '' })))
+  }
+
+  function openView(group: Permission[]) {
+    setViewGroup(group)
   }
 
   async function handleEditSave() {
-    if (!editPerm) return
+    if (!editGroup) return
     setSaving(true)
     try {
-      await updatePermission(editPerm.id, editForm)
-      setEditPerm(null)
+      for (const f of editForms) {
+        await updatePermission(f.id, { name: f.name, description: f.description || null })
+      }
+      setEditGroup(null)
       load()
       toast.success('Permission updated')
     } catch (err: any) {
@@ -117,10 +147,12 @@ export default function PermissionsPage() {
   }
 
   async function handleDelete() {
-    if (!deleteId) return
+    if (!deleteIds?.length) return
     try {
-      await deletePermission(deleteId)
-      setDeleteId(null)
+      for (const id of deleteIds) {
+        await deletePermission(id)
+      }
+      setDeleteIds(null)
       load()
       toast.success('Permission deleted')
     } catch (err: any) {
@@ -129,10 +161,12 @@ export default function PermissionsPage() {
   }
 
   async function handleToggle() {
-    if (!toggleId) return
+    if (!toggleIds?.length) return
     try {
-      await togglePermissionStatus(toggleId)
-      setToggleId(null)
+      for (const id of toggleIds) {
+        await togglePermissionStatus(id)
+      }
+      setToggleIds(null)
       load()
       toast.success('Status updated')
     } catch (err: any) {
@@ -155,7 +189,10 @@ export default function PermissionsPage() {
             onChange={e => setFilterModule(e.target.value)}
           />
           {can('PERMISSIONS_CREATE') && (
-            <Button onClick={() => setShowCreate(true)}><Plus className="w-4 h-4 mr-2" /> Add</Button>
+            <>
+              <Button variant="secondary" onClick={() => setShowCreateModule(true)}>Create Module</Button>
+              <Button onClick={() => setShowCreate(true)}><Plus className="w-4 h-4 mr-2" /> Add</Button>
+            </>
           )}
         </div>
       </div>
@@ -209,7 +246,8 @@ export default function PermissionsPage() {
                       </thead>
                       <tbody className="divide-y divide-border">
                         {sortedGroups.map(([base, actionMap]) => {
-                          const firstPerm = actionMap.values().next().value!
+                          const groupPerms = Array.from(actionMap.values())
+                          const allActive = groupPerms.every(p => p.isActive !== false)
                           return (
                             <tr key={base} className="hover:bg-sidebar-hover/50">
                               <td className="px-4 py-2">
@@ -227,29 +265,29 @@ export default function PermissionsPage() {
                                 )
                               })}
                               <td className="text-right px-4 py-2">
-                                <Badge variant={firstPerm.isActive !== false ? 'success' : 'danger'}>
-                                  {firstPerm.isActive !== false ? 'Active' : 'Inactive'}
+                                <Badge variant={allActive ? 'success' : 'danger'}>
+                                  {allActive ? 'Active' : 'Inactive'}
                                 </Badge>
                               </td>
                               <td className="text-right px-4 py-2">
                                 <div className="flex items-center justify-end gap-1">
                                   {can('PERMISSIONS_VIEW') && (
-                                    <button onClick={() => openView(firstPerm)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                    <button onClick={() => openView(groupPerms)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                                       <Eye className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                   {can('PERMISSIONS_EDIT') && (
-                                    <button onClick={() => openEdit(firstPerm)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                    <button onClick={() => openEdit(groupPerms)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                                       <Pencil className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                   {can('PERMISSIONS_EDIT') && (
-                                    <button onClick={() => setToggleId(firstPerm.id)} className={`p-1 rounded ${firstPerm.isActive !== false ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
+                                    <button onClick={() => setToggleIds(groupPerms.map(p => p.id))} className={`p-1 rounded ${allActive ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
                                       <ToggleRight className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                   {can('PERMISSIONS_DELETE') && (
-                                    <button onClick={() => setDeleteId(firstPerm.id)} className="p-1 text-text-muted hover:text-error rounded hover:bg-error/10">
+                                    <button onClick={() => setDeleteIds(groupPerms.map(p => p.id))} className="p-1 text-text-muted hover:text-error rounded hover:bg-error/10">
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   )}
@@ -266,11 +304,39 @@ export default function PermissionsPage() {
                 {others.length > 0 && (
                   <div className="px-4 py-2 border-t border-border">
                     <p className="text-[10px] text-text-muted uppercase tracking-wider mb-1">Other</p>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="divide-y divide-border">
                       {others.map(p => (
-                        <Badge key={p.id} variant={p.isActive !== false ? 'success' : 'danger'} className="text-[10px]">
-                          {p.name}
-                        </Badge>
+                        <div key={p.id} className="flex items-center justify-between py-1.5">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={p.isActive !== false ? 'success' : 'danger'} className="text-[10px]">
+                              {p.isActive !== false ? 'Active' : 'Inactive'}
+                            </Badge>
+                            <span className="text-xs text-text-primary">{p.name}</span>
+                            <span className="text-[10px] text-text-muted">{p.slug}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {can('PERMISSIONS_VIEW') && (
+                              <button onClick={() => openView([p])} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {can('PERMISSIONS_EDIT') && (
+                              <button onClick={() => openEdit([p])} className="p-1 text-text-muted hover:text-primary rounded hover:bg-primary/10">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {can('PERMISSIONS_EDIT') && (
+                              <button onClick={() => setToggleIds([p.id])} className={`p-1 rounded ${p.isActive !== false ? 'text-success hover:bg-success/10' : 'text-error hover:bg-error/10'}`}>
+                                <ToggleRight className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {can('PERMISSIONS_DELETE') && (
+                              <button onClick={() => setDeleteIds([p.id])} className="p-1 text-text-muted hover:text-error rounded hover:bg-error/10">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -307,48 +373,97 @@ export default function PermissionsPage() {
         </Modal>
       )}
 
-      {can('PERMISSIONS_EDIT') && (
-        <Modal open={!!editPerm} onClose={() => setEditPerm(null)} title="Edit Permission">
-          <div className="space-y-4">
-            <Input label="Name" value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} />
-            <Input label="Description" value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
+      {can('PERMISSIONS_CREATE') && (
+        <Modal open={showCreateModule} onClose={() => setShowCreateModule(false)} title="Create Module">
+          <form onSubmit={handleCreateModule} className="space-y-4">
+            <Input label="Module name" required placeholder="e.g. Tool Crib" value={moduleForm.module}
+              onChange={e => setModuleForm({ ...moduleForm, module: e.target.value })} />
+            <Input label="Description" value={moduleForm.description}
+              onChange={e => setModuleForm({ ...moduleForm, description: e.target.value })} />
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-2">Actions</label>
+              <div className="flex flex-wrap gap-2">
+                {CRUD.map(action => {
+                  const checked = moduleActions.includes(action)
+                  return (
+                    <label key={action} className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer text-xs transition-colors ${checked ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:bg-sidebar-hover'}`}>
+                      <input type="checkbox" checked={checked} className="sr-only"
+                        onChange={() => setModuleActions(checked ? moduleActions.filter(a => a !== action) : [...moduleActions, action])} />
+                      <span className={`w-3 h-3 rounded border-2 flex items-center justify-center flex-shrink-0 ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
+                        {checked && <Check className="w-2 h-2 text-white" />}
+                      </span>
+                      {action.charAt(0) + action.slice(1).toLowerCase()}
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
             <div className="flex justify-end gap-3">
-              <Button variant="secondary" onClick={() => setEditPerm(null)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={() => setShowCreateModule(false)}>Cancel</Button>
+              <Button type="submit" loading={saving}>Create Module</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {can('PERMISSIONS_EDIT') && (
+        <Modal open={!!editGroup} onClose={() => setEditGroup(null)} title="Edit Permissions" size="lg">
+          <div className="space-y-3">
+            {editForms.map((f, i) => (
+              <div key={f.id} className="space-y-2 p-2 border border-border rounded-lg">
+                <Input label={`Name`} value={f.name}
+                  onChange={e => setEditForms(forms => forms.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+                <Input label="Description" value={f.description}
+                  onChange={e => setEditForms(forms => forms.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} />
+              </div>
+            ))}
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setEditGroup(null)}>Cancel</Button>
               <Button onClick={handleEditSave} loading={saving}>Save</Button>
             </div>
           </div>
         </Modal>
       )}
 
-      <Modal open={!!viewPerm} onClose={() => setViewPerm(null)} title="View Permission">
-        {viewPerm && (
-          <div className="space-y-4">
-            <Input label="Name" value={viewPerm.name} disabled />
-            <Input label="Slug" value={viewPerm.slug} disabled />
-            <Input label="Module" value={viewPerm.module} disabled />
-            <Input label="Description" value={viewPerm.description || '-'} disabled />
+      <Modal open={!!viewGroup} onClose={() => setViewGroup(null)} title="View Permissions" size="lg">
+        {viewGroup && (
+          <div className="space-y-3">
+            <div className="divide-y divide-border border border-border rounded-lg">
+              {viewGroup.map(p => (
+                <div key={p.id} className="px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-text-primary">{p.name}</span>
+                    <Badge variant={p.isActive !== false ? 'success' : 'danger'}>
+                      {p.isActive !== false ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </div>
+                  <div className="text-[11px] text-text-muted">Slug: {p.slug} · Module: {p.module}</div>
+                  {p.description && <div className="text-[11px] text-text-muted">{p.description}</div>}
+                </div>
+              ))}
+            </div>
             <div className="flex justify-end gap-3">
-              <Button variant="secondary" onClick={() => setViewPerm(null)}>Close</Button>
+              <Button variant="secondary" onClick={() => setViewGroup(null)}>Close</Button>
             </div>
           </div>
         )}
       </Modal>
 
       {can('PERMISSIONS_EDIT') && (
-        <Modal open={!!toggleId} onClose={() => setToggleId(null)} title="Toggle Permission Status">
-          <p className="text-xs text-text-muted mb-4">Are you sure you want to change this permission&apos;s status?</p>
+        <Modal open={!!toggleIds} onClose={() => setToggleIds(null)} title="Toggle Permission Status">
+          <p className="text-xs text-text-muted mb-4">Are you sure you want to change the status of {toggleIds?.length || 0} permission(s)?</p>
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setToggleId(null)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setToggleIds(null)}>Cancel</Button>
             <Button onClick={handleToggle}>Confirm</Button>
           </div>
         </Modal>
       )}
 
       {can('PERMISSIONS_DELETE') && (
-        <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete Permission">
-          <p className="text-xs text-text-muted mb-4">Are you sure? This cannot be undone.</p>
+        <Modal open={!!deleteIds} onClose={() => setDeleteIds(null)} title="Delete Permission">
+          <p className="text-xs text-text-muted mb-4">Are you sure you want to delete {deleteIds?.length || 0} permission(s)? This cannot be undone.</p>
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setDeleteIds(null)}>Cancel</Button>
             <Button variant="danger" onClick={handleDelete}>Delete</Button>
           </div>
         </Modal>

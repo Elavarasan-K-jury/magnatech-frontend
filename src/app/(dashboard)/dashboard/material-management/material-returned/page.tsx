@@ -4,23 +4,22 @@ import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
+import { Eye, Pencil, Trash2, Printer, ChevronDown, ShieldCheck } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
-import { createMaterialReturn, updateMaterialReturn, deleteMaterialReturn } from '@/lib/api'
+import { updateMaterialReturn, deleteMaterialReturn, submitMaterialReturn } from '@/lib/api'
 import type { MaterialReturn, MaterialReturnedNote } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
 interface ReturnRow {
   key: string
-  noteId: string | null
   partNumber: string
   description: string
   quantityIssued: number | null
@@ -68,14 +67,16 @@ export default function MaterialReturnedPage() {
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
-  const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
+  const [mode, setMode] = useState<'view' | 'edit'>('view')
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
   const [rows, setRows] = useState<ReturnRow[]>([])
-  const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [deleteGroup, setDeleteGroup] = useState<{ key: string; records: MaterialReturn[] } | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  const [verifyMode, setVerifyMode] = useState(false)
+  const [verifyRecords, setVerifyRecords] = useState<MaterialReturn[]>([])
+  const [openVerified, setOpenVerified] = useState(false)
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -95,18 +96,6 @@ export default function MaterialReturnedPage() {
     })
     return map
   }, [materialReturnedNotes])
-  const processedNoteNos = useMemo(
-    () => new Set(materialReturns.map((r) => r.returnNoteNo).filter(Boolean) as string[]),
-    [materialReturns],
-  )
-  const noteOpts = Array.from(noteGroups.entries())
-    .filter(([value]) => !processedNoteNos.has(value))
-    .map(([value, list]) => {
-      const parts = list.map((n) => n.componentPartNo)
-      const shown = parts.slice(0, 3).join(', ')
-      const more = parts.length > 3 ? ` +${parts.length - 3} more` : ''
-      return { value, label: `${value} (${parts.length} part${parts.length !== 1 ? 's' : ''}) - ${shown}${more}` }
-    })
 
   const balanceStock = useMemo(() => {
     const map = new Map<string, number>()
@@ -160,24 +149,12 @@ export default function MaterialReturnedPage() {
   function validate(): Errors {
     const e: Errors = {}
     if (!form.returnNo.trim()) e.returnNo = 'Return No is required'
-    if (rows.length === 0) e.rows = 'Select a Returned Note to load its parts'
-    if (!editId && form.returnNoteNo && materialReturns.some((r) => r.returnNoteNo === form.returnNoteNo)) {
-      e.rows = `Returned Note ${form.returnNoteNo} is already processed`
-    }
     rows.forEach((r) => {
       const qty = Number(r.returnedQty)
       if (r.returnedQty === '' || !(qty > 0)) e.rows = 'Returned quantity must be greater than 0 for every part'
       if (r.quantityIssued != null && qty > r.quantityIssued) e.rows = `Returned qty for ${r.partNumber} cannot exceed issued (${fmtQty(r.quantityIssued)})`
     })
     return e
-  }
-
-  function openCreate() {
-    setForm({ ...emptyForm, date: todayStr() })
-    setErrors({})
-    setRows([])
-    setEditId(null)
-    setShowForm(true)
   }
 
   function openEdit(item: MaterialReturn) {
@@ -189,7 +166,6 @@ export default function MaterialReturnedPage() {
     })
     setRows([{
       key: genKey(),
-      noteId: null,
       partNumber: item.partNumber,
       description: item.description || '',
       quantityIssued: item.quantityIssued != null ? Number(item.quantityIssued) : null,
@@ -204,50 +180,56 @@ export default function MaterialReturnedPage() {
     setShowForm(true)
   }
 
-  function openView(item: MaterialReturn) {
-    openEdit(item)
-    setMode('view')
-  }
-
-  function handleNoteChange(val: string) {
-    const list = noteGroups.get(val) || []
-    setForm((prev) => ({
-      ...prev,
-      returnNoteNo: val,
-      mrNumber: list[0]?.mrNumber || '',
-      reason: list[0]?.reason || '',
-      remarks: list[0]?.remarks || '',
-    }))
-    setRows(list.map((n) => ({
+  function loadRecords(records: MaterialReturn[]) {
+    const first = records[0]
+    const note = noteGroups.get(first.returnNoteNo || '')?.[0]
+    setForm({
+      returnNo: first.returnNo, date: first.date || todayStr(),
+      returnNoteNo: first.returnNoteNo || '', mrNumber: first.mrNumber || '',
+      reason: note?.reason ?? first.reason ?? '', remarks: note?.remarks ?? first.remarks ?? '',
+    })
+    setRows(records.map((item) => ({
       key: genKey(),
-      noteId: n.id,
-      partNumber: n.componentPartNo,
-      description: n.componentPartName || '',
-      quantityIssued: n.quantityIssued != null ? Number(n.quantityIssued) : null,
-      noteQty: Number(n.quantityReturned),
-      returnedQty: String(Number(n.quantityReturned)),
-      make: '',
-      manufacturer: '',
+      partNumber: item.partNumber,
+      description: item.description || '',
+      quantityIssued: item.quantityIssued != null ? Number(item.quantityIssued) : null,
+      noteQty: 0,
+      returnedQty: String(item.quantityReturned),
+      make: item.make || '',
+      manufacturer: item.manufacturer || '',
     })))
-    setErrors((prev) => { const n = { ...prev }; delete n.rows; return n })
+    setErrors({})
+    setEditId(first.id)
+    setVerifyRecords(records)
+    setOpenVerified(records.every((r) => !!r.verifiedAt))
+    setShowForm(true)
   }
 
-  function removeRow(key: string) {
-    setRows((prev) => prev.filter((r) => r.key !== key))
+  function openView(g: { key: string; records: MaterialReturn[] }) {
+    loadRecords(g.records)
+    setMode('view')
+    setVerifyMode(false)
+  }
+
+  function openVerify(g: { key: string; records: MaterialReturn[] }) {
+    loadRecords(g.records)
+    setMode('view')
+    setVerifyMode(true)
   }
 
   function refreshReturns() {
     fetchMaterialReturns({ limit: '500' })
   }
 
-  function doSave(): boolean {
+  async function handleSubmit() {
     const e = validate()
     setErrors(e)
-    if (Object.keys(e).length > 0) return false
+    if (Object.keys(e).length > 0) return
+    if (!editId) return
     setSaving(true)
-    if (editId) {
+    try {
       const row = rows[0]
-      updateMaterialReturn(editId, {
+      await updateMaterialReturn(editId, {
         returnNo: form.returnNo, date: form.date || null,
         returnNoteNo: form.returnNoteNo || null,
         issueNo: null, msIssueId: null,
@@ -256,45 +238,17 @@ export default function MaterialReturnedPage() {
         quantityIssued: row.quantityIssued, quantityReturned: Number(row.returnedQty),
         reason: form.reason || null, remarks: form.remarks || null,
         make: row.make || null, manufacturer: row.manufacturer || null,
-      }).then(() => {
-        refreshReturns(); fetchMaterialReturnedNotes(); fetchStockRegister()
-        toast.success('Material return updated')
-      }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
-        .finally(() => { setSaving(false) })
-      return true
-    }
-    Promise.all(rows.map((r) =>
-      createMaterialReturn({
-        returnNo: form.returnNo, date: form.date || null,
-        returnNoteNo: form.returnNoteNo || null,
-        issueNo: null, msIssueId: null,
-        mrNumber: form.mrNumber || null,
-        partNumber: r.partNumber, description: r.description || null,
-        quantityIssued: r.quantityIssued, quantityReturned: Number(r.returnedQty),
-        reason: form.reason || null, remarks: form.remarks || null,
-        make: r.make || null, manufacturer: r.manufacturer || null,
       })
-    )).then(() => {
       refreshReturns()
       fetchMaterialReturnedNotes()
       fetchStockRegister()
-      toast.success('Material return created')
-    }).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return') })
-      .finally(() => { setSaving(false) })
-    return true
-  }
-
-  function submitAndPrint() {
-    if (!doSave()) return
-    setShowForm(false)
-    setPreview({
-      returnNo: form.returnNo, returnNoteNo: form.returnNoteNo, date: form.date || '', issueNo: '',
-      mrNumber: form.mrNumber, reason: form.reason,
-      rows: rows.map((r) => ({
-        partNumber: r.partNumber, description: r.description,
-        quantityIssued: r.quantityIssued, quantityReturned: Number(r.returnedQty),
-      })),
-    })
+      toast.success('Material return updated')
+      setShowForm(false)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return')
+    } finally {
+      setSaving(false)
+    }
   }
 
   function formPreviewRecord(): PreviewRecord {
@@ -311,6 +265,30 @@ export default function MaterialReturnedPage() {
   function handlePrint(r: PreviewRecord) {
     const w = window.open('', '_blank', 'width=820,height=640')
     if (!w) return
+    writePrintDoc(w, r)
+  }
+
+  async function handleVerifySubmit() {
+    if (verifyRecords.length === 0) return
+    const w = window.open('', '_blank', 'width=820,height=640')
+    setSaving(true)
+    try {
+      await Promise.all(verifyRecords.map((r) => submitMaterialReturn(r.id)))
+      refreshReturns()
+      fetchStockRegister()
+      toast.success('Material return submitted to stock')
+      setShowForm(false)
+      if (w) writePrintDoc(w, formPreviewRecord())
+      else handlePrint(formPreviewRecord())
+    } catch (err: any) {
+      if (w) w.close()
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to submit material return')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function writePrintDoc(w: Window, r: PreviewRecord) {
     const lineRows = r.rows.map((row) => `<tr>
         <td>${row.partNumber}</td>
         <td>${row.description || '-'}</td>
@@ -386,8 +364,7 @@ export default function MaterialReturnedPage() {
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <div><h1 className="text-lg font-bold text-text-primary">{getName('material_returned')}</h1><p className="text-sm text-text-muted mt-0.5">Returned material records</p></div>
-        <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+        <div><h1 className="text-lg font-bold text-text-primary">{getName('material_returned')}</h1><p className="text-sm text-text-muted mt-0.5">Auto-created from material returned notes</p></div>
       </div>
 
       <Card>
@@ -406,7 +383,7 @@ export default function MaterialReturnedPage() {
         </CardHeader>
         <CardContent>
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching returns found' : 'No records yet. Click "Create New" to return material.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search ? 'No matching returns found' : 'No records yet. Returns are created automatically when Material Returned Notes are submitted.'}</p>
           ) : (
             <><div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -418,6 +395,7 @@ export default function MaterialReturnedPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">MR Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Parts</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Total Returned</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -425,6 +403,7 @@ export default function MaterialReturnedPage() {
                     const first = g.records[0]
                     const open = expandedKeys.has(g.key)
                     const totalReturned = g.records.reduce((s, r) => s + (Number(r.quantityReturned) || 0), 0)
+                    const allVerified = g.records.every((r) => !!r.verifiedAt)
                     return (
                       <Fragment key={g.key}>
                       <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(g.key)}>
@@ -439,17 +418,23 @@ export default function MaterialReturnedPage() {
                           <span>{g.records.length} part{g.records.length !== 1 ? 's' : ''}</span>
                         </td>
                         <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(totalReturned)}</td>
+                        <td className="px-3 py-2">
+                          <Badge variant={allVerified ? 'success' : 'warning'}>{allVerified ? 'Verified' : 'Pending'}</Badge>
+                        </td>
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <button onClick={(e) => { e.stopPropagation(); openView(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {!allVerified && (
+                              <Button size="sm" onClick={(e) => { e.stopPropagation(); openVerify(g) }}><ShieldCheck className="w-3.5 h-3.5 mr-1" />Verify</Button>
+                            )}
+                            <button onClick={(e) => { e.stopPropagation(); openView(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                           </div>
                         </td>
                       </tr>
                       {open && (
                         <tr>
-                          <td colSpan={8} className="px-6 py-3 bg-surface-muted">
+                          <td colSpan={9} className="px-6 py-3 bg-surface-muted">
                             <div className="overflow-x-auto border border-border rounded-lg">
                               <table className="w-full text-xs">
                                 <thead><tr className="border-b border-border bg-surface">
@@ -493,47 +478,43 @@ export default function MaterialReturnedPage() {
       <SlidePanel mode={mode}
         open={showForm}
         onClose={() => setShowForm(false)}
-        title={editId ? 'Edit Material Return' : 'Material Returned Note'}
+        title={mode === 'view' ? 'Material Return' : 'Edit Material Return'}
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode === 'view' ? (
-              <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
-            ) : editId ? (
-              <Button onClick={() => { if (doSave()) setShowForm(false) }} loading={saving}>{'Update'}</Button>
+            {mode === 'view' && verifyMode && !openVerified ? (
+              <>
+                <Button variant="secondary" onClick={() => setShowForm(false)}>Close</Button>
+                <Button onClick={handleVerifySubmit} loading={saving}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
+              </>
             ) : (
-              <Button onClick={submitAndPrint} loading={saving}><Printer className="w-4 h-4 mr-1" />Submit &amp; Print</Button>
+              <>
+                <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
+                {mode === 'view' ? (
+                  <Button onClick={() => handlePrint(formPreviewRecord())}><Printer className="w-4 h-4 mr-1" />Print</Button>
+                ) : (
+                  <Button onClick={handleSubmit} loading={saving}>Update</Button>
+                )}
+              </>
             )}
           </div>
         }
       >
+        {mode === 'view' && verifyMode && !openVerified && (
+          <div className="mb-4 rounded-lg border border-border bg-surface-muted px-4 py-3 text-xs text-text-muted">
+            Review the details below. If all is OK, click <b>Submit &amp; Print</b> to return the material to stock, or <b>Close</b>.
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="mrReturnNo" label="Return No *" placeholder="e.g. MRN-001" value={form.returnNo} onChange={(e) => setVal('returnNo', e.target.value)} error={errors.returnNo} />
-          <Input id="mrDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} disabled={mode === 'create'} />
-          {mode === 'create' && (
-            noteOpts.length > 0 ? (
-              <div className="col-span-2">
-                <SearchableSelect
-                  id="mrNoteNo"
-                  label="Returned Note *"
-                  entity="material returned note"
-                  placeholder={noteOpts.length > 0 ? 'Type at least 1 letter to search returned notes...' : 'All returned notes are already processed'}
-                  options={noteOpts}
-                  value={form.returnNoteNo}
-                  onChange={handleNoteChange}
-                  maxResults={20}
-                />
-              </div>
-            ) : (
-              <Input id="mrNoteNo" label="Returned Note" placeholder="No returned notes to process; all notes are already processed" disabled value={form.returnNoteNo} />
-            )
-          )}
+          <Input id="mrDate" label="Date" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} />
+          <Input id="mrNoteNo" label="Returned Note" value={form.returnNoteNo} disabled />
+          <Input id="mrNoteMr" label="MR Number" value={form.mrNumber} disabled />
         </div>
 
         <div className="mt-4">
           <p className="text-[11px] font-medium text-text-muted mb-1">Parts to Return</p>
           {rows.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center border border-dashed border-border rounded-lg bg-surface-muted">Select an Issue No to load its parts automatically.</p>
+            <p className="text-xs text-text-muted py-4 text-center border border-dashed border-border rounded-lg bg-surface-muted">No parts to display.</p>
           ) : (
             <div className="overflow-x-auto border border-border rounded-lg">
               <table className="w-full text-xs">
@@ -545,7 +526,6 @@ export default function MaterialReturnedPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Issued Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Note Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Returning Qty</th>
-                  {mode === 'create' && <th className="px-3 py-2 text-right font-medium text-text-muted"></th>}
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {rows.map((r) => {
@@ -575,11 +555,6 @@ export default function MaterialReturnedPage() {
                         <td className="px-3 py-2 text-text-muted">{r.quantityIssued != null ? fmtQty(r.quantityIssued) : '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{fmtQty(r.noteQty)}</td>
                         <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(Number(r.returnedQty))}</td>
-                        {mode === 'create' && (
-                          <td className="px-3 py-2 text-right">
-                            <button onClick={() => removeRow(r.key)} className="p-1 text-text-muted hover:text-error rounded hover:bg-sidebar-hover" title="Remove part"><X className="w-3.5 h-3.5" /></button>
-                          </td>
-                        )}
                       </tr>
                     )
                   })}
@@ -596,52 +571,13 @@ export default function MaterialReturnedPage() {
         </div>
       </SlidePanel>
 
-      <Modal open={!!preview} onClose={() => setPreview(null)} title={`Material Returned Note - ${preview?.returnNo || ''}`} size="lg" footer={
-        <div className="flex justify-end gap-3">
-          <Button variant="secondary" onClick={() => setPreview(null)}>Cancel</Button>
-          <Button onClick={() => preview && handlePrint(preview)}><Printer className="w-4 h-4 mr-1" />Print</Button>
-        </div>
-      }>
-        {preview && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
-              <div className="text-text-primary"><span className="text-text-muted">Return No:</span> {preview.returnNo}</div>
-              <div className="text-text-primary"><span className="text-text-muted">Date:</span> {preview.date || new Date().toLocaleDateString()}</div>
-              <div className="text-text-primary"><span className="text-text-muted">Issue No:</span> {preview.issueNo || '-'}</div>
-              <div className="text-text-primary"><span className="text-text-muted">MR Number:</span> {preview.mrNumber || '-'}</div>
-              <div className="text-text-primary"><span className="text-text-muted">Reason:</span> {preview.reason || '-'}</div>
-            </div>
-            <div className="overflow-x-auto border border-border rounded-lg">
-              <table className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-background/50">
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
-                  <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Returned Qty</th>
-                </tr></thead>
-                <tbody className="divide-y divide-border">
-                  {preview.rows.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="px-3 py-2 text-text-primary">{row.partNumber}</td>
-                      <td className="px-3 py-2 text-text-muted">{row.description || '-'}</td>
-                      <td className="px-3 py-2 text-right text-text-muted">{row.quantityIssued != null ? fmtQty(row.quantityIssued) : '-'}</td>
-                      <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(row.quantityReturned)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </Modal>
-
       <Modal open={!!deleteGroup} onClose={() => setDeleteGroup(null)} title="Delete Material Return" footer={
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={() => setDeleteGroup(null)}>Cancel</Button>
           <Button variant="danger" onClick={confirmDelete} disabled={false}>Delete</Button>
         </div>
       }>
-        <p className="text-sm text-text-muted">Delete return <b>{deleteGroup?.key}</b> ({deleteGroup?.records.length} part{deleteGroup?.records.length !== 1 ? 's' : ''})? Returned stock will be deducted back.</p>
+        <p className="text-sm text-text-muted">Delete return <b>{deleteGroup?.key}</b> ({deleteGroup?.records.length} part{deleteGroup?.records.length !== 1 ? 's' : ''})? {deleteGroup?.records.every((r) => r.verifiedAt) ? 'Returned stock will be deducted back.' : 'This return is pending verification, so stock is not affected.'}</p>
       </Modal>
     </>
   )

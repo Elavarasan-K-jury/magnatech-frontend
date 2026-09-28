@@ -573,6 +573,7 @@ export interface EngineeringChangeAction {
   sequenceNo: number
   status: string
   completedAt: string | null
+  completedBy: string | null
   createdAt: string
   updatedAt: string
 }
@@ -625,6 +626,7 @@ export interface ProcessDetail {
   description: string | null
   revision: string | null
   ncProgram: string | null
+  ncProgramRevision: string | null
   fixtureUsed: string | null
   fixtureIds: string[] | null
   toolList: string | null
@@ -828,6 +830,8 @@ export interface MaterialReturn {
   id: string
   returnNo: string
   returnNoteNo?: string | null
+  returnedNoteId?: string | null
+  verifiedAt?: string | null
   date: string | null
   issueNo?: string | null
   msIssueId?: string | null

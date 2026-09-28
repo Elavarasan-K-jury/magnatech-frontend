@@ -79,6 +79,8 @@ export default function InprocessInspectionPage() {
     partNumber: string | null
     processName: string | null
     batchNumber: string | null
+    routeCardNo: string | null
+    batchQty: string | null
     serials: number
     failed: number
     status: string
@@ -126,6 +128,9 @@ export default function InprocessInspectionPage() {
   }, [routeCards, batches, form.productNo])
 
   const selectedRc = form.rcId ? routeCards.find((r) => r.id === form.rcId) || null : null
+  const formBatch = form.batchId || form.batchNumber
+    ? batches.find((b) => (form.batchId && b.id === form.batchId) || (form.batchNumber && b.batchNumber === form.batchNumber)) || null
+    : null
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
   const procOpts = useMemo(() => {
     if (!form.productNo || !selectedRc) return []
@@ -183,6 +188,8 @@ export default function InprocessInspectionPage() {
         processName: plan?.processName || i.operationDetail || null,
         processId: plan?.processId || null,
         batchNumber: i.batchNumber || null,
+        routeCardNo: i.routeCardNo || null,
+        batchQty: batches.find((b) => b.batchNumber === i.batchNumber)?.batchQuantity || null,
         serials: [...new Set((i.readings || []).map((r) => r.serialNumber))].length,
         failed: i.quantityRejected || 0,
         status: i.status || 'Draft',
@@ -455,7 +462,9 @@ export default function InprocessInspectionPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Route Card</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Serials</th>
 <th className="px-3 py-2 text-left font-medium text-text-muted">Failed</th>
@@ -473,7 +482,9 @@ export default function InprocessInspectionPage() {
                       <td className="px-3 py-2 text-text-muted">{row.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{row.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.processName || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary">{row.routeCardNo || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.batchNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.batchQty || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{(row.insp as any)?.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.serials}</td>
 <td className="px-3 py-2">{row.failed ? <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-error/10 text-error">{row.failed}</span> : <span className="text-text-muted">0</span>}</td>
@@ -594,15 +605,15 @@ export default function InprocessInspectionPage() {
             <Input id="ipiInspectionNo" label="Inspection No *" placeholder="Auto-generated" value={form.inspectionNo} onChange={(e) => setVal('inspectionNo', e.target.value)} error={errors.inspectionNo} disabled={!editing} />
             <Input id="ipiDate" label="Date *" type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} error={errors.date} disabled={!editing} />
             <Input id="ipiInspBy" label="Inspected By" placeholder="Auto-captured from logged-in user" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} disabled={!editing} />
-            <Input id="ipiRc" label="Route Card / Batch" placeholder="Filled from selected route card" disabled value={form.routeCardNo ? `${form.routeCardNo}${form.batchNumber ? ` · ${form.batchNumber}` : ''}` : ''} />
+            <Input id="ipiRc" label="Route Card / Batch" placeholder="Filled from selected route card" disabled value={form.routeCardNo ? `${form.routeCardNo}${form.batchNumber ? ` · ${form.batchNumber}` : ''}${formBatch?.batchQuantity ? ` · Qty ${formBatch.batchQuantity}` : ''}` : ''} />
           </div>
 
           {selectedPlan && (
             <div className="bg-sidebar-hover/50 rounded-lg px-4 py-3 text-xs text-text-muted flex items-center gap-2 flex-wrap">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
-              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.batchNumber || '-'}</span>
-              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines</span>
+              <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.batchNumber || '-'} · Qty {formBatch?.batchQuantity || '-'}</span>
+              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? ` · ${selectedPlan.samplesRequired} serials must be tested` : ''}</span>
             </div>
           )}
 

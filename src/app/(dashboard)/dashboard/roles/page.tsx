@@ -14,8 +14,6 @@ import type { Role, Permission } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 
-const BUILT_MODULES = ['Users', 'Departments', 'Roles', 'Login Logs', 'AuditLogs', 'Administration', 'All']
-
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE'] as const
 type CrudAction = typeof ACTIONS[number]
 
@@ -39,7 +37,7 @@ function resolvePermIds(module: string, selectedActions: string[], allPerms: { m
   return group.permissions
     .filter(p => {
       const a = slugToAction(p.slug)
-      return a && selectedActions.includes(a)
+      return a ? selectedActions.includes(a) : selectedActions.includes(p.slug)
     })
     .map(p => p.id)
 }
@@ -49,24 +47,29 @@ function PermSection({ modGroups, selected, onChange }: {
   selected: Record<string, string[]>
   onChange: (v: Record<string, string[]>) => void
 }) {
-  const groups = modGroups.filter(g => BUILT_MODULES.includes(g.module))
+  const groups = modGroups
 
   function toggleAction(module: string, action: string) {
     const cur = selected[module] || []
     onChange({ ...selected, [module]: cur.includes(action) ? cur.filter(a => a !== action) : [...cur, action] })
   }
 
+  function groupSelectionTokens(module: string): string[] {
+    const g = modGroups.find(x => x.module === module)
+    if (!g) return []
+    const crud = g.permissions.map(p => slugToAction(p.slug)).filter(Boolean) as string[]
+    const others = g.permissions.filter(p => !slugToAction(p.slug)).map(p => p.slug)
+    return [...crud, ...others]
+  }
+
   function toggleAll(module: string, checked: boolean) {
-    const crud = modGroups
-      .find(g => g.module === module)
-      ?.permissions.map(p => slugToAction(p.slug))
-      .filter(Boolean) as string[] || []
-    onChange({ ...selected, [module]: checked ? crud : [] })
+    onChange({ ...selected, [module]: checked ? groupSelectionTokens(module) : [] })
   }
 
   function isAllChecked(module: string) {
-    const crud = modGroups.find(g => g.module === module)?.permissions.filter(p => slugToAction(p.slug)) || []
-    return crud.length > 0 && (selected[module] || []).length === crud.length
+    const tokens = groupSelectionTokens(module)
+    const cur = selected[module] || []
+    return tokens.length > 0 && tokens.every(t => cur.includes(t))
   }
 
   function isSomeChecked(module: string) {
@@ -77,6 +80,7 @@ function PermSection({ modGroups, selected, onChange }: {
     <div className="max-h-80 overflow-y-auto border border-border rounded-lg p-2 space-y-3">
       {groups.map(group => {
         const crudPerms = group.permissions.filter(p => slugToAction(p.slug))
+        const otherPerms = group.permissions.filter(p => !slugToAction(p.slug))
         const isCrud = crudPerms.length > 0
 
         if (!isCrud) {
@@ -139,6 +143,18 @@ function PermSection({ modGroups, selected, onChange }: {
                   </label>
                 )
               })}
+              {otherPerms.map(p => {
+                const checked = (curActions || []).includes(p.slug)
+                return (
+                  <label key={p.id} className={`flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer text-xs transition-colors ${checked ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:bg-sidebar-hover'}`}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleAction(group.module, p.slug)} className="sr-only" />
+                    <span className={`w-3 h-3 rounded border-2 flex items-center justify-center flex-shrink-0 ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
+                      {checked && <Check className="w-2 h-2 text-white" />}
+                    </span>
+                    {p.name}
+                  </label>
+                )
+              })}
             </div>
           </div>
         )
@@ -168,7 +184,7 @@ export default function RolesPage() {
   const [createForm, setCreateForm] = useState({ name: '', slug: '', description: '', departmentId: '' })
   const [createActions, setCreateActions] = useState<Record<string, string[]>>({})
   const [editRole, setEditRole] = useState<Role | null>(null)
-  const [editForm, setEditForm] = useState({ name: '', description: '' })
+  const [editForm, setEditForm] = useState({ name: '', description: '', departmentId: '' })
   const [editActions, setEditActions] = useState<Record<string, string[]>>({})
   const [viewRole, setViewRole] = useState<Role | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -212,7 +228,7 @@ export default function RolesPage() {
     const permissionIds = actionsToPermIds(createActions, modGroups)
     setSaving(true)
     try {
-      await createRole({ ...createForm, description: createForm.description || null, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
+      await createRole({ ...createForm, description: createForm.description || null, permissionIds })
       setShowCreate(false)
       setCreateForm({ name: '', slug: '', description: '', departmentId: '' })
       setCreateActions({})
@@ -226,7 +242,7 @@ export default function RolesPage() {
 
   function openEdit(r: Role) {
     setEditRole(r)
-    setEditForm({ name: r.name, description: r.description || '' })
+    setEditForm({ name: r.name, description: r.description || '', departmentId: r.departmentId || '' })
     setEditActions(permsToActions(r.permissions || [], modGroups))
   }
 
@@ -239,7 +255,7 @@ export default function RolesPage() {
     const permissionIds = actionsToPermIds(editActions, modGroups)
     setSaving(true)
     try {
-      await updateRole(editRole.id, { ...editForm, permissionIds: permissionIds.length > 0 ? permissionIds : undefined })
+      await updateRole(editRole.id, { ...editForm, permissionIds })
       setEditRole(null)
       load()
     } catch (err: any) {
@@ -364,6 +380,9 @@ export default function RolesPage() {
           <div className="space-y-4">
             <Input label="Name" value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} />
             <Input label="Description" value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
+            <Select label="Department" placeholder="Select department"
+              options={depts} value={editForm.departmentId}
+              onChange={e => setEditForm({ ...editForm, departmentId: e.target.value })} />
             <div>
               <label className="block text-sm font-medium text-text-muted mb-2">Permissions</label>
               <PermSection modGroups={modGroups} selected={editActions} onChange={setEditActions} />
@@ -372,13 +391,26 @@ export default function RolesPage() {
         </Modal>
       )}
 
-      <Modal open={!!viewRole} onClose={() => setViewRole(null)} title="View Role">
+      <Modal open={!!viewRole} onClose={() => setViewRole(null)} title="View Role" size="lg">
         {viewRole && (
           <div className="space-y-4">
-            <Input label="Name" value={viewRole.name} disabled />
-            <Input label="Slug" value={viewRole.slug} disabled />
+            <div className="grid grid-cols-2 gap-4">
+              <Input label="Name" value={viewRole.name} disabled />
+              <Input label="Slug" value={viewRole.slug} disabled />
+            </div>
             <Input label="Description" value={viewRole.description || '-'} disabled />
             <Select label="Department" options={depts} value={viewRole.departmentId || ''} disabled />
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-2">Permissions ({(viewRole.permissions || []).length})</label>
+              <div className="max-h-60 overflow-y-auto border border-border rounded-lg p-2 flex flex-wrap gap-1.5">
+                {(viewRole.permissions || []).length === 0 && (
+                  <span className="text-xs text-text-muted">No permissions granted</span>
+                )}
+                {(viewRole.permissions || []).map(p => (
+                  <span key={p.id} className="px-2 py-0.5 rounded text-xs bg-primary/10 text-primary">{p.name}</span>
+                ))}
+              </div>
+            </div>
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setViewRole(null)}>Close</Button>
             </div>

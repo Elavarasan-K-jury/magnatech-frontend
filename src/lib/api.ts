@@ -922,6 +922,11 @@ export async function updateMaterialReturn(id: string, payload: Partial<Material
   return data.data as MaterialReturn
 }
 
+export async function submitMaterialReturn(id: string) {
+  const { data } = await api.post(`/materials/material-returns/${id}/submit`)
+  return data.data as MaterialReturn
+}
+
 export async function deleteMaterialReturn(id: string) {
   await api.delete(`/materials/material-returns/${id}`)
 }
