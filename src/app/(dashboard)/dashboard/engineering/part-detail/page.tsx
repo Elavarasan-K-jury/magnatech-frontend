@@ -10,7 +10,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { toast } from '@/components/ui/Toast'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { Eye, Plus, Pencil, Trash2, X, Printer } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
@@ -205,7 +205,7 @@ export default function PartDetailPage() {
 
   function handlePrint() {
     const c = companyData
-    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+    const logoTag = c?.logoUrl ? `<img src="${resolveFileUrl(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
     const rows = filtered.map((item) => {
       const makes = Array.isArray(item.make) ? item.make : item.make ? [item.make] : []

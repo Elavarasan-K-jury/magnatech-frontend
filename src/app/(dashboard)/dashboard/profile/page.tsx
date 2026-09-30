@@ -1,5 +1,7 @@
 'use client'
 
+import { resolveFileUrl } from '@/lib/utils'
+
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
@@ -133,7 +135,7 @@ export default function ProfilePage() {
             <div className="relative group mb-4">
               {profile.avatarUrl ? (
                 <img
-                  src={profile.avatarUrl}
+                  src={resolveFileUrl(profile.avatarUrl)}
                   alt="Profile"
                   className="w-24 h-24 rounded-full object-cover border-2 border-border"
                 />

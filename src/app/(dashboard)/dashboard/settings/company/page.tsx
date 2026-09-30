@@ -1,5 +1,7 @@
 'use client'
 
+import { resolveFileUrl } from '@/lib/utils'
+
 import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -132,7 +134,7 @@ export default function CompanyPage() {
             <div className="flex items-center gap-4">
               {form.logoUrl ? (
                 <div className="relative">
-                  <img src={form.logoUrl} alt="Company Logo" className="w-20 h-20 rounded-xl object-cover border border-border" />
+                  <img src={resolveFileUrl(form.logoUrl)} alt="Company Logo" className="w-20 h-20 rounded-xl object-cover border border-border" />
                   <button
                     onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
                     className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"

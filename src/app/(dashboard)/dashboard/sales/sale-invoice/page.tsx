@@ -14,7 +14,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { getFGCredits, updateFGCredit, getCompany } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle, Printer, Minus } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
-import { inDateRange } from '@/lib/utils'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { SaleInvoice, SaleInvoiceLine, FGCredit, SalesCustomer, Company } from '@/types'
@@ -607,7 +607,7 @@ export default function SaleInvoicePage() {
     const inv = full.lines?.length ? full : item
     const lines = (inv.lines || []) as SaleInvoiceLine[]
     const c = company
-    const logoTag = c?.logoUrl ? `<img src="${escapeHtml(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+    const logoTag = c?.logoUrl ? `<img src="${escapeHtml(resolveFileUrl(c.logoUrl))}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
     const fmt = (d?: string | null) => {
       if (!d) return '—'
       const dt = new Date(d)

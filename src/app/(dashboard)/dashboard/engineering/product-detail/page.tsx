@@ -258,7 +258,7 @@ function openView(item: ProductDetail) {
     const c = companyData
     const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
     const fmtWt = (v: number | null | undefined) => v != null ? `${v} kg` : '-'
-    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+    const logoTag = c?.logoUrl ? `<img src="${resolveFileUrl(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
     const rows = groups.flatMap((g) =>
       g.items.map((item) => `

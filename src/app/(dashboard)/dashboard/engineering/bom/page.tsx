@@ -13,7 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
-import { inDateRange } from '@/lib/utils'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
@@ -209,7 +209,7 @@ export default function BOMPage() {
   function handlePrint() {
     const c = companyData
     const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
-    const logoTag = c?.logoUrl ? `<img src="${c.logoUrl}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+    const logoTag = c?.logoUrl ? `<img src="${resolveFileUrl(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
     const rows = groups.flatMap((g) =>
       g.items.map((item) => {

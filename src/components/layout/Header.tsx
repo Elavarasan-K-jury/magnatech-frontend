@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
-import { getFinancialYear } from '@/lib/utils'
+import { getFinancialYear, resolveFileUrl } from '@/lib/utils'
 import type { ThemeMode } from '@/types'
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -103,7 +103,7 @@ export function Header() {
         </div>
         <Link href="/dashboard/profile" className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors">
           {user?.avatarUrl ? (
-            <img src={user.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
+            <img src={resolveFileUrl(user.avatarUrl)} alt="" className="w-5 h-5 rounded-full object-cover" />
           ) : (
             <div className="w-5 h-5 rounded-full bg-secondary/20 flex items-center justify-center text-[10px] font-bold text-secondary">
               {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}

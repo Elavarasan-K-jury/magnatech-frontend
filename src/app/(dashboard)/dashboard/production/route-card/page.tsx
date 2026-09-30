@@ -645,7 +645,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         return na === nb || na.includes(nb) || nb.includes(na)
       }
       const c = company as Company | null
-      const logoTag = c?.logoUrl ? `<img src="${esc(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+      const logoTag = c?.logoUrl ? `<img src="${esc(resolveFileUrl(c.logoUrl))}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
 
       const productNo = product?.productNo || batch?.productNo || ''
       const productDesc =
