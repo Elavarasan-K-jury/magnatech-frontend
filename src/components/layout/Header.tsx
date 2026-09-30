@@ -3,13 +3,15 @@
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useFYStore, useFY } from '@/store/fyStore'
-import { LogOut, Sun, Moon, ChevronDown } from 'lucide-react'
+import { useNotificationStore } from '@/store/notificationStore'
+import { LogOut, Sun, Moon, ChevronDown, Bell } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
-import { getFinancialYear, resolveFileUrl } from '@/lib/utils'
+import { getFinancialYear, resolveFileUrl, timeAgo } from '@/lib/utils'
 import type { ThemeMode } from '@/types'
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -24,11 +26,19 @@ export function Header() {
   const fyStartYear = useFYStore((s) => s.startYear)
   const setFY = useFYStore((s) => s.setFY)
   const fy = useFY()
+  const router = useRouter()
+  const notifEnabled = useNotificationStore((s) => s.enabled)
+  const unreadCount = useNotificationStore((s) => s.unreadCount)
+  const notifications = useNotificationStore((s) => s.notifications)
+  const markRead = useNotificationStore((s) => s.markRead)
+  const markAllRead = useNotificationStore((s) => s.markAllRead)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [showThemeMenu, setShowThemeMenu] = useState(false)
   const [showFYMenu, setShowFYMenu] = useState(false)
+  const [showBellMenu, setShowBellMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const fyMenuRef = useRef<HTMLDivElement>(null)
+  const bellMenuRef = useRef<HTMLDivElement>(null)
 
   const fyOptions: number[] = []
   const currentFY = getFinancialYear().startYear
@@ -42,10 +52,19 @@ export function Header() {
       if (fyMenuRef.current && !fyMenuRef.current.contains(e.target as Node)) {
         setShowFYMenu(false)
       }
+      if (bellMenuRef.current && !bellMenuRef.current.contains(e.target as Node)) {
+        setShowBellMenu(false)
+      }
     }
-    if (showThemeMenu || showFYMenu) document.addEventListener('mousedown', handleClick)
+    if (showThemeMenu || showFYMenu || showBellMenu) document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
-  }, [showThemeMenu, showFYMenu])
+  }, [showThemeMenu, showFYMenu, showBellMenu])
+
+  function openNotification(n: { id: string; link: string | null }) {
+    markRead(n.id)
+    setShowBellMenu(false)
+    if (n.link) router.push(n.link)
+  }
 
   return (
     <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40">
@@ -101,6 +120,56 @@ export function Header() {
             </div>
           )}
         </div>
+        {notifEnabled && (
+          <div className="relative" ref={bellMenuRef}>
+            <button
+              onClick={() => setShowBellMenu(!showBellMenu)}
+              className="relative p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover transition-colors"
+              title="Notifications"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-primary text-[9px] font-bold text-white flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+            {showBellMenu && (
+              <div className="absolute right-0 top-full mt-1 w-96 bg-surface border border-border rounded-lg shadow-lg z-50">
+                <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+                  <span className="text-xs font-semibold text-text-primary">Notifications</span>
+                  <button
+                    onClick={() => markAllRead()}
+                    disabled={unreadCount === 0}
+                    className="text-[10px] text-primary hover:underline disabled:opacity-40 disabled:no-underline"
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                <div className="max-h-96 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="px-3 py-6 text-center text-xs text-text-muted">No notifications yet</div>
+                  ) : (
+                    notifications.slice(0, 10).map((n) => (
+                      <button
+                        key={n.id}
+                        onClick={() => openNotification(n)}
+                        className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-left hover:bg-sidebar-hover transition-colors border-b border-border/50 last:border-b-0 ${n.readAt ? 'opacity-60' : ''}`}
+                      >
+                        <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${n.readAt ? 'bg-border' : 'bg-primary'}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium text-text-primary truncate">{n.title}</span>
+                          {n.body && <span className="block text-[11px] text-text-muted truncate mt-0.5">{n.body}</span>}
+                          <span className="block text-[10px] text-text-muted mt-1">{timeAgo(n.createdAt)}</span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <Link href="/dashboard/profile" className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors">
           {user?.avatarUrl ? (
             <img src={resolveFileUrl(user.avatarUrl)} alt="" className="w-5 h-5 rounded-full object-cover" />

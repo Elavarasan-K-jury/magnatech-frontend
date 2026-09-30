@@ -2053,6 +2053,56 @@ export interface NotificationLog {
   createdAt: string
 }
 
+export interface InAppNotification {
+  id: string
+  eventKey: string
+  title: string
+  body: string | null
+  link: string | null
+  data: Record<string, unknown>
+  readAt: string | null
+  createdAt: string
+}
+
+export interface InAppNotificationFeed {
+  enabled: boolean
+  unreadCount: number
+  notifications: InAppNotification[]
+}
+
+export interface DataWipeInfo {
+  id: string
+  status: 'active'
+  wipedAt: string
+  purgeAt: string
+  daysLeft: number
+  tableCount: number
+  filesStashed: boolean
+}
+
+export interface StockShortage {
+  id: string
+  requirementId: string | null
+  mrNumber: string | null
+  workOrderId: string | null
+  workOrderBatchNumber: string | null
+  partNumber: string
+  partName: string | null
+  unit: string | null
+  requiredQty: number
+  pendingQty: number
+  status: 'open' | 'po_created' | 'inward_created' | 'closed'
+  poId: string | null
+  poNumber: string | null
+  inwardId: string | null
+  acceptedQty: number
+  rejectedQty: number
+  lastInspectedAt: string | null
+  availableStock: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Company {
   id: string
   name: string | null

@@ -3,10 +3,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
+import { useAuthStore } from '@/store/authStore'
 import {
   getNotificationSmtpConfig, saveNotificationSmtpConfig, testNotificationSmtp,
   getNotificationPreferences, updateNotificationPreference, getNotificationLogs,
-  sendTestNotificationEmail
+  sendTestNotificationEmail, getInAppNotificationSettings, updateInAppNotificationSettings
 } from '@/lib/api'
 import {
   Mail, Bell, BellOff, CheckCircle2, XCircle, RefreshCw, Send,
@@ -48,11 +49,14 @@ interface LogEntry {
 }
 
 export default function NotificationSettingsPage() {
+  const can = useAuthStore((s) => s.can)
   const [activeTab, setActiveTab] = useState<'preferences' | 'smtp' | 'logs'>('preferences')
   const [smtp, setSmtp] = useState<SmtpConfig | null>(null)
   const [smtpForm, setSmtpForm] = useState({ smtpHost: '', smtpPort: '587', smtpUser: '', smtpPass: '', fromName: 'Aerospace ERP', fromEmail: '', useTls: true })
   const [prefs, setPrefs] = useState<NotificationPref[]>([])
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [inAppEnabled, setInAppEnabled] = useState<boolean | null>(null)
+  const [savingInApp, setSavingInApp] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [testEmail, setTestEmail] = useState('')
@@ -81,11 +85,13 @@ export default function NotificationSettingsPage() {
 
   async function loadData() {
     try {
-      const [smtpData, prefsData, logsData] = await Promise.all([
+      const [smtpData, prefsData, logsData, inAppData] = await Promise.all([
         getNotificationSmtpConfig(),
         getNotificationPreferences(),
         getNotificationLogs({ limit: '100' }),
+        getInAppNotificationSettings().catch(() => null),
       ])
+      if (inAppData) setInAppEnabled(inAppData.inAppEnabled)
       if (smtpData) {
         setSmtp(smtpData)
         setSmtpForm({
@@ -102,6 +108,24 @@ export default function NotificationSettingsPage() {
       setLogs(logsData.data || [])
     } catch {
       setToast({ type: 'error', message: 'Failed to load notification settings' })
+    }
+  }
+
+  async function handleToggleInApp(next: boolean) {
+    if (!can('SETTINGS_NOTIFICATION_MANAGE')) {
+      setToast({ type: 'error', message: 'You do not have permission to change this setting' })
+      return
+    }
+    setSavingInApp(true)
+    try {
+      const updated = await updateInAppNotificationSettings({ inAppEnabled: next })
+      setInAppEnabled(updated.inAppEnabled)
+      setToast({ type: 'success', message: `In-app notifications ${next ? 'enabled' : 'disabled'}` })
+    } catch (err) {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      setToast({ type: 'error', message: apiMsg || (err instanceof Error ? err.message : 'Failed to update setting') })
+    } finally {
+      setSavingInApp(false)
     }
   }
 
@@ -278,6 +302,34 @@ export default function NotificationSettingsPage() {
 
       {activeTab === 'preferences' && (
         <>
+          <Card>
+            <CardContent className="py-3 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-primary flex-shrink-0" />
+                  <p className="text-sm font-medium text-text-primary">In-App Notifications (Master Switch)</p>
+                </div>
+                <p className="text-xs text-text-muted mt-1">
+                  {inAppEnabled
+                    ? 'Enabled — in-app notifications, toasts and the bell feed trigger for all users.'
+                    : 'Disabled — no in-app notifications will be created or shown to anyone.'}
+                </p>
+              </div>
+              <button
+                onClick={() => handleToggleInApp(!(inAppEnabled ?? true))}
+                disabled={inAppEnabled === null || savingInApp || !can('SETTINGS_NOTIFICATION_MANAGE')}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 disabled:opacity-50 ${
+                  inAppEnabled ? 'bg-primary' : 'bg-sidebar-hover/60'
+                }`}
+                title={can('SETTINGS_NOTIFICATION_MANAGE') ? 'Enable/disable in-app notifications system-wide' : 'Requires SETTINGS_NOTIFICATION_MANAGE permission'}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
+                  inAppEnabled ? 'translate-x-[26px]' : 'translate-x-[3px]'
+                }`} />
+              </button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardContent className="py-3">
               <div className="relative max-w-sm">

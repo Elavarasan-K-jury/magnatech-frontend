@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, StockShortage, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -2175,6 +2175,53 @@ export async function resendNotificationEmail(id: string) {
 export async function sendTestNotificationEmail(payload: { to: string; subject?: string; body?: string }) {
   const { data } = await api.post(`/notifications/test-email`, payload)
   return data
+}
+
+export async function getInAppNotifications() {
+  const { data } = await api.get('/notifications')
+  return data.data as InAppNotificationFeed
+}
+
+export async function markInAppNotificationRead(id: string) {
+  const { data } = await api.patch(`/notifications/${id}/read`)
+  return data.data
+}
+
+export async function markAllInAppNotificationsRead() {
+  const { data } = await api.patch('/notifications/read-all')
+  return data.data
+}
+
+export async function getInAppNotificationSettings() {
+  const { data } = await api.get('/notifications/settings')
+  return data.data as { inAppEnabled: boolean }
+}
+
+export async function updateInAppNotificationSettings(payload: { inAppEnabled: boolean }) {
+  const { data } = await api.put('/notifications/settings', payload)
+  return data.data as { inAppEnabled: boolean }
+}
+
+export async function getDataWipeStatus() {
+  const { data } = await api.get('/settings/data-wipe')
+  return data.data as DataWipeInfo | null
+}
+
+export async function performDataWipe() {
+  const { data } = await api.post('/settings/data-wipe')
+  return data.data as DataWipeInfo
+}
+
+export async function revertDataWipe() {
+  const { data } = await api.post('/settings/data-wipe/revert')
+  return data.data as DataWipeInfo
+}
+
+export async function getStockShortages(includeClosed = false) {
+  const { data } = await api.get('/materials/stock-shortages', {
+    params: includeClosed ? { includeClosed: '1' } : {},
+  })
+  return data.data as StockShortage[]
 }
 
 export async function getCompany() {

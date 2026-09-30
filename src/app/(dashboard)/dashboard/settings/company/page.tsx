@@ -7,18 +7,31 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
-import { Save, Building2, Upload, X } from 'lucide-react'
-import { getCompany, updateCompany, uploadFile } from '@/lib/api'
+import { Modal } from '@/components/ui/Modal'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { useAuthStore } from '@/store/authStore'
+import { Save, Building2, Upload, X, AlertTriangle, Trash2, RotateCcw, Database, HardDrive } from 'lucide-react'
+import { getCompany, updateCompany, uploadFile, getDataWipeStatus, performDataWipe, revertDataWipe } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
-import type { Company } from '@/types'
+import type { Company, DataWipeInfo } from '@/types'
+
+const DELETE_PHRASE = 'DELETE ALL'
 
 export default function CompanyPage() {
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const canDanger = isSuperAdmin()
   const [company, setCompany] = useState<Company | null>(null)
   const [form, setForm] = useState({
     name: '', address: '', pincode: '', state: '', country: '', gstNumber: '', email: '', phone: '', logoUrl: '',
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [wipe, setWipe] = useState<DataWipeInfo | null>(null)
+  const [wipeStep, setWipeStep] = useState<0 | 1 | 2 | 3 | 4>(0)
+  const [typeValue, setTypeValue] = useState('')
+  const [scopeChecked, setScopeChecked] = useState(false)
+  const [wiping, setWiping] = useState(false)
+  const [reverting, setReverting] = useState(false)
 
   useEffect(() => {
     (async () => {
@@ -38,6 +51,17 @@ export default function CompanyPage() {
     })()
   }, [])
 
+  useEffect(() => {
+    if (!canDanger) return
+    ;(async () => {
+      try {
+        setWipe(await getDataWipeStatus())
+      } catch {
+        /* not an admin or transient error — danger zone stays hidden anyway */
+      }
+    })()
+  }, [canDanger])
+
   async function handleSave() {
     setSaving(true)
     try {
@@ -49,6 +73,57 @@ export default function CompanyPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  function closeWipeFlow() {
+    if (wiping) return
+    setWipeStep(0)
+    setTypeValue('')
+    setScopeChecked(false)
+  }
+
+  async function executeWipe() {
+    setWiping(true)
+    try {
+      const result = await performDataWipe()
+      setWipe(result)
+      toast.success(`All business data deleted. Restore available for ${result.daysLeft} days.`)
+      closeWipeFlow()
+    } catch (err) {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(apiMsg || (err instanceof Error ? err.message : 'Failed to delete data'))
+    } finally {
+      setWiping(false)
+    }
+  }
+
+  async function handleRevert() {
+    const ok = await confirmDialog.ask({
+      title: 'Restore Deleted Data',
+      message: 'Restore all data deleted on this date? Anything created after the deletion will be overwritten.',
+      confirmLabel: 'Restore Data',
+      cancelLabel: 'Cancel',
+      variant: 'danger',
+    })
+    if (!ok) return
+    setReverting(true)
+    try {
+      await revertDataWipe()
+      setWipe(null)
+      toast.success('All deleted data has been restored')
+    } catch (err) {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(apiMsg || (err instanceof Error ? err.message : 'Failed to restore data'))
+    } finally {
+      setReverting(false)
+    }
+  }
+
+  const wipeStepTitles: Record<number, string> = {
+    1: 'Delete All Data — Step 1 of 4: Confirmation',
+    2: 'Delete All Data — Step 2 of 4: Backup Check',
+    3: 'Delete All Data — Step 3 of 4: Scope Review',
+    4: 'Delete All Data — Step 4 of 4: Final Confirmation',
   }
 
   if (loading) {
@@ -101,7 +176,7 @@ export default function CompanyPage() {
             />
             <Input
               label="Pincode"
-              placeholder="e.g. 400001"
+              placeholder="e.g. 40001"
               value={form.pincode}
               onChange={(e) => setForm({ ...form, pincode: e.target.value })}
             />
@@ -139,7 +214,7 @@ export default function CompanyPage() {
                     onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
                     className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"
                   >
-                    <X className="w-3 h-3 text-white" />
+                    <X className="w-3.5 h-3.5 text-white" />
                   </button>
                 </div>
               ) : (
@@ -172,6 +247,181 @@ export default function CompanyPage() {
           </div>
         </CardContent>
       </Card>
+
+      {canDanger && wipe && (
+        <Card>
+          <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-warning/15 flex items-center justify-center shrink-0">
+                <Database className="w-4.5 h-4.5 text-warning" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-text-primary">Data deletion pending — restore available</p>
+                <p className="text-xs text-text-muted mt-0.5">
+                  All business data was deleted on {new Date(wipe.wipedAt).toLocaleDateString()}. Permanent deletion on{' '}
+                  <span className="font-semibold text-warning">{new Date(wipe.purgeAt).toLocaleDateString()}</span> ({wipe.daysLeft} day{wipe.daysLeft === 1 ? '' : 's'} left).
+                  {' '}Users, roles, permissions and departments are not affected.
+                </p>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={handleRevert} disabled={reverting}>
+              <RotateCcw className="w-4 h-4 mr-1" />{reverting ? 'Restoring...' : 'Restore Data'}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {canDanger && !wipe && (
+        <Card>
+          <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-error/10 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4.5 h-4.5 text-error" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-text-primary">Danger Zone — Delete All Data</p>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Deletes every business record and uploaded file (orders, POs, products, quality data, reports...).
+                  Users, roles, permissions and departments are kept. You can restore everything for 15 days after deletion.
+                </p>
+              </div>
+            </div>
+            <Button variant="danger" size="sm" onClick={() => setWipeStep(1)}>
+              <Trash2 className="w-4 h-4 mr-1" />Delete All Data
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Modal open={wipeStep > 0} onClose={closeWipeFlow} title={wipeStepTitles[wipeStep]}>
+        {wipeStep === 1 && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-error/10 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4.5 h-4.5 text-error" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-text-primary">This will delete ALL business data in the ERP</p>
+                <p className="text-xs text-text-muted mt-1">
+                  To continue, type <span className="font-mono font-bold text-error">{DELETE_PHRASE}</span> in the box below.
+                </p>
+              </div>
+            </div>
+            <Input
+              label={`Type ${DELETE_PHRASE} to continue`}
+              placeholder={DELETE_PHRASE}
+              value={typeValue}
+              onChange={(e) => setTypeValue(e.target.value)}
+            />
+          </div>
+        )}
+
+        {wipeStep === 2 && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-warning/15 flex items-center justify-center shrink-0">
+                <HardDrive className="w-4.5 h-4.5 text-warning" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-text-primary">Have you taken a backup?</p>
+                <p className="text-xs text-text-muted mt-1">
+                  Take a backup of your database (<span className="font-mono">pg_dump aerospace_erp</span>) and the uploads folder
+                  before continuing. The built-in 15-day restore is a safety net, not a substitute for your own backup.
+                </p>
+              </div>
+            </div>
+            <div className="bg-sidebar-hover/40 rounded-lg p-3 text-xs text-text-muted">
+              If you have <b className="text-text-primary">not</b> taken a backup, cancel now and create one first.
+            </div>
+          </div>
+        )}
+
+        {wipeStep === 3 && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-error/40 bg-error/5 p-3">
+                <p className="text-[11px] font-bold text-error uppercase tracking-wide mb-2">Will be deleted</p>
+                <ul className="text-xs text-text-muted space-y-1">
+                  <li>All orders, quotations &amp; customers</li>
+                  <li>Purchase orders, inward &amp; suppliers</li>
+                  <li>Products, BOMs, ECNs &amp; route cards</li>
+                  <li>Quality plans, inspections &amp; NCRs</li>
+                  <li>Production, maintenance &amp; training data</li>
+                  <li>All uploaded files (drawings, PDFs)</li>
+                </ul>
+              </div>
+              <div className="rounded-lg border border-success/40 bg-success/5 p-3">
+                <p className="text-[11px] font-bold text-success uppercase tracking-wide mb-2">Will be kept</p>
+                <ul className="text-xs text-text-muted space-y-1">
+                  <li>Users &amp; user accounts</li>
+                  <li>Roles &amp; role assignments</li>
+                  <li>Permissions</li>
+                  <li>Departments</li>
+                  <li>Login history &amp; security audit</li>
+                  <li>System configuration</li>
+                </ul>
+              </div>
+            </div>
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={scopeChecked}
+                onChange={(e) => setScopeChecked(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span className="text-xs text-text-muted">
+                I understand all business data will be deleted. It can only be restored within <b className="text-text-primary">15 days</b>.
+              </span>
+            </label>
+          </div>
+        )}
+
+        {wipeStep === 4 && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-error/10 flex items-center justify-center shrink-0">
+                <Trash2 className="w-4.5 h-4.5 text-error" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-text-primary">Final confirmation</p>
+                <p className="text-xs text-text-muted mt-1">
+                  This is the last step. Clicking <b className="text-error">Delete All Data</b> will immediately erase everything
+                  listed in step 3. You will have 15 days to restore it from this page.
+                </p>
+              </div>
+            </div>
+            <div className="bg-error/10 border border-error/30 rounded-lg p-3 text-xs text-text-primary">
+              <span className="font-semibold text-error">Reminder:</span> backup taken? Restore window: 15 days from now.
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-between gap-3 mt-5">
+          {wipeStep === 1 ? (
+            <>
+              <Button variant="secondary" onClick={closeWipeFlow}>Cancel</Button>
+              <Button variant="danger" disabled={typeValue !== DELETE_PHRASE} onClick={() => setWipeStep(2)}>Continue</Button>
+            </>
+          ) : wipeStep === 2 ? (
+            <>
+              <Button variant="secondary" onClick={closeWipeFlow}>No — Go Back</Button>
+              <Button variant="primary" onClick={() => setWipeStep(3)}>Yes, I Have Taken a Backup</Button>
+            </>
+          ) : wipeStep === 3 ? (
+            <>
+              <Button variant="secondary" onClick={closeWipeFlow}>Cancel</Button>
+              <Button variant="danger" disabled={!scopeChecked} onClick={() => setWipeStep(4)}>Continue</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={closeWipeFlow} disabled={wiping}>Cancel</Button>
+              <Button variant="danger" onClick={executeWipe} disabled={wiping}>
+                {wiping ? 'Deleting...' : 'Delete All Data'}
+              </Button>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   )
 }

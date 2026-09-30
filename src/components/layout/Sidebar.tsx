@@ -49,6 +49,7 @@ const materialItems = [
   { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'PURCHASE_ORDERS', featureKey: 'purchase_order' },
   { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD', featureKey: 'material_inward' },
   { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'stock_register' },
+  { href: '/dashboard/material-management/shortage-stock', label: 'Shortage Stock', icon: AlertTriangle, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'shortage_stock' },
   { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUES', featureKey: 'material_issue' },
   { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS', featureKey: 'material_returned' },
   { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'REJECTION_RETURNS', featureKey: 'rejection_return' },

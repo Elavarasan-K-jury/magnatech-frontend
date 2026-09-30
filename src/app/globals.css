@@ -207,3 +207,11 @@ body {
 .animate-slide-in-right {
   animation: slideInRight 0.2s ease-out;
 }
+
+@keyframes notifShrink {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+.animate-notif-shrink {
+  animation: notifShrink 10s linear forwards;
+}
