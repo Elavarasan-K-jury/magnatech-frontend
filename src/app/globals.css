@@ -215,3 +215,11 @@ body {
 .animate-notif-shrink {
   animation: notifShrink 10s linear forwards;
 }
+
+@keyframes drawerIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.animate-drawer-in {
+  animation: drawerIn 0.25s ease-out;
+}

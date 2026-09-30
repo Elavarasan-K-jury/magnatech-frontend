@@ -4,7 +4,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useFYStore, useFY } from '@/store/fyStore'
 import { useNotificationStore } from '@/store/notificationStore'
-import { LogOut, Sun, Moon, ChevronDown, Bell } from 'lucide-react'
+import { LogOut, Sun, Moon, ChevronDown, Bell, X } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useState, useRef, useEffect } from 'react'
@@ -135,38 +135,61 @@ export function Header() {
               )}
             </button>
             {showBellMenu && (
-              <div className="absolute right-0 top-full mt-1 w-96 bg-surface border border-border rounded-lg shadow-lg z-50">
-                <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                  <span className="text-xs font-semibold text-text-primary">Notifications</span>
-                  <button
-                    onClick={() => markAllRead()}
-                    disabled={unreadCount === 0}
-                    className="text-[10px] text-primary hover:underline disabled:opacity-40 disabled:no-underline"
-                  >
-                    Mark all read
-                  </button>
-                </div>
-                <div className="max-h-96 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <div className="px-3 py-6 text-center text-xs text-text-muted">No notifications yet</div>
-                  ) : (
-                    notifications.slice(0, 10).map((n) => (
-                      <button
-                        key={n.id}
-                        onClick={() => openNotification(n)}
-                        className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-left hover:bg-sidebar-hover transition-colors border-b border-border/50 last:border-b-0 ${n.readAt ? 'opacity-60' : ''}`}
-                      >
-                        <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${n.readAt ? 'bg-border' : 'bg-primary'}`} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-medium text-text-primary truncate">{n.title}</span>
-                          {n.body && <span className="block text-[11px] text-text-muted truncate mt-0.5">{n.body}</span>}
-                          <span className="block text-[10px] text-text-muted mt-1">{timeAgo(n.createdAt)}</span>
+              <>
+                <div className="fixed inset-0 bg-black/30 z-40" onClick={() => setShowBellMenu(false)} />
+                <aside className="fixed right-0 top-0 h-full w-96 max-w-[92vw] bg-surface border-l border-border shadow-2xl z-50 flex flex-col animate-drawer-in">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
+                    <div className="flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-primary" />
+                      <span className="text-sm font-bold text-text-primary">Notifications</span>
+                      {unreadCount > 0 && (
+                        <span className="min-w-[16px] h-4 px-1 rounded-full bg-primary text-[9px] font-bold text-white flex items-center justify-center">
+                          {unreadCount}
                         </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => markAllRead()}
+                        disabled={unreadCount === 0}
+                        className="text-[10px] text-primary hover:underline disabled:opacity-40 disabled:no-underline"
+                      >
+                        Mark all read
                       </button>
-                    ))
-                  )}
-                </div>
-              </div>
+                      <button
+                        onClick={() => setShowBellMenu(false)}
+                        className="p-1 text-text-muted hover:text-text-primary rounded hover:bg-sidebar-hover transition-colors"
+                        aria-label="Close notifications"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <div className="px-4 py-10 text-center text-xs text-text-muted">No notifications yet</div>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          onClick={() => openNotification(n)}
+                          className={`w-full flex items-start gap-2.5 px-4 py-3 text-left hover:bg-sidebar-hover transition-colors border-b border-border/50 ${n.readAt ? 'opacity-60' : ''}`}
+                        >
+                          <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${n.readAt ? 'bg-border' : 'bg-primary'}`} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-medium text-text-primary">{n.title}</span>
+                            {n.body && <span className="block text-[11px] text-text-muted mt-0.5">{n.body}</span>}
+                            <span className="block text-[10px] text-text-muted mt-1">{timeAgo(n.createdAt)}</span>
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="px-4 py-2 border-t border-border text-[10px] text-text-muted shrink-0">
+                    Click a notification to open it
+                  </div>
+                </aside>
+              </>
             )}
           </div>
         )}
