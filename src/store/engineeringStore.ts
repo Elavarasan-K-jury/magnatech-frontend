@@ -20,6 +20,7 @@ interface EngineeringStore {
 
   addProduct: (data: Omit<ProductDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProductDetail>
   updateProduct: (id: string, data: Partial<ProductDetail>) => Promise<void>
+  activateProduct: (id: string) => Promise<ProductDetail>
   deleteProduct: (id: string) => Promise<void>
 
   addPart: (data: Omit<PartDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<PartDetail>
@@ -87,6 +88,17 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   updateProduct: async (id, data) => {
     const record = await api.updateProduct(id, data)
     set((s) => ({ products: s.products.map((p) => (p.id === id ? record : p)) }))
+  },
+  activateProduct: async (id) => {
+    const record = await api.activateProduct(id)
+    set((s) => ({
+      products: s.products.map((p) => {
+        if (p.id === record.id) return record
+        if (record.productNo && p.productNo === record.productNo && p.status === 'Active') return { ...p, status: 'Inactive', approvalStatus: 'Closed' }
+        return p
+      }),
+    }))
+    return record
   },
   deleteProduct: async (id) => {
     await api.deleteProduct(id)

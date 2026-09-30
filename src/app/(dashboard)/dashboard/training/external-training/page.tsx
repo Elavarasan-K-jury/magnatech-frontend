@@ -15,6 +15,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { getUsers } from '@/lib/api'
+import { resolveFileUrl } from '@/lib/utils'
 import type { ExternalTraining, ExternalTrainingAttendee, ExternalTrainingFaculty } from '@/types'
 
 interface FormData {
@@ -304,7 +305,7 @@ export default function ExternalTrainingPage() {
                     </td>
                     <td className="px-4 py-3 text-sm">
                       {e.certificateUrl ? (
-                        <a href={e.certificateUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline text-xs"><Award className="w-3.5 h-3.5" />{e.certificateFileName || 'View'}</a>
+                        <a href={resolveFileUrl(e.certificateUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline text-xs"><Award className="w-3.5 h-3.5" />{e.certificateFileName || 'View'}</a>
                       ) : <span className="text-text-muted text-xs">-</span>}
                     </td>
                     <td className="px-4 py-3">
@@ -550,7 +551,7 @@ export default function ExternalTrainingPage() {
                   {form.certificateUrl && (
                     <p className="text-xs text-text-muted mt-1 flex items-center gap-1">
                       <ExternalLink className="w-3 h-3" />
-                      <a href={form.certificateUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View certificate</a>
+                      <a href={resolveFileUrl(form.certificateUrl)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View certificate</a>
                     </p>
                   )}
                 </div>

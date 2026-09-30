@@ -23,6 +23,7 @@ import { getIncomingInspection, getNonConformanceReport, getUsers, uploadFile } 
 import type { User, NonConformanceReport } from '@/types'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { resolveFileUrl } from '@/lib/utils'
 
 const STATUS_OPTS = [
   { value: '', label: 'All Status' },
@@ -640,7 +641,7 @@ export default function NonConformancePage() {
               {form.rootCausePdf ? (
                 <div className="flex items-center gap-2 p-2 bg-surface-secondary rounded-lg">
                   <FileText className="w-4 h-4 text-primary" />
-                  <a href={form.rootCausePdf} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline truncate max-w-[200px]">{form.rootCausePdfName || 'View PDF'}</a>
+                  <a href={resolveFileUrl(form.rootCausePdf)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline truncate max-w-[200px]">{form.rootCausePdfName || 'View PDF'}</a>
                   {mode !== 'view' && (
                     <button onClick={() => setForm((p) => ({ ...p, rootCausePdf: '', rootCausePdfName: '' }))} className="ml-auto p-0.5 hover:bg-surface-tertiary rounded"><X className="w-3.5 h-3.5 text-error" /></button>
                   )}

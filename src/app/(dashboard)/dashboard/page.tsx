@@ -91,7 +91,7 @@ export default function DashboardPage() {
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              Kleep ERP Overview
+              Overview
             </button>
             <button
               onClick={() => setTab('people')}

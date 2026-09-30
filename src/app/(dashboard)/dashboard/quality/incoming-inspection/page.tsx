@@ -21,6 +21,7 @@ import { useFY } from '@/store/fyStore'
 import { Pagination } from '@/components/ui/Pagination'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
 interface FormData {
@@ -259,7 +260,15 @@ function openView(item: typeof incomingInspections[0]) {
     if (Object.keys(e).length > 0) return
     if (form.qpRef && serials.length === 0) { setFormError('Select a quality plan and add at least one serial number to record checkpoints'); return }
     const required = selectedPlan?.samplesRequired ? Number(selectedPlan.samplesRequired) : 0
-    if (form.qpRef && required > 0 && serials.length < required) { setFormError(`Inspection cannot be completed: this quality plan requires ${required} serial number(s) to be tested (${serials.length} tested so far)`); return }
+    if (form.qpRef && required > 0 && serials.length < required) {
+      const ok = await confirmDialog.ask({
+        title: 'Save Inspection',
+        message: `Are you sure you want to save? As per quality plan, ${required} sample to be tested but tested only ${serials.length}.`,
+        confirmLabel: 'Save',
+        cancelLabel: 'Cancel',
+      })
+      if (!ok) return
+    }
     const ootLines = selectedPlan?.lines || []
     const ootNoRemarks = readings.filter((r) =>
       r.actualValue.trim() &&
@@ -387,11 +396,16 @@ function openView(item: typeof incomingInspections[0]) {
     setInspectFormError('')
     const plan = inspectSelectedPlan
     if (inspectForm.qpRef) {
-      const requiredSerials = plan?.samplesRequired ? Number(plan.samplesRequired) : 0
       if (inspectSerials.length === 0) { setInspectFormError('Add at least one serial number to record checkpoints for this quality plan.'); return }
+      const requiredSerials = plan?.samplesRequired ? Number(plan.samplesRequired) : 0
       if (requiredSerials > 0 && inspectSerials.length < requiredSerials) {
-        setInspectFormError(`This quality plan requires ${requiredSerials} serial number(s) (${inspectSerials.length} tested so far).`)
-        return
+        const ok = await confirmDialog.ask({
+          title: 'Complete Inspection',
+          message: `Are you sure you want to complete? As per quality plan, ${requiredSerials} sample to be tested but tested only ${inspectSerials.length}.`,
+          confirmLabel: 'Save',
+          cancelLabel: 'Cancel',
+        })
+        if (!ok) return
       }
       const ootNoRemarks = inspectReadings.filter((r) =>
         r.actualValue.trim() &&
@@ -646,7 +660,7 @@ function openView(item: typeof incomingInspections[0]) {
             <Info className="w-3.5 h-3.5 text-primary shrink-0" />
             <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
             <span>{selectedPlan.productPartNo} · Rev {selectedPlan.revision || '-'} · {selectedPlan.processName || '-'}</span>
-            <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? ` · ${serials.length}/${selectedPlan.samplesRequired} samples tested` : ''}</span>
+            <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? <> · <span className="font-bold text-text-primary">{selectedPlan.samplesRequired} sample to be tested as per quality plan</span></> : ''}</span>
           </div>
         )}
 
@@ -763,7 +777,7 @@ function openView(item: typeof incomingInspections[0]) {
                 <Info className="w-3.5 h-3.5 text-primary shrink-0" />
                 <span className="font-medium text-text-primary">{inspectSelectedPlan.planId}</span>
                 <span>{inspectSelectedPlan.productPartNo} · Rev {inspectSelectedPlan.revision || '-'} · {inspectSelectedPlan.processName || '-'}</span>
-                <span className="ml-auto">{inspectSelectedPlan.lines?.length || 0} inspection lines{inspectSelectedPlan.samplesRequired ? ` · ${inspectSerials.length}/${inspectSelectedPlan.samplesRequired} samples tested` : ''}</span>
+                <span className="ml-auto">{inspectSelectedPlan.lines?.length || 0} inspection lines{inspectSelectedPlan.samplesRequired ? <> · <span className="font-bold text-text-primary">{inspectSelectedPlan.samplesRequired} sample to be tested as per quality plan</span></> : ''}</span>
               </div>
             )}
 

@@ -5,21 +5,14 @@ import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/Card'
 import {
   getMaterialStats, getSalesStats, getEngineeringStats, getProductionStats, getQualityStats, getVendors,
+  getInprocessInspections, getFinalInspections,
 } from '@/lib/api'
-import type { MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, Vendor } from '@/types'
+import type { MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, Vendor, InprocessInspection, FinalInspection } from '@/types'
 import {
   ClipboardList, FlaskConical, Factory, Users2, IndianRupee, TriangleAlert, Boxes, ArrowUpRight,
-  ShoppingCart, Truck, Warehouse, FileCheck2, CheckCircle2, AlarmClock,
+  ShoppingCart, Truck, Warehouse, FileCheck2, CheckCircle2, AlarmClock, TrendingUp,
 } from 'lucide-react'
-
-const CHART_COLORS = [
-  'var(--color-primary)',
-  'var(--color-secondary)',
-  'var(--color-success)',
-  'var(--color-warning)',
-  'var(--color-error)',
-  'var(--color-text-muted)',
-]
+import { BarChart, DonutChart, LineChart, PieChart, Histogram, ScatterPlot, alignMonths } from './Charts'
 
 const STATUS_LABELS: Record<string, string> = {
   approved: 'Approved',
@@ -39,6 +32,7 @@ const STATUS_LABELS: Record<string, string> = {
   fail: 'Needs rework',
   pass: 'Passed',
   overdue: 'Overdue',
+  ncr_raised: 'NCR raised',
 }
 
 const PO_STATUS_OPTIONS = [
@@ -129,107 +123,6 @@ function Panel({ title, subtitle, icon: Icon, count, viewHref, children }: { tit
   )
 }
 
-function BarChart({ data, height = 130 }: { data: { label: string; value: number }[]; height?: number }) {
-  const max = Math.max(1, ...data.map((d) => d.value))
-  return (
-    <div className="flex flex-col gap-2">
-      <div
-        className="relative w-full"
-        style={{
-          height: `${height}px`,
-          backgroundImage:
-            'linear-gradient(to bottom, var(--color-border) 1px, transparent 1px)',
-          backgroundSize: '100% 33.333%',
-          backgroundPosition: '0 0',
-        }}
-      >
-        <div className="absolute inset-0 flex items-end justify-around gap-2 px-1">
-          {data.length === 0 && (
-            <div className="flex items-center justify-center h-full text-[11px] text-text-muted">No data</div>
-          )}
-          {data.map((d, i) => (
-            <div key={d.label + i} className="group relative flex-1 flex items-end justify-center self-stretch">
-              <div
-                className="absolute -top-7 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-md bg-surface border border-border shadow-sm text-[10px] font-semibold text-text-primary tabular-nums opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap"
-              >
-                {d.value}
-              </div>
-              <div
-                className="w-[60%] max-w-8 rounded-t-md transition-all duration-300 group-hover:opacity-70"
-                style={{
-                  height: `${Math.max(d.value > 0 ? 5 : 2, Math.round((d.value / max) * height))}px`,
-                  backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
-                }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="flex justify-around gap-2 px-1">
-        {data.map((d, i) => (
-          <div key={d.label + i} className="flex-1 text-center text-[10px] text-text-muted truncate">
-            {d.label}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function DonutChart({ data, size = 150 }: { data: { label: string; value: number }[]; size?: number }) {
-  const total = Math.max(1, data.reduce((s, d) => s + d.value, 0))
-  const r = size / 2 - 10
-  const c = 2 * Math.PI * r
-  const gap = 3
-  const segments = data.reduce<{ label: string; value: number; frac: number; offset: number }[]>((acc, d, i) => {
-    const prev = acc[i - 1]
-    const frac = d.value / total
-    acc.push({ label: d.label, value: d.value, frac, offset: prev ? prev.offset + prev.frac : 0 })
-    return acc
-  }, [])
-
-  return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="relative">
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-surface-muted)" strokeWidth="16" />
-          {segments.map((d, i) => (
-            <circle
-              key={d.label + i}
-              cx={size / 2}
-              cy={size / 2}
-              r={r}
-              fill="none"
-              stroke={CHART_COLORS[i % CHART_COLORS.length]}
-              strokeWidth="16"
-              strokeDasharray={`${Math.max(0, d.frac * c - gap)} ${c - Math.max(0, d.frac * c - gap)}`}
-              strokeDashoffset={-d.offset * c}
-              strokeLinecap="round"
-              transform={`rotate(-90 ${size / 2} ${size / 2})`}
-            />
-          ))}
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold text-text-primary leading-none tabular-nums">
-            {data.reduce((s, d) => s + d.value, 0)}
-          </span>
-          <span className="text-[10px] text-text-muted mt-1">total</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 w-full">
-        {segments.map((d, i) => (
-          <div key={d.label + i} className="flex items-center gap-1.5 text-xs">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-            <span className="text-text-primary capitalize">{d.label}</span>
-            <span className="text-text-muted tabular-nums">
-              {d.value} <span className="opacity-60">({Math.round(d.frac * 100)}%)</span>
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 const selectCls = 'bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-secondary'
 
@@ -262,6 +155,7 @@ export default function ErpDashboard() {
   const [production, setProduction] = useState<ProductionStats | null>(null)
   const [quality, setQuality] = useState<QualityStats | null>(null)
   const [vendors, setVendors] = useState<Vendor[]>([])
+  const [inspections, setInspections] = useState<(InprocessInspection | FinalInspection)[]>([])
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [poStatus, setPoStatus] = useState('')
@@ -286,12 +180,21 @@ export default function ErpDashboard() {
       getEngineeringStats(params).catch(() => null),
       getProductionStats(params).catch(() => null),
       getQualityStats(params).catch(() => null),
-    ]).then(([m, s, e, p, q]) => {
+      getInprocessInspections({ limit: '200' }).catch(() => ({ data: [] })),
+      getFinalInspections({ limit: '200' }).catch(() => ({ data: [] })),
+    ]).then(([m, s, e, p, q, ip, fp]) => {
       setMaterial(m)
       setSales(s)
       setEngineering(e)
       setProduction(p)
       setQuality(q)
+      const list = (r: unknown): (InprocessInspection | FinalInspection)[] => {
+        const d = (r as { data?: unknown })?.data
+        if (Array.isArray(d)) return d
+        if (Array.isArray((d as { data?: unknown })?.data)) return (d as { data: (InprocessInspection | FinalInspection)[] }).data
+        return []
+      }
+      setInspections([...list(ip), ...list(fp)])
       if (!m && !s && !e && !p && !q) setError('Could not load ERP stats. Check service availability.')
     })
   }, [fromDate, toDate, poStatus, supplierId])
@@ -326,6 +229,36 @@ export default function ErpDashboard() {
   const reqHref = '/dashboard/production/material-requisition'
 
   const openReqs = material?.materialRequirements.open ?? 0
+
+  const salesTrend = alignMonths([
+    { name: 'Quotes', color: 'var(--color-secondary)', rows: sales?.quotations.byMonth ?? [] },
+    { name: 'Orders', color: 'var(--color-primary)', rows: sales?.customerOrders.byMonth ?? [] },
+    { name: 'Invoices', color: 'var(--color-success)', rows: sales?.saleInvoices.byMonth ?? [] },
+  ])
+  const procTrend = alignMonths([
+    { name: 'Orders placed', color: 'var(--color-primary)', rows: material?.purchaseOrders.byMonth ?? [] },
+    { name: 'Goods received', color: 'var(--color-success)', rows: material?.purchaseInwards.byMonth ?? [] },
+  ])
+  const acceptedValues = inspections
+    .map((r) => Number(r.quantityAccepted ?? 0))
+    .filter((v) => Number.isFinite(v))
+  const partAgg = new Map<string, { x: number; y: number }>()
+  for (const r of inspections) {
+    const key = r.partNumber || 'Unknown part'
+    const cur = partAgg.get(key) ?? { x: 0, y: 0 }
+    cur.x += Number(r.quantityAccepted ?? 0) || 0
+    cur.y += Number(r.quantityRejected ?? 0) || 0
+    partAgg.set(key, cur)
+  }
+  const scatterPoints = Array.from(partAgg, ([label, v]) => ({ label, x: v.x, y: v.y }))
+  const inspectionPie = quality
+    ? [
+        { label: 'Incoming', value: quality.inspections.incoming },
+        { label: 'In-process', value: quality.inspections.inprocess },
+        { label: 'Final', value: quality.inspections.final },
+      ]
+    : []
+  const inspectionTotal = inspectionPie.reduce((a, b) => a + b.value, 0)
   const orderTotal = sales?.customerOrders.totalAmount ?? 0
   const invoiced = sales?.customerOrders.invoicedAmount ?? 0
   const salesValue = orderTotal > 0 ? orderTotal : invoiced
@@ -439,6 +372,44 @@ export default function ErpDashboard() {
           </CardContent>
         </Card>
       </section>
+
+      {(sales || material || quality || inspections.length > 0) && (
+        <section className="space-y-4">
+          <SectionTitle title="Trends & Analysis" subtitle="Line, pie, histogram and scatter views for the selected period" />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {sales && (
+              <Panel title="Sales Momentum" subtitle="Quotes, orders and invoices per month" icon={TrendingUp} count={sales.quotations.total} viewHref={sHref('quotation')}>
+                <LineChart labels={salesTrend.labels} series={salesTrend.series} />
+              </Panel>
+            )}
+            {material && (
+              <Panel title="Procurement Flow" subtitle="Supplier orders vs goods received" icon={Truck} count={material.purchaseOrders.total} viewHref={mHref('purchase-orders')}>
+                <LineChart labels={procTrend.labels} series={procTrend.series} />
+              </Panel>
+            )}
+            {quality && quality.customerComplaints.total > 0 && (
+              <Panel title="Complaint Outcomes" subtitle="Customer complaints by status" icon={TriangleAlert} count={quality.customerComplaints.total} viewHref={qHref('customer-complaint')}>
+                <PieChart data={quality.customerComplaints.byStatus.map((s) => ({ label: friendly(s.status), value: s.count }))} />
+              </Panel>
+            )}
+            {acceptedValues.length > 0 && (
+              <Panel title="Accepted Qty per Inspection" subtitle="Distribution across recent checks" icon={FlaskConical} count={inspections.length} viewHref={qHref('inprocess-inspection')}>
+                <Histogram values={acceptedValues} unitLabel="accepted qty" />
+              </Panel>
+            )}
+            {scatterPoints.length > 0 && (
+              <Panel title="Accepted vs Rejected by Part" subtitle="Quality correlation per part number" icon={Boxes} count={scatterPoints.length} viewHref={qHref('final-inspection')}>
+                <ScatterPlot points={scatterPoints} xLabel="accepted qty" yLabel="rejected qty" />
+              </Panel>
+            )}
+            {quality && inspectionTotal > 0 && (
+              <Panel title="Inspections by Stage" subtitle="Incoming, in-process and final checks" icon={FileCheck2} count={inspectionTotal} viewHref={qHref('incoming-inspection')}>
+                <PieChart data={inspectionPie} />
+              </Panel>
+            )}
+          </div>
+        </section>
+      )}
 
       {material && (
         <section className="space-y-4">

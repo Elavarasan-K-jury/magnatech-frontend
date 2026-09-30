@@ -12,13 +12,14 @@ import { useSalesStore } from '@/store/salesStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
-import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText, Printer } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText, Printer, RotateCcw } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
-import { inDateRange } from '@/lib/utils'
+import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { ProductDetail } from '@/types'
 
@@ -46,7 +47,7 @@ const approvalStatusOpts = [
 
 export default function ProductDetailPage() {
   const { getName } = useFeatureNames()
-  const { products, addProduct, updateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
+  const { products, addProduct, updateProduct, activateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
   const { quotations, fetchQuotations } = useSalesStore()
   const [companyData, setCompanyData] = useState<any>(null)
   useEffect(() => {
@@ -234,6 +235,23 @@ function openView(item: ProductDetail) {
       toast.success('Product approved')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to approve product')
+    }
+  }
+
+  async function handleActivate(item: ProductDetail) {
+    const ok = await confirmDialog.ask({
+      title: 'Activate Revision',
+      message: `Are you sure you want to activate revision ${item.revision || '-'} of ${item.productNo}? The currently active revision will be set inactive and closed. You can switch back at any time.`,
+      confirmLabel: 'Activate',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
+    try {
+      await activateProduct(item.id)
+      await fetchProducts()
+      toast.success(`Revision ${item.revision || '-'} activated — the previously active revision is now inactive`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to activate revision')
     }
   }
   function handlePrint() {
@@ -522,12 +540,12 @@ function openView(item: ProductDetail) {
                                       <td className="px-3 py-2 text-text-muted">{item.processSheetRevision || '-'}</td>
                                       <td className="px-3 py-2">
                                         {item.drawingFileUrl ? (
-                                          <a href={item.drawingFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.drawingFileName || 'Open drawing'}><FileText className="w-3.5 h-3.5" />{item.drawingFileName || 'Open'}</a>
+                                          <a href={resolveFileUrl(item.drawingFileUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.drawingFileName || 'Open drawing'}><FileText className="w-3.5 h-3.5" />{item.drawingFileName || 'Open'}</a>
                                         ) : <span className="text-text-muted">-</span>}
                                       </td>
                                       <td className="px-3 py-2">
                                         {item.processSheetFileUrl ? (
-                                          <a href={item.processSheetFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.processSheetFileName || 'Open process sheet'}><FileText className="w-3.5 h-3.5" />{item.processSheetFileName || 'Open'}</a>
+                                          <a href={resolveFileUrl(item.processSheetFileUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline" title={item.processSheetFileName || 'Open process sheet'}><FileText className="w-3.5 h-3.5" />{item.processSheetFileName || 'Open'}</a>
                                         ) : <span className="text-text-muted">-</span>}
                                       </td>
                                       <td className="px-3 py-2">
@@ -541,6 +559,9 @@ function openView(item: ProductDetail) {
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
                                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                                          {item.status === 'Inactive' && (
+                                            <button onClick={() => handleActivate(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Activate this revision (current active revision will be set inactive)"><RotateCcw className="w-3.5 h-3.5" /></button>
+                                          )}
                                           <button onClick={() => del.openDeleteModal(item.id, item.productNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                                         </div>
                                       </td>
@@ -585,7 +606,7 @@ function openView(item: ProductDetail) {
             <div className="pb-0.5">
               {mode === 'view' ? (
                 form.drawingFileUrl ? (
-                  <a href={form.drawingFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open drawing"><FileText className="w-3.5 h-3.5" />Open</a>
+                  <a href={resolveFileUrl(form.drawingFileUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open drawing"><FileText className="w-3.5 h-3.5" />Open</a>
                 ) : <span className="text-xs text-text-muted">No file</span>
               ) : (
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-primary border border-primary/40 rounded-md px-2.5 py-2 hover:bg-primary/10" title="Upload drawing">
@@ -609,7 +630,7 @@ function openView(item: ProductDetail) {
             <div className="pb-0.5">
               {mode === 'view' ? (
                 form.processSheetFileUrl ? (
-                  <a href={form.processSheetFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open process sheet"><FileText className="w-3.5 h-3.5" />Open</a>
+                  <a href={resolveFileUrl(form.processSheetFileUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline" title="Open process sheet"><FileText className="w-3.5 h-3.5" />Open</a>
                 ) : <span className="text-xs text-text-muted">No file</span>
               ) : (
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-primary border border-primary/40 rounded-md px-2.5 py-2 hover:bg-primary/10" title="Upload process sheet">

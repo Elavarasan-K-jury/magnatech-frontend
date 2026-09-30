@@ -19,6 +19,7 @@ import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Plus, Pencil, Trash2, AlertTriangle, Info, ShieldCheck, Play, X, CheckCircle } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { creditFromFinalInspection, getFGCredits } from '@/lib/api'
 
 interface FormData {
@@ -436,6 +437,16 @@ export default function FinalInspectionPage() {
     if (savingRef.current) return
     const err = validateFor(statusFlag)
     if (err) { setFormError(err); return }
+    const required = selectedPlan?.samplesRequired ? Number(selectedPlan.samplesRequired) : 0
+    if (statusFlag === 'Completed' && required > 0 && serials.length < required) {
+      const ok = await confirmDialog.ask({
+        title: 'Complete Inspection',
+        message: `Are you sure you want to complete? As per quality plan, ${required} sample to be tested but tested only ${serials.length}.`,
+        confirmLabel: 'Save',
+        cancelLabel: 'Cancel',
+      })
+      if (!ok) return
+    }
     const lines = readings
       .filter((r) => r.actualValue.trim() || r.remarks.trim())
       .map((r) => ({ qualityPlanId: selectedPlan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
@@ -706,7 +717,7 @@ export default function FinalInspectionPage() {
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <span className="font-medium text-text-primary">{selectedPlan.planId}</span>
               <span>{selectedPlan.productPartNo} · Rev {form.revision || selectedPlan.revision || '-'} · {selectedPlan.processName || '-'} · Batch {form.workOrderBatchNumber || '-'} · Qty {batches.find((b) => b.batchNumber === form.workOrderBatchNumber)?.batchQuantity || '-'}{formRc ? ` · RC ${formRc.routeCardNo}` : ''}</span>
-              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? ` · ${selectedPlan.samplesRequired} serials must be tested` : ''}</span>
+              <span className="ml-auto">{selectedPlan.lines?.length || 0} inspection lines{selectedPlan.samplesRequired ? <> · <span className="font-bold text-text-primary">{selectedPlan.samplesRequired} sample to be tested as per quality plan</span></> : ''}</span>
             </div>
           )}
 

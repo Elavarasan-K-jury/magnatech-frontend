@@ -1005,6 +1005,11 @@ export async function updateProduct(id: string, payload: Partial<ProductDetail>)
   return data.data as ProductDetail
 }
 
+export async function activateProduct(id: string) {
+  const { data } = await api.post(`/engineering/products/${id}/activate`)
+  return data.data as ProductDetail
+}
+
 export async function deleteProduct(id: string) {
   await api.delete(`/engineering/products/${id}`)
 }
