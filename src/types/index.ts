@@ -18,6 +18,7 @@ export interface User {
   aboutMe?: string | null
   daysUntilBirthday?: number
   lastLoginAt: string | null
+  whatsappSupportVisible?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -2078,6 +2079,28 @@ export interface DataWipeInfo {
   daysLeft: number
   tableCount: number
   filesStashed: boolean
+}
+
+export interface BackupConfigInfo {
+  enabled: boolean
+  frequency: 'monthly' | 'quarterly'
+  emailEnabled: boolean
+  emailTo: string | null
+  lastRunAt: string | null
+  nextRunAt: string | null
+  retainCount?: number
+}
+
+export interface BackupInfo {
+  id: string
+  type: 'manual' | 'scheduled'
+  status: 'running' | 'completed' | 'failed' | 'pruned' | 'deleted'
+  sizeBytes: number
+  emailed: boolean
+  emailError: string | null
+  error: string | null
+  fileName: string
+  createdAt: string
 }
 
 export interface StockShortage {

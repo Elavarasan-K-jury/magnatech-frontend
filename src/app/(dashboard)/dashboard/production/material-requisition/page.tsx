@@ -14,7 +14,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch } from '@/lib/api'
+import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch, getStockRegister } from '@/lib/api'
 import type { MaterialRequirement, RouteCard, BOM } from '@/types'
 
 interface BomRow {
@@ -32,6 +32,7 @@ interface PreviewRow {
   unit: string
   quantityRequired: number | null
   quantityTotal: number | null
+  currentStock: number | null
 }
 
 interface PreviewRecord {
@@ -87,6 +88,7 @@ export default function MaterialRequisitionPage() {
   const routeCardReqRef = useRef(0)
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [stockMap, setStockMap] = useState<Map<string, number>>(new Map())
 
   function toggleGroup(key: string) {
     setExpandedKeys((prev) => {
@@ -104,6 +106,13 @@ export default function MaterialRequisitionPage() {
     getRouteCards()
       .then((res) => setRouteCards(res.data || []))
       .catch(() => setRouteCards([]))
+    getStockRegister({ limit: '1000' })
+      .then((res) => {
+        const m = new Map<string, number>()
+        for (const s of res.data || []) m.set(s.partNumber, Number(s.currentStock) || 0)
+        setStockMap(m)
+      })
+      .catch(() => setStockMap(new Map()))
   }, [])
 
   const routeCardOpts = routeCards.map((r) => ({ value: r.routeCardNo, label: `${r.routeCardNo} - ${r.partNumberName || ''}${r.workOrderBatchNumber ? ` (${r.workOrderBatchNumber})` : ''}` }))
@@ -406,6 +415,7 @@ export default function MaterialRequisitionPage() {
         unit: r.unit || '',
         quantityRequired: Number(r.quantityRequired) || null,
         quantityTotal: Number(r.quantityTotal) || null,
+        currentStock: stockMap.has(r.componentPartNo) ? stockMap.get(r.componentPartNo)! : null,
       })),
     }
   }
@@ -419,6 +429,7 @@ export default function MaterialRequisitionPage() {
         <td>${row.unit || '-'}</td>
         <td style="text-align:right">${row.quantityRequired != null ? fmtQty(row.quantityRequired) : '-'}</td>
         <td style="text-align:right">${row.quantityTotal != null ? fmtQty(row.quantityTotal) : '-'}</td>
+        <td style="text-align:right">${row.currentStock != null ? fmtQty(row.currentStock) : '-'}</td>
       </tr>`).join('')
     w.document.write(`<!DOCTYPE html>
 <html>
@@ -452,7 +463,7 @@ export default function MaterialRequisitionPage() {
     ${r.quantity != null ? `<div><b>Batch Quantity:</b> ${fmtQty(r.quantity)}</div>` : ''}
   </div>
   <table>
-    <thead><tr><th>Component Part No</th><th>Component Name</th><th>Unit</th><th style="text-align:right">Qty Required</th><th style="text-align:right">Qty Total</th></tr></thead>
+    <thead><tr><th>Component Part No</th><th>Component Name</th><th>Unit</th><th style="text-align:right">Qty Required</th><th style="text-align:right">Qty Total</th><th style="text-align:right">Current Stock</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -751,6 +762,7 @@ export default function MaterialRequisitionPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Required</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Total</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Current Stock</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {preview.rows.map((row, idx) => (
@@ -760,6 +772,7 @@ export default function MaterialRequisitionPage() {
                       <td className="px-3 py-2 text-text-muted">{row.unit || '-'}</td>
                       <td className="px-3 py-2 text-right text-text-muted">{row.quantityRequired != null ? fmtQty(row.quantityRequired) : '-'}</td>
                       <td className="px-3 py-2 text-right text-text-primary font-medium">{row.quantityTotal != null ? fmtQty(row.quantityTotal) : '-'}</td>
+                      <td className="px-3 py-2 text-right text-text-primary font-medium">{row.currentStock != null ? fmtQty(row.currentStock) : '-'}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -67,7 +67,7 @@ export function Header() {
   }
 
   return (
-    <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40">
+    <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40 shadow-[0_1px_2px_rgba(0,0,0,0.12),0_10px_28px_-24px_rgba(0,0,0,0.5)]">
       <GlobalSearch />
       <div className="flex items-center gap-3">
         <div className="relative" ref={fyMenuRef}>
@@ -98,11 +98,11 @@ export function Header() {
           )}
         </div>
         <div className="relative" ref={menuRef}>
-          <button
-            onClick={() => setShowThemeMenu(!showThemeMenu)}
-            className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover transition-colors"
-            title="Theme"
-          >
+            <button
+              onClick={() => setShowThemeMenu(!showThemeMenu)}
+              className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover transition-colors"
+              title="Theme"
+            >
             {themeMode === 'dark' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
           </button>
           {showThemeMenu && (
@@ -124,7 +124,7 @@ export function Header() {
           <div className="relative" ref={bellMenuRef}>
             <button
               onClick={() => setShowBellMenu(!showBellMenu)}
-              className="relative p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover transition-colors"
+              className="relative p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover transition-colors"
               title="Notifications"
             >
               <Bell className="w-3.5 h-3.5" />
@@ -138,7 +138,10 @@ export function Header() {
               <>
                 <div className="fixed inset-0 bg-black/30 z-40" onClick={() => setShowBellMenu(false)} />
                 <aside className="fixed right-0 top-0 h-full w-96 max-w-[92vw] bg-surface border-l border-border shadow-2xl z-50 flex flex-col animate-drawer-in">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
+                  <div
+                    className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0"
+                    style={{ backgroundImage: 'linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent)' }}
+                  >
                     <div className="flex items-center gap-2">
                       <Bell className="w-4 h-4 text-primary" />
                       <span className="text-sm font-bold text-text-primary">Notifications</span>
@@ -173,7 +176,7 @@ export function Header() {
                         <button
                           key={n.id}
                           onClick={() => openNotification(n)}
-                          className={`w-full flex items-start gap-2.5 px-4 py-3 text-left hover:bg-sidebar-hover transition-colors border-b border-border/50 ${n.readAt ? 'opacity-60' : ''}`}
+                          className={`w-full flex items-start gap-2.5 px-4 py-3 text-left hover:bg-sidebar-hover transition-colors border-b border-border/50 ${n.readAt ? 'opacity-60' : 'bg-primary/5'}`}
                         >
                           <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${n.readAt ? 'bg-border' : 'bg-primary'}`} />
                           <span className="min-w-0 flex-1">
@@ -193,15 +196,15 @@ export function Header() {
             )}
           </div>
         )}
-        <Link href="/dashboard/profile" className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors">
+        <Link href="/dashboard/profile" className="flex items-center gap-2 text-xs text-text-muted hover:text-text-primary transition-colors px-1.5 py-1 rounded-lg hover:bg-sidebar-hover">
           {user?.avatarUrl ? (
-            <img src={resolveFileUrl(user.avatarUrl)} alt="" className="w-5 h-5 rounded-full object-cover" />
+            <img src={resolveFileUrl(user.avatarUrl)} alt="" className="w-6 h-6 rounded-full object-cover border border-border" />
           ) : (
-            <div className="w-5 h-5 rounded-full bg-secondary/20 flex items-center justify-center text-[10px] font-bold text-secondary">
+            <div className="w-6 h-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-[10px] font-bold text-primary">
               {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
             </div>
           )}
-          <span>{user?.firstName} {user?.lastName}</span>
+          <span className="hidden sm:inline font-medium">{user?.firstName} {user?.lastName}</span>
         </Link>
         <button
           onClick={() => setShowLogoutConfirm(true)}

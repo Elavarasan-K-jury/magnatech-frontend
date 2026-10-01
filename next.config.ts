@@ -10,6 +10,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.68.161"],
+  turbopack: {
+    root: __dirname,
+  },
   async headers() {
     return [
       {

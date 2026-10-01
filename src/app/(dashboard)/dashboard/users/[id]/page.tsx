@@ -49,14 +49,14 @@ export default function EditUserPage() {
   const [showResetPwd, setShowResetPwd] = useState(false)
   const [resetPwdForm, setResetPwdForm] = useState({ password: '', confirm: '' })
   const [resettingPwd, setResettingPwd] = useState(false)
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([])
 
   useEffect(() => {
     getUser(id).then((u) => {
       setUser(u)
-      setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId })
+      setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId, whatsappSupportVisible: u.whatsappSupportVisible ?? false })
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [id])
@@ -213,6 +213,7 @@ export default function EditUserPage() {
                   ['Role', user.role?.name || '-'],
                   ['Verified', user.isVerified ? 'Yes' : 'No'],
                   ['Last Login', user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'],
+                  ['WhatsApp Support', user.whatsappSupportVisible ? 'Visible' : 'Hidden'],
                 ].map(([label, value]) => (
                   <tr key={label as string} className="border-b border-border last:border-b-0">
                     <td className="py-2 pr-4 text-text-muted whitespace-nowrap w-32 align-top">{label as string}</td>
@@ -245,6 +246,12 @@ export default function EditUserPage() {
                 value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })} />
               <Select label="Role" options={roles} placeholder="Select role"
                 value={form.roleId} onChange={e => setForm({ ...form, roleId: e.target.value })} />
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={form.whatsappSupportVisible}
+                  onChange={e => setForm({ ...form, whatsappSupportVisible: e.target.checked })}
+                  className="w-4 h-4 accent-[var(--color-primary)]" />
+                <span className="text-sm text-text-primary">Show WhatsApp support button for this user</span>
+              </label>
               <Button type="submit" loading={saving}><Save className="w-4 h-4 mr-2" /> Save</Button>
             </form>
           </CardContent>

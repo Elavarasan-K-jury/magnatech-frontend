@@ -50,12 +50,12 @@ export default function UsersPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
-  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '' })
+  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [viewUser, setViewUser] = useState<User | null>(null)
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [allRoles, setAllRoles] = useState<{ id: string; name: string; departmentId: string }[]>([])
   const [showCreate, setShowCreate] = useState(false)
-  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '' })
+  const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [rolePerms, setRolePerms] = useState<Permission[]>([])
   const [roleHasAll, setRoleHasAll] = useState(false)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
@@ -166,7 +166,7 @@ export default function UsersPage() {
     try {
       await createUser(payload as Parameters<typeof createUser>[0])
       setShowCreate(false)
-      setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '' })
+      setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
       setRolePerms([])
       setRoleHasAll(false)
       setActionSelections({})
@@ -202,7 +202,7 @@ export default function UsersPage() {
 
   function openEdit(u: User) {
     setEditUser(u)
-    setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId })
+    setEditForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId, whatsappSupportVisible: u.whatsappSupportVisible ?? false })
   }
 
   function openView(u: User) {
@@ -323,6 +323,10 @@ export default function UsersPage() {
             <Input label="Password (leave empty for default)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
             <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
             <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" checked={createForm.whatsappSupportVisible} onChange={e => setCreateForm({ ...createForm, whatsappSupportVisible: e.target.checked })} className="w-4 h-4 accent-[var(--color-primary)]" />
+              <span className="text-sm text-text-primary">Show WhatsApp support button for this user</span>
+            </label>
 
             {createForm.roleId && roleHasAll && (
               <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg text-center">
@@ -436,6 +440,7 @@ export default function UsersPage() {
             <Input label="Level" value={viewUser.level || '-'} disabled />
             <Input label="Department" value={viewUser.department?.name || '-'} disabled />
             <Input label="Role" value={viewUser.role?.name || '-'} disabled />
+            <Input label="WhatsApp Support" value={viewUser.whatsappSupportVisible ? 'Visible' : 'Hidden'} disabled />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setViewUser(null)}>Close</Button>
             </div>
@@ -473,6 +478,10 @@ export default function UsersPage() {
             <Input label="Level" value={editForm.level} onChange={(e) => setEditForm({ ...editForm, level: e.target.value })} placeholder="e.g. L1, L2" />
             <Select label="Department" options={depts} placeholder="Select department" value={editForm.departmentId} onChange={e => setEditForm({ ...editForm, departmentId: e.target.value })} />
             <Select label="Role" options={allRoles.map(r => ({ value: r.id, label: r.name }))} placeholder="Select role" value={editForm.roleId} onChange={e => setEditForm({ ...editForm, roleId: e.target.value })} />
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" checked={editForm.whatsappSupportVisible} onChange={e => setEditForm({ ...editForm, whatsappSupportVisible: e.target.checked })} className="w-4 h-4 accent-[var(--color-primary)]" />
+              <span className="text-sm text-text-primary">Show WhatsApp support button for this user</span>
+            </label>
             <div className="flex justify-end gap-3 pt-2 border-t border-border">
               <Button variant="secondary" onClick={() => setEditUser(null)}>Cancel</Button>
               <Button onClick={handleEditSave} loading={saving}>Save</Button>

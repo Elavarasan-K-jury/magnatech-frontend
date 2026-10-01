@@ -10,13 +10,29 @@ import {
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
-  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound,
+  PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Logo } from '@/components/ui/Logo'
+
+const sectionCls = (active: boolean) =>
+  cn(
+    'flex items-center gap-2.5 justify-between w-full px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors',
+    active
+      ? 'text-primary bg-primary/10'
+      : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+  )
+
+const linkCls = (active: boolean) =>
+  cn(
+    'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-7',
+    active
+      ? 'text-primary bg-primary/10 shadow-[inset_2px_0_0_0_var(--color-primary)]'
+      : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
+  )
 
 const adminItems = [
   { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS', featureKey: '' },
@@ -47,9 +63,9 @@ const engineeringItems = [
 const materialItems = [
   { href: '/dashboard/material-management/supplier-detail', label: 'Supplier Detail', icon: Building2, modulePrefix: 'VENDORS', featureKey: 'supplier_detail' },
   { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'PURCHASE_ORDERS', featureKey: 'purchase_order' },
+  { href: '/dashboard/material-management/shortage-stock', label: 'Shortage Stock', icon: AlertTriangle, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'shortage_stock' },
   { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD', featureKey: 'material_inward' },
   { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'stock_register' },
-  { href: '/dashboard/material-management/shortage-stock', label: 'Shortage Stock', icon: AlertTriangle, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'shortage_stock' },
   { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUES', featureKey: 'material_issue' },
   { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS', featureKey: 'material_returned' },
   { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'REJECTION_RETURNS', featureKey: 'rejection_return' },
@@ -186,34 +202,46 @@ export function Sidebar() {
   const inSettings = visibleSettings.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
+  const inAdmin = visibleAdmin.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
   const sysConfigItems = [
     { href: '/dashboard/system-configuration/storage', label: 'File Storage', icon: HardDrive, featureKey: '' },
     { href: '/dashboard/system-configuration/performance', label: 'Performance', icon: Activity, featureKey: '' },
     { href: '/dashboard/system-configuration/security', label: 'Security', icon: Shield, featureKey: '' },
+    { href: '/dashboard/system-configuration/backup', label: 'Backup', icon: Database, featureKey: '' },
   ]
+  const inSys = sysConfigItems.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
 
   return (
-    <aside className="w-80 bg-sidebar text-text-primary flex flex-col h-screen sticky top-0 border-r border-border">
-      <div className="px-4 py-3 border-b border-border">
+    <aside className="w-80 bg-sidebar text-text-primary flex flex-col h-screen sticky top-0 border-r border-border relative z-10">
+      <div
+        className="px-4 py-3.5 border-b border-border"
+        style={{ backgroundImage: 'linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 6%, transparent), transparent)' }}
+      >
         <Link href="/dashboard">
           <Logo className="w-50" />
         </Link>
       </div>
 
-      <div className="px-4 py-2.5 border-b border-border">
-        <p className="text-xs font-medium text-text-primary truncate">
-          {user?.firstName} {user?.lastName}
-        </p>
-        <p className="text-xs text-text-muted truncate">{user?.role?.name || user?.roleSlug}</p>
+      <div className="px-4 py-3 border-b border-border flex items-center gap-3">
+        <div className="w-8 h-8 shrink-0 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-[11px] font-bold">
+          {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-text-primary truncate">
+            {user?.firstName} {user?.lastName}
+          </p>
+          <p className="text-[10px] text-text-muted truncate">{user?.role?.name || user?.roleSlug}</p>
+        </div>
       </div>
 
       <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
         <Link
           href="/dashboard"
-          className={cn(
-            'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-            pathname === '/dashboard' ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-          )}
+            className={sectionCls(pathname === '/dashboard')}
         >
           <LayoutDashboard className="w-4 h-4" />
           Dashboard
@@ -223,10 +251,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setSalesOpen(!salesOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inSales ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inSales)}
             >
               <div className="flex items-center gap-2.5">
                 <FileText className="w-4 h-4" />
@@ -236,7 +261,7 @@ export function Sidebar() {
             </button>
 
             {salesOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleSales.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -244,10 +269,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -263,10 +285,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setEngineeringOpen(!engineeringOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inEngineering ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inEngineering)}
             >
               <div className="flex items-center gap-2.5">
                 <Cpu className="w-4 h-4" />
@@ -276,7 +295,7 @@ export function Sidebar() {
             </button>
 
             {engineeringOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleEngineering.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -284,10 +303,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -303,10 +319,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setMaterialOpen(!materialOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inMaterial ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inMaterial)}
             >
               <div className="flex items-center gap-2.5">
                 <Box className="w-4 h-4" />
@@ -316,7 +329,7 @@ export function Sidebar() {
             </button>
 
             {materialOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleMaterial.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -324,10 +337,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -343,10 +353,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setProductionOpen(!productionOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inProduction ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inProduction)}
             >
               <div className="flex items-center gap-2.5">
                 <Wrench className="w-4 h-4" />
@@ -356,7 +363,7 @@ export function Sidebar() {
             </button>
 
             {productionOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleProduction.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -364,10 +371,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -383,10 +387,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setMaintenanceOpen(!maintenanceOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inMaintenance ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inMaintenance)}
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
@@ -396,7 +397,7 @@ export function Sidebar() {
             </button>
 
             {maintenanceOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleMaintenance.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -404,10 +405,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -423,10 +421,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setQualityOpen(!qualityOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inQuality ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inQuality)}
             >
               <div className="flex items-center gap-2.5">
                 <ClipboardList className="w-4 h-4" />
@@ -436,7 +431,7 @@ export function Sidebar() {
             </button>
 
             {qualityOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleQuality.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -444,10 +439,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -463,10 +455,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setTrainingOpen(!trainingOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inTraining ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inTraining)}
             >
               <div className="flex items-center gap-2.5">
                 <GraduationCap className="w-4 h-4" />
@@ -476,7 +465,7 @@ export function Sidebar() {
             </button>
 
             {trainingOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleTraining.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -484,10 +473,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -503,7 +489,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setAdminOpen(!adminOpen)}
-              className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-text-primary transition-colors"
+              className={sectionCls(inAdmin)}
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
@@ -513,7 +499,7 @@ export function Sidebar() {
             </button>
 
             {adminOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleAdmin.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -521,10 +507,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -540,7 +523,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setSysConfigOpen(!sysConfigOpen)}
-              className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-text-primary transition-colors"
+              className={sectionCls(inSys)}
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
@@ -550,7 +533,7 @@ export function Sidebar() {
             </button>
 
             {sysConfigOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {sysConfigItems.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -558,10 +541,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -577,10 +557,7 @@ export function Sidebar() {
           <>
             <button
               onClick={() => setSettingsOpen(!settingsOpen)}
-              className={cn(
-                'flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                inSettings ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-              )}
+              className={sectionCls(inSettings)}
             >
               <div className="flex items-center gap-2.5">
                 <Settings className="w-4 h-4" />
@@ -590,7 +567,7 @@ export function Sidebar() {
             </button>
 
             {settingsOpen && (
-              <div className="ml-1 space-y-0.5">
+              <div className="ml-1 my-1 space-y-0.5">
                 {visibleSettings.map((item) => {
                   const Icon = item.icon
                   const active = pathname === item.href || pathname.startsWith(item.href + '/')
@@ -598,10 +575,7 @@ export function Sidebar() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={cn(
-                        'flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors pl-8',
-                        active ? 'text-primary bg-sidebar-active/10' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'
-                      )}
+                      className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
@@ -617,7 +591,7 @@ export function Sidebar() {
       <div className="px-3 py-3 border-t border-border">
         <button
           onClick={() => setShowLogoutConfirm(true)}
-          className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-text-muted hover:bg-sidebar-hover hover:text-error w-full transition-colors"
+          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-text-muted hover:bg-error/10 hover:text-error w-full transition-colors"
         >
           <LogOut className="w-4 h-4" />
           Sign Out
