@@ -81,11 +81,11 @@ function StatCard({ label, value, sub, icon: Icon, color, href }: { label: strin
     </CardContent>
   )
   if (!href) {
-    return <Card className="transition-shadow hover:shadow-md h-full">{body}</Card>
+    return <Card className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:border-primary/30 h-full">{body}</Card>
   }
   return (
     <Link href={href} className="block group h-full">
-      <Card className="transition-shadow hover:shadow-md border-secondary/40 h-full">
+      <Card className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:border-primary/30 border-secondary/40 h-full">
         {body}
       </Card>
     </Link>

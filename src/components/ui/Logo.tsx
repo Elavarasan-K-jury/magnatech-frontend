@@ -4,14 +4,27 @@ import { useState, useEffect } from 'react'
 import { getCompany } from '@/lib/api'
 import { resolveFileUrl } from '@/lib/utils'
 
-export function Logo({ className = 'w-full' }: { className?: string }) {
-  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+function useThemeName() {
+  const [theme, setTheme] = useState<string>('dark')
+  useEffect(() => {
+    const read = () => setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark')
+    read()
+    const mo = new MutationObserver(read)
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mo.disconnect()
+  }, [])
+  return theme
+}
+
+export function Logo({ className = 'h-14 w-56' }: { className?: string }) {
+  const [urls, setUrls] = useState<{ light: string | null; dark: string | null }>({ light: null, dark: null })
+  const theme = useThemeName()
 
   useEffect(() => {
     const fetchLogo = () => {
-      getCompany().then((c) => {
-        if (c?.logoUrl) setLogoUrl(c.logoUrl)
-      }).catch(() => {})
+      getCompany()
+        .then((c) => setUrls({ light: c.logoUrl || null, dark: c.logoUrlDark || null }))
+        .catch(() => {})
     }
     fetchLogo()
     const onFocus = () => fetchLogo()
@@ -19,26 +32,16 @@ export function Logo({ className = 'w-full' }: { className?: string }) {
     return () => window.removeEventListener('focus', onFocus)
   }, [])
 
-  if (logoUrl) {
-    return (
-      <span className={`inline-block relative ${className}`}>
-        <img src={resolveFileUrl(logoUrl)} alt="Company Logo" className="h-full w-auto object-contain" />
-      </span>
-    )
-  }
+  const uploaded = theme === 'light'
+    ? (urls.light || urls.dark)
+    : (urls.dark || urls.light)
+  const src = uploaded
+    ? resolveFileUrl(uploaded)
+    : theme === 'light' ? '/logo-white-theme.png' : '/logo-dark-theme.png'
 
   return (
-    <span className={`inline-block relative ${className}`}>
-      <img
-        src="/jury-aero.png"
-        alt="Jury Aero"
-        className="h-full w-auto hidden logo-theme-dark"
-      />
-      <img
-        src="/logo-white-theme.png"
-        alt="Jury Aero"
-        className="h-full w-auto hidden logo-theme-light"
-      />
+    <span className={`inline-flex items-center ${className}`}>
+      <img src={src} alt="Company Logo" className="max-h-full max-w-full object-contain" />
     </span>
   )
 }

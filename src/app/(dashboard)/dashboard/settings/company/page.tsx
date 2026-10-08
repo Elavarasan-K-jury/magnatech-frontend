@@ -22,7 +22,7 @@ export default function CompanyPage() {
   const canDanger = isSuperAdmin()
   const [company, setCompany] = useState<Company | null>(null)
   const [form, setForm] = useState({
-    name: '', address: '', pincode: '', state: '', country: '', gstNumber: '', email: '', phone: '', logoUrl: '',
+    name: '', address: '', pincode: '', state: '', country: '', gstNumber: '', email: '', phone: '', logoUrl: '', logoUrlDark: '',
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -41,7 +41,7 @@ export default function CompanyPage() {
         setForm({
           name: data.name || '', address: data.address || '', pincode: data.pincode || '',
           state: data.state || '', country: data.country || '', gstNumber: data.gstNumber || '',
-          email: data.email || '', phone: data.phone || '', logoUrl: data.logoUrl || '',
+          email: data.email || '', phone: data.phone || '', logoUrl: data.logoUrl || '', logoUrlDark: data.logoUrlDark || '',
         })
       } catch {
         toast.error('Failed to load company details')
@@ -204,46 +204,50 @@ export default function CompanyPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-text-primary mb-2">Company Logo</label>
-            <div className="flex items-center gap-4">
-              {form.logoUrl ? (
-                <div className="relative">
-                  <img src={resolveFileUrl(form.logoUrl)} alt="Company Logo" className="w-20 h-20 rounded-xl object-cover border border-border" />
-                  <button
-                    onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
-                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"
-                  >
-                    <X className="w-3.5 h-3.5 text-white" />
-                  </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {([['logoUrl', 'Logo — Light Theme', 'Shown on light backgrounds and printed documents.'], ['logoUrlDark', 'Logo — Dark Theme', 'Shown on the dark sidebar and dark app theme.']] as const).map(([key, label, hint]) => (
+              <div key={key}>
+                <label className="block text-sm font-medium text-text-primary mb-2">{label}</label>
+                <div className="flex items-center gap-4">
+                  {form[key] ? (
+                    <div className="relative shrink-0">
+                      <div className="w-24 h-24 rounded-xl bg-surface-muted border border-border flex items-center justify-center overflow-hidden p-2">
+                        <img src={resolveFileUrl(form[key])} alt={label} className="max-w-full max-h-full object-contain" />
+                      </div>
+                      <button
+                        onClick={() => setForm((prev) => ({ ...prev, [key]: '' }))}
+                        className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"
+                      >
+                        <X className="w-3.5 h-3.5 text-white" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="w-24 h-24 shrink-0 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
+                      <Upload className="w-5 h-5 text-text-muted mb-1" />
+                      <span className="text-[10px] text-text-muted">Upload</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept=".png,.jpg,.jpeg,.svg,.webp"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          try {
+                            const up = await uploadFile(file)
+                            setForm((prev) => ({ ...prev, [key]: up.url }))
+                            toast.success('Logo uploaded')
+                          } catch {
+                            toast.error('Failed to upload logo')
+                          }
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  )}
+                  <p className="text-xs text-text-muted">{form[key] ? 'Click the X to remove' : hint}</p>
                 </div>
-              ) : (
-                <label className="w-20 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
-                  <Upload className="w-5 h-5 text-text-muted mb-1" />
-                  <span className="text-[10px] text-text-muted">Upload</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept=".png,.jpg,.jpeg,.svg,.webp"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      try {
-                        const up = await uploadFile(file)
-                        setForm((prev) => ({ ...prev, logoUrl: up.url }))
-                        toast.success('Logo uploaded')
-                      } catch {
-                        toast.error('Failed to upload logo')
-                      }
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
-              )}
-              {form.logoUrl && (
-                <p className="text-xs text-text-muted">Click the X to remove the logo</p>
-              )}
-            </div>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>

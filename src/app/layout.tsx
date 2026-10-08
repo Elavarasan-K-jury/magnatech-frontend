@@ -3,8 +3,8 @@ import { Providers } from '@/components/Providers'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Aerospace ERP',
-  description: 'Aerospace ERP Management System',
+  title: 'Aerospace',
+  description: 'Aerospace Operations Management',
   other: {
     'autocomplete': 'off',
   },

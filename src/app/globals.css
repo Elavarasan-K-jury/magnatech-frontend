@@ -239,3 +239,85 @@ body {
 .animate-drawer-in {
   animation: drawerIn 0.25s ease-out;
 }
+
+/* ---------- Auth / login visuals ---------- */
+@keyframes authFadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.auth-entrance { opacity: 0; animation: authFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes authFloatA { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes authFloatB { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+@keyframes authFloatC { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@keyframes authFloor {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 44px, 44px 0; }
+}
+
+@keyframes authOrb {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(34px, -26px, 0) scale(1.06); }
+}
+
+@keyframes authSheen {
+  from { transform: translateX(-140%); }
+  to { transform: translateX(320%); }
+}
+
+@keyframes authSpinSlow { to { transform: rotate(360deg); } }
+@keyframes authBarPulse { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
+@keyframes authRingDraw { from { stroke-dashoffset: 126; } to { stroke-dashoffset: 5; } }
+@keyframes authLineDraw { from { stroke-dashoffset: 90; } to { stroke-dashoffset: 0; } }
+@keyframes authPulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.86); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-entrance { opacity: 1 !important; animation: none !important; }
+  .auth-anim { animation: none !important; }
+  main.route-enter > * { animation: none !important; }
+}
+
+/* ---------- In-app route animations ---------- */
+main.route-enter > * {
+  animation: authFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes authPanelPop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes supportPing {
+  0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(37, 211, 102, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+}
+
+@keyframes supportBounce {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.25); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.15); }
+  48% { transform: scale(1); }
+}
+
+@keyframes nudgePop {
+  0% { opacity: 0; transform: scale(0.2) translateY(-8px); }
+  55% { opacity: 1; transform: scale(1.12) translateY(0); }
+  72% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+@keyframes nudgeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.35) translateY(-10px); }
+}
+@keyframes nudgeWiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes nudgeBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.08); }
+  97% { transform: scaleY(1); }
+}

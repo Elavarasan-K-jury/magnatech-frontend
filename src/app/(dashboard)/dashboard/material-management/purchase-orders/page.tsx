@@ -619,6 +619,10 @@ export default function PurchaseOrderPage() {
                     const latest = group.items[0]
                     const allLines = group.items.flatMap((po) => purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id))
                     const status = latest.deliveryStatus || 'open'
+                    const totalOrdered = allLines.reduce((s, l) => s + (Number(l.quantity) || 0), 0)
+                    const totalReceived = allLines.reduce((s, l) => s + (Number(l.received) || 0), 0)
+                    const totalRejected = allLines.reduce((s, l) => s + (Number(l.rejected) || 0), 0)
+                    const totalPending = allLines.reduce((s, l) => s + (Number(l.pending) || 0), 0)
                     return (
                       <Fragment key={group.poNumber}>
                         <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(group.poNumber)}>
@@ -676,6 +680,7 @@ export default function PurchaseOrderPage() {
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Disc %</th>
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Taxable</th>
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Delivered</th>
+                                     <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected</th>
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Required Date</th>
                                      <th className="px-3 py-2 text-left font-medium text-text-muted">Note</th>
@@ -692,6 +697,13 @@ export default function PurchaseOrderPage() {
                                         <td className="px-3 py-2 text-text-muted">{line.discount != null && line.discount > 0 ? `${line.discount}%` : '-'}</td>
                                         <td className="px-3 py-2 text-text-primary font-medium">{line.taxableAmount != null ? `${latest.currency || 'Rs'} ${Number(line.taxableAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '-'}</td>
                                         <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(line.received) || '-'}</td>
+                                        <td className="px-3 py-2">
+                                          {line.rejected != null && line.rejected > 0 ? (
+                                            <span className="text-error font-medium">{fmtQty(line.rejected)}</span>
+                                          ) : (
+                                            <span className="text-text-muted">-</span>
+                                          )}
+                                        </td>
                                         <td className="px-3 py-2 text-text-muted">
                                           {line.pending != null && line.pending > 0 ? (
                                             <span className="text-error">{fmtQty(line.pending)}</span>
@@ -703,9 +715,14 @@ export default function PurchaseOrderPage() {
                                     ))}
                                   </tbody>
                                    <tfoot><tr className="border-t border-border bg-surface-muted">
-                                     <td colSpan={7} className="px-3 py-2 text-right font-medium text-text-muted">Total Taxable</td>
+                                     <td colSpan={4} className="px-3 py-2 text-right font-medium text-text-muted">Totals</td>
+                                     <td className="px-3 py-2 text-text-primary font-bold">{fmtQty(totalOrdered)}</td>
+                                     <td colSpan={2}></td>
                                      <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-                                     <td colSpan={5}></td>
+                                     <td className="px-3 py-2 text-text-primary font-bold">{fmtQty(totalReceived)}</td>
+                                     <td className={`px-3 py-2 font-bold ${totalRejected > 0 ? 'text-error' : 'text-text-muted'}`}>{fmtQty(totalRejected)}</td>
+                                     <td className={`px-3 py-2 font-bold ${totalPending > 0 ? 'text-error' : 'text-text-muted'}`}>{fmtQty(totalPending)}</td>
+                                     <td colSpan={2}></td>
                                    </tr></tfoot>
                                 </table>
                               ) : (

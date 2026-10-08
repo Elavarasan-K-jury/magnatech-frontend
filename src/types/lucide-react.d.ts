@@ -45,6 +45,7 @@ declare module 'lucide-react' {
   export const Database: Icon
   export const ExternalLink: Icon
   export const Eye: Icon
+  export const EyeOff: Icon
   export const Factory: Icon
   export const FileCheck2: Icon
   export const FileDown: Icon

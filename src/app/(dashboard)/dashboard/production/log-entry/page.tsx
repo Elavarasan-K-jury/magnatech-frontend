@@ -29,13 +29,16 @@ interface FormData {
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '-')
 const fmtTime = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '')
 
 const shiftRange = (sd?: string | null, st?: string | null, ed?: string | null, et?: string | null) => {
-  const start = sd && st ? `${sd} ${st}` : sd || st || null
-  const end = ed && et ? `${ed} ${et}` : ed || et || null
+  const start = sd && st ? `${fmtDate(sd)} ${st}` : sd ? fmtDate(sd) : st || null
+  const end = ed && et ? `${fmtDate(ed)} ${et}` : ed ? fmtDate(ed) : et || null
   if (start && end) return `${start} – ${end}`
   return start || end || null
 }
@@ -163,7 +166,7 @@ export default function LogEntryPage() {
 
   function openCreate() {
     setForm({
-      logNo: genLogNo(), date: todayStr(), endDate: '', routeCardNo: '', operationDetail: '',
+      logNo: genLogNo(), date: todayStr(), endDate: todayStr(), routeCardNo: '', operationDetail: '',
       machine: '', operatorName: userName, startTime: '', endTime: '',
       quantityProduced: null, acceptableQty: null, rejectedQty: null, rejectionReason: '', remarks: '',
     })
@@ -257,10 +260,17 @@ export default function LogEntryPage() {
         }
       }
     }
-    if (form.startTime && form.endTime) {
-      const startDt = `${form.date || todayStr()}T${form.startTime}:00`
-      const endDt = `${form.endDate || form.date || todayStr()}T${form.endTime}:00`
-      if (new Date(endDt).getTime() <= new Date(startDt).getTime()) e.endTime = 'End date/time must be after start date/time'
+    if (!form.date) e.date = 'Start date is required'
+    if (!form.startTime) e.startTime = 'Start time is required'
+    if (!form.endTime) e.endTime = 'End time is required'
+    if (form.startTime && form.endTime && form.date) {
+      const startDt = `${form.date}T${form.startTime}:00`
+      const endDt = `${form.endDate || form.date}T${form.endTime}:00`
+      if (new Date(endDt).getTime() <= new Date(startDt).getTime()) {
+        e.endTime = form.endDate
+          ? 'End date/time must be after start date/time'
+          : 'End date/time must be after start date/time. Did the shift cross midnight? Set the End Date (next day).'
+      }
     }
     if (form.routeCardNo.trim() && selectedRouteCard) {
       const batchNo = selectedRouteCard.workOrderBatchNumber
@@ -479,10 +489,7 @@ export default function LogEntryPage() {
                 <label className="block text-sm font-medium text-text-primary mb-1">Log Number <span className="text-text-muted font-normal">(auto)</span></label>
                 <input value={form.logNo} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1">Start Date *</label>
-                <input type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary" />
-              </div>
+              <Input id="leOperator" label="Operator (you) *" value={userName || form.operatorName} disabled />
               <div className="col-span-2">
                 <SearchableSelect
                   id="leRC"
@@ -539,14 +546,18 @@ export default function LogEntryPage() {
                   <p className="text-[11px] text-warning">QA not yet submitted for {finalQaPending.map((n) => `"${n}"`).join(', ')}. Submit QA for all other processes before logging the final inspection process.</p>
                 </div>
               )}
-              <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} />
-              <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />
-              <Input id="leEndDate" label="End Date" type="date" value={form.endDate} onChange={(e) => setVal('endDate', e.target.value)} />
               <div>
+                <label className="block text-sm font-medium text-text-primary mb-1">Start Date *</label>
+                <input type="date" value={form.date} onChange={(e) => setVal('date', e.target.value)} className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary ${errors.date ? 'border-error' : 'border-border'}`} />
+                {errors.date && <p className="text-[11px] text-error mt-1">{errors.date}</p>}
+              </div>
+              <Input id="leStart" label="Start Time *" type="time" value={form.startTime} onChange={(e) => setVal('startTime', e.target.value)} error={errors.startTime} />
+              <Input id="leEndDate" label="End Date" type="date" value={form.endDate} onChange={(e) => setVal('endDate', e.target.value)} />
+              <Input id="leEnd" label="End Time *" type="time" value={form.endTime} onChange={(e) => setVal('endTime', e.target.value)} error={errors.endTime} />
+              <div className="col-span-2">
                 <label className="block text-sm font-medium text-text-primary mb-1">Machine</label>
                 <input value={form.machine || 'Not assigned'} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
               </div>
-              <Input id="leOperator" label="Operator (you) *" value={userName || form.operatorName} disabled />
               <div className="col-span-2">
                 <Input id="leQtyProd" label="Quantity Produced *" type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
                 {remaining != null && (

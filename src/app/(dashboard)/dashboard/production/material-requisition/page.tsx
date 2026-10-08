@@ -33,6 +33,7 @@ interface PreviewRow {
   quantityRequired: number | null
   quantityTotal: number | null
   currentStock: number | null
+  shortage: number | null
 }
 
 interface PreviewRecord {
@@ -409,14 +410,19 @@ export default function MaterialRequisitionPage() {
       productPartNo: first?.productPartNo || '-',
       productPartName: first?.productPartName || '-',
       quantity: Number.isFinite(qty) ? qty : null,
-      rows: records.map((r) => ({
-        componentPartNo: r.componentPartNo,
-        componentPartName: r.componentPartName || '',
-        unit: r.unit || '',
-        quantityRequired: Number(r.quantityRequired) || null,
-        quantityTotal: Number(r.quantityTotal) || null,
-        currentStock: stockMap.has(r.componentPartNo) ? stockMap.get(r.componentPartNo)! : null,
-      })),
+      rows: records.map((r) => {
+        const currentStock = stockMap.has(r.componentPartNo) ? stockMap.get(r.componentPartNo)! : null
+        const quantityTotal = Number(r.quantityTotal) || null
+        return {
+          componentPartNo: r.componentPartNo,
+          componentPartName: r.componentPartName || '',
+          unit: r.unit || '',
+          quantityRequired: Number(r.quantityRequired) || null,
+          quantityTotal,
+          currentStock,
+          shortage: quantityTotal != null && currentStock != null ? Math.max(0, quantityTotal - currentStock) : null,
+        }
+      }),
     }
   }
 
@@ -430,6 +436,7 @@ export default function MaterialRequisitionPage() {
         <td style="text-align:right">${row.quantityRequired != null ? fmtQty(row.quantityRequired) : '-'}</td>
         <td style="text-align:right">${row.quantityTotal != null ? fmtQty(row.quantityTotal) : '-'}</td>
         <td style="text-align:right">${row.currentStock != null ? fmtQty(row.currentStock) : '-'}</td>
+        <td style="text-align:right${row.shortage != null && row.shortage > 0 ? ';color:#c0392b;font-weight:600' : ''}">${row.shortage != null ? fmtQty(row.shortage) : '-'}</td>
       </tr>`).join('')
     w.document.write(`<!DOCTYPE html>
 <html>
@@ -463,7 +470,7 @@ export default function MaterialRequisitionPage() {
     ${r.quantity != null ? `<div><b>Batch Quantity:</b> ${fmtQty(r.quantity)}</div>` : ''}
   </div>
   <table>
-    <thead><tr><th>Component Part No</th><th>Component Name</th><th>Unit</th><th style="text-align:right">Qty Required</th><th style="text-align:right">Qty Total</th><th style="text-align:right">Current Stock</th></tr></thead>
+    <thead><tr><th>Component Part No</th><th>Component Name</th><th>Unit</th><th style="text-align:right">Qty Required</th><th style="text-align:right">Qty Total</th><th style="text-align:right">Current Stock</th><th style="text-align:right">Shortage Qty</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -763,6 +770,7 @@ export default function MaterialRequisitionPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Required</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Total</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Current Stock</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Shortage Qty</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
                   {preview.rows.map((row, idx) => (
@@ -773,6 +781,7 @@ export default function MaterialRequisitionPage() {
                       <td className="px-3 py-2 text-right text-text-muted">{row.quantityRequired != null ? fmtQty(row.quantityRequired) : '-'}</td>
                       <td className="px-3 py-2 text-right text-text-primary font-medium">{row.quantityTotal != null ? fmtQty(row.quantityTotal) : '-'}</td>
                       <td className="px-3 py-2 text-right text-text-primary font-medium">{row.currentStock != null ? fmtQty(row.currentStock) : '-'}</td>
+                      <td className={`px-3 py-2 text-right font-medium ${row.shortage != null && row.shortage > 0 ? 'text-error' : 'text-text-muted'}`}>{row.shortage != null ? fmtQty(row.shortage) : '-'}</td>
                     </tr>
                   ))}
                 </tbody>

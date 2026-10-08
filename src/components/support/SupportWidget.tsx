@@ -20,6 +20,32 @@ const MODULE_OPTIONS = [
 
 type View = 'menu' | 'urgent' | 'ticket' | 'callback' | 'done'
 
+function SupportMascot() {
+  return (
+    <svg viewBox="0 0 44 44" className="w-9 h-9 shrink-0" aria-hidden="true">
+      <circle cx="22" cy="23" r="16" fill="#25D366" />
+      <circle cx="22" cy="23" r="16" fill="none" stroke="rgba(0,0,0,0.15)" strokeWidth="1" />
+      <path d="M8.5 23 a13.5 13.5 0 0 1 27 0" stroke="#0B0F14" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <rect x="5" y="21" width="6" height="9" rx="3" fill="#0B0F14" />
+      <rect x="33" y="21" width="6" height="9" rx="3" fill="#0B0F14" />
+      <path d="M36 28 q0 6.5 -7 7.5" stroke="#0B0F14" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="28.4" cy="35.6" r="2" fill="#0B0F14" />
+      <g
+        className="auth-anim"
+        style={{ transformBox: 'fill-box', transformOrigin: 'center', animation: 'nudgeBlink 3.4s ease-in-out 0.8s infinite' }}
+      >
+        <circle cx="16.5" cy="21.5" r="2.4" fill="#0B0F14" />
+        <circle cx="27.5" cy="21.5" r="2.4" fill="#0B0F14" />
+        <circle cx="17.3" cy="20.7" r="0.8" fill="#fff" />
+        <circle cx="28.3" cy="20.7" r="0.8" fill="#fff" />
+      </g>
+      <path d="M17 28.5 q5 4.5 10 0" stroke="#0B0F14" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="12.5" cy="27" r="2.2" fill="rgba(255,255,255,0.35)" />
+      <circle cx="31.5" cy="27" r="2.2" fill="rgba(255,255,255,0.35)" />
+    </svg>
+  )
+}
+
 const inputCls = 'text-xs py-1.5'
 const textareaCls = 'text-xs min-h-[72px]'
 
@@ -50,6 +76,29 @@ export function SupportWidget() {
   const [uploading, setUploading] = useState(false)
   const [callback, setCallback] = useState({ description: '', urgentIssue: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [nudge, setNudge] = useState<'hidden' | 'in' | 'out'>('hidden')
+  const openedOnce = useRef(false)
+
+  useEffect(() => {
+    if (!visible || open || openedOnce.current) return
+    const timers: number[] = []
+    const cycle = () => {
+      const ae = document.activeElement as HTMLElement | null
+      const typing =
+        !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)
+      const overlay = document.querySelector('.fixed.inset-0.z-50')
+      if (openedOnce.current || typing || overlay || document.hidden) return
+      setNudge('in')
+      timers.push(window.setTimeout(() => setNudge((p) => (p === 'in' ? 'out' : p)), 6000))
+      timers.push(window.setTimeout(() => setNudge('hidden'), 6550))
+    }
+    timers.push(window.setTimeout(cycle, 2600))
+    const interval = window.setInterval(cycle, 48000)
+    return () => {
+      timers.forEach((t) => clearTimeout(t))
+      clearInterval(interval)
+    }
+  }, [visible, open])
 
   useEffect(() => {
     if (open && !company) getCompany().then(setCompany).catch(() => setCompany(null))
@@ -216,11 +265,14 @@ export function SupportWidget() {
   ]
 
   return (
-    <div className="fixed bottom-5 right-5 z-[70] flex flex-col items-end gap-3">
+    <div className="relative flex items-center">
       {open && (
         <div
-          className="w-[22rem] max-w-[calc(100vw-2.5rem)] h-[32rem] max-h-[calc(100vh-7rem)] flex flex-col rounded-2xl border border-border overflow-hidden"
-          style={{ boxShadow: '0 24px 60px rgba(0,0,0,0.45)' }}
+          className="fixed top-[52px] right-4 z-[70] w-[22rem] max-w-[calc(100vw-2rem)] h-[32rem] max-h-[calc(100vh-4.5rem)] flex flex-col rounded-2xl border border-border overflow-hidden"
+          style={{
+            boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
+            animation: 'authPanelPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both',
+          }}
           role="dialog"
           aria-label="WhatsApp support"
         >
@@ -408,20 +460,63 @@ export function SupportWidget() {
         </div>
       )}
 
-      {/* floating button */}
+      {nudge !== 'hidden' && !open && (
+        <div
+          className="absolute top-full right-0 mt-2.5 z-50 auth-anim"
+          style={{
+            animation: nudge === 'in'
+              ? 'nudgePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both'
+              : 'nudgeOut 0.45s ease-in forwards',
+          }}
+        >
+          <span className="absolute -top-1.5 right-5 w-3 h-3 bg-surface rotate-45 border-l border-t border-border" />
+          <button
+            onClick={() => {
+              openedOnce.current = true
+              setNudge('hidden')
+              setOpen(true)
+            }}
+            className="relative flex items-center gap-2.5 pl-1.5 pr-3.5 py-2 rounded-2xl border border-border bg-surface text-left"
+            style={{ boxShadow: '0 18px 40px -14px rgba(0,0,0,0.55)' }}
+            aria-label="Open WhatsApp support"
+          >
+            <span className="auth-anim" style={{ animation: 'nudgeWiggle 1.6s ease-in-out infinite' }}>
+              <SupportMascot />
+            </span>
+            <span className="pr-1">
+              <span className="block text-xs font-bold text-text-primary leading-tight">Need help?</span>
+              <span className="block text-[11px] text-text-muted leading-tight mt-0.5">Chat with support — I&apos;m here</span>
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* inline header trigger */}
       <button
-        onClick={() => setOpen((o) => !o)}
-        aria-label="WhatsApp support"
-        title="WhatsApp support"
-        className="rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
-        style={{
-          width: 52,
-          height: 52,
-          backgroundColor: open ? '#1f2937' : '#25D366',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+        onClick={() => {
+          openedOnce.current = true
+          setOpen((o) => !o)
         }}
+        aria-label="WhatsApp support"
+        title="WhatsApp support · online"
+        className="relative w-7 h-7 flex items-center justify-center rounded-lg hover:bg-sidebar-hover transition-all hover:scale-110 active:scale-95"
       >
-        {open ? <X className="w-5 h-5 text-white" /> : <WhatsAppGlyph className="w-7 h-7 text-white" />}
+        {!open && (
+          <span
+            className="absolute inset-0 rounded-lg pointer-events-none auth-anim"
+            style={{ animation: 'supportPing 2.4s ease-out infinite' }}
+          />
+        )}
+        {open ? (
+          <X className="w-3.5 h-3.5 text-text-muted" />
+        ) : (
+          <span
+            className="relative auth-anim"
+            style={{ color: '#25D366', animation: 'supportBounce 2.8s ease-in-out 1.6s 3 both' }}
+          >
+            <WhatsAppGlyph className="w-3.5 h-3.5" />
+          </span>
+        )}
       </button>
     </div>
   )

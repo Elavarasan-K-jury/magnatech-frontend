@@ -157,6 +157,7 @@ export interface PurchaseOrderItem {
   unitPrice: number | null
   discount: number
   received?: number
+  rejected?: number
   pending?: number
   fullyDelivered?: boolean
 }
@@ -695,6 +696,7 @@ export interface MaterialPurchaseOrderLine {
   make: string | null
   manufacturer: string | null
   received?: number
+  rejected?: number
   pending?: number
   fullyDelivered?: boolean
 }
@@ -2134,6 +2136,7 @@ export interface Company {
   state: string | null
   country: string | null
   logoUrl: string | null
+  logoUrlDark: string | null
   gstNumber: string | null
   email: string | null
   phone: string | null

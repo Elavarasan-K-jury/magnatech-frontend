@@ -11,6 +11,7 @@ import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
+import { SupportWidget } from '@/components/support/SupportWidget'
 import { getFinancialYear, resolveFileUrl, timeAgo } from '@/lib/utils'
 import type { ThemeMode } from '@/types'
 
@@ -120,6 +121,7 @@ export function Header() {
             </div>
           )}
         </div>
+        <SupportWidget />
         {notifEnabled && (
           <div className="relative" ref={bellMenuRef}>
             <button

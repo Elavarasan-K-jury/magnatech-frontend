@@ -53,6 +53,7 @@ function mapPOLine(po: PurchaseOrder): MaterialPurchaseOrderLine[] {
     make: (it as any).make || null,
     manufacturer: (it as any).manufacturer || null,
     received: it.received,
+    rejected: it.rejected,
     pending: it.pending,
     fullyDelivered: it.fullyDelivered,
   }))

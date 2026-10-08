@@ -222,7 +222,7 @@ export function Sidebar() {
         style={{ backgroundImage: 'linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 6%, transparent), transparent)' }}
       >
         <Link href="/dashboard">
-          <Logo className="w-50" />
+          <Logo className="h-14 w-52" />
         </Link>
       </div>
 

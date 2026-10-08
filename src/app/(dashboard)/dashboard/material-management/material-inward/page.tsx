@@ -24,6 +24,7 @@ interface LineRow {
   revision: string
   quantityOrdered: string
   received: string
+  rejected: string
   pending: string
   quantityReceived: string
   requiredDate: string
@@ -44,7 +45,7 @@ type Errors = Partial<Record<'supplierId' | 'orderNumber' | 'lines', string>>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
-const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; pending?: number; make?: string | null; manufacturer?: string | null }, qtyReceived = ''): LineRow => ({
+const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; rejected?: number; pending?: number; make?: string | null; manufacturer?: string | null }, qtyReceived = ''): LineRow => ({
   key: genKey(),
   purchaseOrderLineId: l.id,
   partNumber: l.partNumber,
@@ -52,6 +53,7 @@ const toLineRow = (l: { id: string; partNumber: string; description: string | nu
   revision: l.revision || '',
   quantityOrdered: fmtQty(l.quantity),
   received: fmtQty(l.received),
+  rejected: fmtQty(l.rejected),
   pending: fmtQty(l.pending),
   quantityReceived: qtyReceived,
   requiredDate: l.requiredDate || '',
@@ -79,6 +81,7 @@ interface TableLine {
   revision: string | null
   quantityOrdered: number | null
   quantityReceived: number | null
+  quantityRejected?: number | null
   make?: string | null
   manufacturer?: string | null
 }
@@ -167,10 +170,12 @@ export default function MaterialInwardPage() {
     const seen = new Set<string>()
     let ordered = 0
     let received = 0
+    let rejected = 0
     for (const r of g.records) {
       for (const l of (r.lines && r.lines.length > 0 ? r.lines : [])) {
         const en = enrichLine(l, { createdAt: r.createdAt })
         received += en.current
+        rejected += Number(l.quantityRejected) || 0
         const poLine = l.purchaseOrderLineId ? purchaseOrderLines.find((x) => x.id === l.purchaseOrderLineId) : undefined
         const key = l.purchaseOrderLineId || `${l.partNumber}-${l.quantityOrdered}`
         if (!seen.has(key)) {
@@ -179,7 +184,7 @@ export default function MaterialInwardPage() {
         }
       }
     }
-    return { ordered, received, pending: Math.max(0, ordered - received) }
+    return { ordered, received, rejected, pending: Math.max(0, ordered - received + rejected) }
   }
 
   function toggleGroup(key: string) {
@@ -237,6 +242,7 @@ export default function MaterialInwardPage() {
         revision: l.revision || '',
         quantityOrdered: fmtQty(l.quantityOrdered),
         received: fmtQty(l.received),
+        rejected: fmtQty((l as { quantityRejected?: number | null }).quantityRejected),
         pending: fmtQty(l.pending),
         quantityReceived: l.quantityReceived != null ? String(l.quantityReceived) : '',
         requiredDate: l.requiredDate || '',
@@ -354,6 +360,7 @@ export default function MaterialInwardPage() {
         <td style="text-align:right">${fmtQty(en.ordered)}</td>
         <td style="text-align:right">${fmtQty(en.already)}${dates}</td>
         <td style="text-align:right">${fmtQty(en.current)}</td>
+        <td style="text-align:right;color:${(Number(en.l.quantityRejected) || 0) > 0 ? '#c0392b' : 'inherit'}">${fmtQty(Number(en.l.quantityRejected) || 0)}</td>
         <td style="text-align:right">${fmtQty(en.pending)}</td>
       </tr>`
     }).join('')
@@ -388,7 +395,7 @@ export default function MaterialInwardPage() {
     <div><b>Status:</b> ${r.status || 'open'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Pending</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Rejected</th><th style="text-align:right">Pending</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -446,25 +453,33 @@ export default function MaterialInwardPage() {
     const ordered = Number(l.quantityOrdered ?? 0) || 0
     const current = Number(l.quantityReceived ?? 0) || 0
     let already = 0
+    let alreadyRejected = 0
     const alreadyDates: string[] = []
     if (l.purchaseOrderLineId) {
       const asOfMs = asOf?.isDraft ? Number.MAX_SAFE_INTEGER : asOf?.createdAt ? new Date(asOf.createdAt).getTime() : 0
       const prior = (materialInwards as unknown as Array<{
         createdAt: string; dcDate: string | null;
-        lines?: (TableLine & { quantityReceived?: number | null })[]
+        lines?: TableLine[]
       }>).filter((rec) => new Date(rec.createdAt).getTime() < asOfMs)
       for (const rec of prior) {
-        const recQty = (rec.lines || []).reduce(
-          (s, ol) => (ol.purchaseOrderLineId === l.purchaseOrderLineId ? s + (Number(ol.quantityReceived ?? 0) || 0) : s), 0)
+        let recQty = 0
+        let recRej = 0
+        for (const ol of rec.lines || []) {
+          if (ol.purchaseOrderLineId === l.purchaseOrderLineId) {
+            recQty += Number(ol.quantityReceived ?? 0) || 0
+            recRej += Number(ol.quantityRejected ?? 0) || 0
+          }
+        }
         if (recQty > 0) {
           already += recQty
           const d = rec.dcDate || rec.createdAt
           if (!alreadyDates.includes(d)) alreadyDates.push(d)
         }
+        alreadyRejected += recRej
       }
     }
-    const pending = Math.max(0, ordered - already - current)
-    return { l, ordered, current, already, alreadyDates, pending }
+    const pending = Math.max(0, ordered - already + alreadyRejected - current)
+    return { l, ordered, current, already, alreadyRejected, alreadyDates, pending }
   }
 
   const fmtDate = (d: string) => new Date(d).toLocaleDateString()
@@ -515,6 +530,7 @@ export default function MaterialInwardPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">DC Reference</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Ordered</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Received</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Pending Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Receipts</th>
                 </tr></thead>
@@ -533,12 +549,13 @@ export default function MaterialInwardPage() {
                           <td className="px-3 py-2 text-text-muted">{g.records.map((r) => r.dcReference).filter(Boolean).join(', ') || '-'}</td>
                           <td className="px-3 py-2 text-text-muted">{fmtQty(totals.ordered)}</td>
                           <td className="px-3 py-2 text-text-muted">{fmtQty(totals.received)}</td>
+                          <td className={`px-3 py-2 ${totals.rejected > 0 ? 'text-error font-medium' : 'text-text-muted'}`}>{fmtQty(totals.rejected)}</td>
                           <td className="px-3 py-2 text-text-muted">{fmtQty(totals.pending)}</td>
                           <td className="px-3 py-2 text-text-muted">{g.records.length}</td>
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={8} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={9} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">DC Reference</th>
@@ -578,6 +595,9 @@ export default function MaterialInwardPage() {
                                             {statusBadge((l as { inspectionStatus?: string | null }).inspectionStatus)}
                                             {((l as { quantityAccepted?: number | null }).quantityAccepted != null) && (
                                               <span className="block text-[10px] text-text-muted/70 mt-0.5">Accepted {fmtQty((l as { quantityAccepted?: number | null }).quantityAccepted)}</span>
+                                            )}
+                                            {(l.quantityRejected ?? 0) > 0 && (
+                                              <span className="block text-[10px] text-error mt-0.5">Rejected {fmtQty(l.quantityRejected)}</span>
                                             )}
                                           </td>
                                           <td className="px-3 py-2 text-right">
@@ -711,6 +731,7 @@ export default function MaterialInwardPage() {
                       <Input id={`in-mfr-${line.key}`} label="Manufacturer (from PO)" value={line.manufacturer || '-'} readOnly />
                       <Input id={`in-qtyord-${line.key}`} label="Ordered Qty" value={line.quantityOrdered} readOnly />
                       <Input id={`in-recv-${line.key}`} label="Already Received" value={line.received} readOnly />
+                      <Input id={`in-rej-${line.key}`} label="Rejected (to re-supply)" value={line.rejected} readOnly />
                       <Input id={`in-pending-${line.key}`} label="Pending Qty" value={line.pending} readOnly />
                       <div>
                         <Input
@@ -762,6 +783,7 @@ export default function MaterialInwardPage() {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Ordered</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Already Received</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Received</th>
+                  <th className="px-3 py-2 text-right font-medium text-text-muted">Rejected</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Pending</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -780,12 +802,13 @@ export default function MaterialInwardPage() {
                           )}
                         </td>
                         <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(en.current)}</td>
+                        <td className={`px-3 py-2 text-right ${Number(l.quantityRejected) > 0 ? 'text-error font-medium' : 'text-text-muted'}`}>{fmtQty(Number(l.quantityRejected) || 0)}</td>
                         <td className="px-3 py-2 text-right text-text-muted">{fmtQty(en.pending)}</td>
                       </tr>
                     )
                   })}
                   {preview.lines.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
+                    <tr><td colSpan={8} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
                   )}
                 </tbody>
               </table>
