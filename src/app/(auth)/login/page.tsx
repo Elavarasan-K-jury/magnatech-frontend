@@ -59,13 +59,13 @@ export default function LoginPage() {
 
   return (
     <div className="w-full">
-      <div className="text-center mb-6 lg:hidden auth-entrance">
+      <div className="text-center mb-6 lg:hidden auth-entrance" style={{ animationDelay: '1.55s' }}>
         <img src="/logo-dark-theme.png" alt="Drishtam" className="mx-auto h-20 w-auto max-w-full object-contain" />
       </div>
 
       <div
         className="relative bg-surface/85 backdrop-blur-xl rounded-3xl border border-border p-8 sm:p-10 overflow-hidden auth-entrance"
-        style={{ boxShadow: '0 30px 70px -28px rgba(0,0,0,0.7), 0 0 0 1px rgba(212,175,55,0.07)', animationDelay: '0.1s' }}
+        style={{ boxShadow: '0 30px 70px -28px rgba(0,0,0,0.7), 0 0 0 1px rgba(212,175,55,0.07)', animationDelay: '1.95s' }}
       >
         <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.7), transparent)' }} />
         <div className="absolute top-0 inset-x-0 h-px overflow-hidden">
@@ -178,7 +178,7 @@ export default function LoginPage() {
         </form>
       </div>
 
-      <p className="text-center text-xs text-text-muted mt-6 lg:hidden auth-entrance" style={{ animationDelay: '0.4s' }}>
+      <p className="text-center text-xs text-text-muted mt-6 lg:hidden auth-entrance" style={{ animationDelay: '2.1s' }}>
         &copy; 2026 Drishtam. All rights reserved.
       </p>
     </div>

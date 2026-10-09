@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { HeroScene } from '@/components/auth/HeroScene'
+import { SplashIntro } from '@/components/auth/SplashIntro'
 
 const authVars = {
   colorScheme: 'dark',
@@ -26,6 +27,7 @@ const authVars = {
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex items-center justify-center relative" style={authVars}>
+      <SplashIntro />
       <div className="absolute inset-0 overflow-hidden" aria-hidden>
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -53,10 +55,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="relative z-10 flex w-full max-w-6xl mx-4">
         <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12">
           <div>
-            <div className="mb-8 auth-entrance" style={{ animationDelay: '0.05s' }}>
+            <div className="mb-8 auth-entrance" style={{ animationDelay: '1.6s' }}>
               <img src="/logo-dark-theme.png" alt="Drishtam" className="h-24 w-auto max-w-full object-contain" />
             </div>
-            <p className="text-lg text-text-primary font-medium leading-snug max-w-md auth-entrance" style={{ animationDelay: '0.16s' }}>
+            <p className="text-lg text-text-primary font-medium leading-snug max-w-md auth-entrance" style={{ animationDelay: '1.72s' }}>
               Run your entire operation from one place — production, quality, inventory and delivery.
             </p>
 

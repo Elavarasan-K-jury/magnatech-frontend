@@ -71,7 +71,7 @@ export function HeroScene() {
       onPointerMove={handleMove}
       onPointerLeave={() => setTilt({ x: 0, y: 0 })}
       className="relative h-64 mt-9 auth-entrance select-none"
-      style={{ perspective: '1000px', animationDelay: '0.28s' }}
+      style={{ perspective: '1000px', animationDelay: '1.8s' }}
       aria-hidden
     >
       <div
@@ -116,7 +116,7 @@ export function HeroScene() {
           </div>
         </div>
 
-        <FloatCard position="left-0 top-2" delay={0.42} float="7s" floatKey="authFloatA" rotateY={-14}>
+        <FloatCard position="left-0 top-2" delay={1.9} float="7s" floatKey="authFloatA" rotateY={-14}>
           <div className="w-44 rounded-2xl p-4 border border-white/10" style={cardStyle}>
             <div className="flex items-center gap-2 mb-2">
               <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -129,7 +129,7 @@ export function HeroScene() {
           </div>
         </FloatCard>
 
-        <FloatCard position="right-1 top-14" delay={0.58} float="8s" floatKey="authFloatB" rotateY={12}>
+        <FloatCard position="right-1 top-14" delay={2.05} float="8s" floatKey="authFloatB" rotateY={12}>
           <div className="w-40 rounded-2xl p-4 border border-white/10" style={cardStyle}>
             <div className="flex items-center gap-3">
               <div className="relative w-11 h-11 shrink-0">
@@ -138,7 +138,7 @@ export function HeroScene() {
                   <circle
                     cx="22" cy="22" r="20" fill="none" stroke="rgba(63,185,80,0.9)" strokeWidth="4" strokeLinecap="round"
                     strokeDasharray="126" className="auth-anim"
-                    style={{ animation: 'authRingDraw 1.6s ease-out 0.9s both' }}
+                    style={{ animation: 'authRingDraw 1.6s ease-out 2.15s both' }}
                   />
                 </svg>
                 <span className="absolute inset-0 flex items-center justify-center">
@@ -155,7 +155,7 @@ export function HeroScene() {
           </div>
         </FloatCard>
 
-        <FloatCard position="left-16 bottom-1" delay={0.74} float="6.4s" floatKey="authFloatC" rotateY={-8}>
+        <FloatCard position="left-16 bottom-1" delay={2.2} float="6.4s" floatKey="authFloatC" rotateY={-8}>
           <div className="w-44 rounded-2xl p-4 border border-white/10" style={cardStyle}>
             <span className="block text-[11px] font-semibold uppercase tracking-wider text-text-muted">Inventory</span>
             <div className="flex items-end justify-between gap-3 mt-1">
@@ -168,7 +168,7 @@ export function HeroScene() {
                   d="M2 22 L12 16 L22 19 L32 10 L42 13 L54 4"
                   stroke="rgba(212,175,55,0.9)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
                   strokeDasharray="90" className="auth-anim"
-                  style={{ animation: 'authLineDraw 1.4s ease-out 1.1s both' }}
+                  style={{ animation: 'authLineDraw 1.4s ease-out 2.35s both' }}
                 />
               </svg>
             </div>
