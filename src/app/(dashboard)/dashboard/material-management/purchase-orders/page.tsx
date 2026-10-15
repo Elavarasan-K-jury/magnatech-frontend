@@ -10,6 +10,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucide-react'
@@ -67,6 +68,7 @@ const currencies = [
 ]
 
 export default function PurchaseOrderPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, approvePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
@@ -74,7 +76,7 @@ export default function PurchaseOrderPage() {
   const [companyData, setCompanyData] = useState<any>(null)
   useEffect(() => {
     fetchSuppliers(); fetchPurchaseOrders(); fetchParts()
-    api.getPOTerms().then((res) => setPoTerms(res.data as unknown as POTerm[])).catch(() => {})
+    api.withPickerFallback(api.getPOTerms(), api.getPOTermOptions as unknown as () => Promise<POTerm[]>).then((rows) => setPoTerms(rows)).catch(() => {})
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
@@ -583,7 +585,9 @@ export default function PurchaseOrderPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('purchase_order')}</h1><p className="text-sm text-text-muted mt-0.5">Purchase order records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('PURCHASE_ORDERS_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -656,12 +660,16 @@ export default function PurchaseOrderPage() {
                               <button onClick={() => openView(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                               {latest.status === 'draft' && (
                                 <>
-                                  <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                  {can('PURCHASE_ORDERS_EDIT') && (
+                                    <button onClick={() => openEdit(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                  )}
                                   <button onClick={async () => { try { await approvePurchaseOrder(latest.id); toast.success('PO approved') } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed') } }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover"><Check className="w-3.5 h-3.5" /></button>
                                 </>
                               )}
                               <button onClick={() => handlePrint(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Print"><Printer className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => del.openDeleteModal(latest.id, latest.poNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              {can('PURCHASE_ORDERS_DELETE') && (
+                                <button onClick={() => del.openDeleteModal(latest.id, latest.poNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              )}
                             </div>
                           </td>
                         </tr>

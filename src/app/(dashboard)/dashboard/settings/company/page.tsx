@@ -18,6 +18,7 @@ import type { Company, DataWipeInfo } from '@/types'
 const DELETE_PHRASE = 'DELETE ALL'
 
 export default function CompanyPage() {
+  const can = useAuthStore((s) => s.can)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const canDanger = isSuperAdmin()
   const [company, setCompany] = useState<Company | null>(null)
@@ -143,9 +144,11 @@ export default function CompanyPage() {
               <p className="text-sm text-text-muted mt-0.5">Manage your company information</p>
             </div>
           </div>
+          {can('SETTINGS_COMPANY_MANAGE') && (
           <Button size="sm" onClick={handleSave} disabled={saving}>
             <Save className="w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save'}
           </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -214,14 +217,17 @@ export default function CompanyPage() {
                       <div className="w-24 h-24 rounded-xl bg-surface-muted border border-border flex items-center justify-center overflow-hidden p-2">
                         <img src={resolveFileUrl(form[key])} alt={label} className="max-w-full max-h-full object-contain" />
                       </div>
+                      {can('SETTINGS_COMPANY_MANAGE') && (
                       <button
                         onClick={() => setForm((prev) => ({ ...prev, [key]: '' }))}
                         className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error flex items-center justify-center"
                       >
                         <X className="w-3.5 h-3.5 text-white" />
                       </button>
+                      )}
                     </div>
                   ) : (
+                    can('SETTINGS_COMPANY_MANAGE') && (
                     <label className="w-24 h-24 shrink-0 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
                       <Upload className="w-5 h-5 text-text-muted mb-1" />
                       <span className="text-[10px] text-text-muted">Upload</span>
@@ -243,6 +249,7 @@ export default function CompanyPage() {
                         }}
                       />
                     </label>
+                    )
                   )}
                   <p className="text-xs text-text-muted">{form[key] ? 'Click the X to remove' : hint}</p>
                 </div>

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Pencil, Trash2, Printer, ChevronDown, ShieldCheck } from 'lucide-react'
@@ -58,6 +59,7 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialReturnedPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { stockRegister, materialReturns, materialReturnedNotes, fetchStockRegister, fetchMaterialReturns, fetchMaterialReturnedNotes } = useMaterialStore()
   useEffect(() => { fetchStockRegister(); fetchMaterialReturns(); fetchMaterialReturnedNotes() }, [])
@@ -427,8 +429,12 @@ export default function MaterialReturnedPage() {
                               <Button size="sm" onClick={(e) => { e.stopPropagation(); openVerify(g) }}><ShieldCheck className="w-3.5 h-3.5 mr-1" />Verify</Button>
                             )}
                             <button onClick={(e) => { e.stopPropagation(); openView(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {can('MATERIAL_RETURNS_EDIT') && (
+                              <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                            {can('MATERIAL_RETURNS_DELETE') && (
+                              <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         </td>
                       </tr>

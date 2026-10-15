@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { useAuthStore } from '@/store/authStore'
-import { getUser, updateUser, toggleUserStatus, getDepartments, getRoles, getUserPermissionActions, updateUserPermissions, resetUserPassword } from '@/lib/api'
+import { getUser, updateUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getUserPermissionActions, updateUserPermissions, resetUserPassword } from '@/lib/api'
 import type { User } from '@/types'
 import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
@@ -78,8 +78,8 @@ export default function EditUserPage() {
   }, [id])
 
   useEffect(() => {
-    getDepartments().then((d) => setDepts(d.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
-    getRoles().then((r) => setRoles(r.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
+    getDepartmentOptions().then((d) => setDepts(d.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
+    getRoleOptions().then((r) => setRoles(r.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
   }, [])
 
   function setAction(permId: string, key: string, value: boolean) {

@@ -4,9 +4,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useAuthStore } from '@/store/authStore'
 import { RotateCcw, Save, Search, Pencil, X, Check, ChevronDown, ChevronRight } from 'lucide-react'
 
 export default function NameConfigurationPage() {
+  const can = useAuthStore((s) => s.can)
   const { nameConfigurations, fetchNameConfigurations, updateNameConfigurations, resetNameConfigurations } = useSettingsStore()
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
@@ -127,12 +129,16 @@ export default function NameConfigurationPage() {
             <p className="text-sm text-text-muted mt-0.5">Customize how feature names appear across the application</p>
           </div>
           <div className="flex items-center gap-2">
+            {can('SETTINGS_NAME_CONFIG_MANAGE') && (
             <Button variant="secondary" size="sm" onClick={handleReset} disabled={resetting}>
               <RotateCcw className="w-4 h-4 mr-1" />{resetting ? 'Resetting...' : 'Reset'}
             </Button>
+            )}
+            {can('SETTINGS_NAME_CONFIG_MANAGE') && (
             <Button size="sm" onClick={handleSave} disabled={!globalChanged || saving}>
               <Save className="w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save'}
             </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -147,9 +153,11 @@ export default function NameConfigurationPage() {
           {globalChanged && !editingSection && (
             <div className="mb-4 flex items-center justify-between px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs">
               <span>You have unsaved changes.</span>
+              {can('SETTINGS_NAME_CONFIG_MANAGE') && (
               <Button size="sm" onClick={handleSave} disabled={saving} className="bg-amber-600 hover:bg-amber-700 text-white">
                 <Save className="w-3.5 h-3.5 mr-1" />Save Now
               </Button>
+              )}
             </div>
           )}
 
@@ -172,17 +180,21 @@ export default function NameConfigurationPage() {
                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                       {isEditing ? (
                         <>
+                          {can('SETTINGS_NAME_CONFIG_MANAGE') && (
                           <Button variant="ghost" size="sm" onClick={handleSave} disabled={saving} className="text-green-600 hover:text-green-700" title="Save section">
                             <Check className="w-4 h-4" />
                           </Button>
+                          )}
                           <Button variant="ghost" size="sm" onClick={cancelEditSection} className="text-text-muted hover:text-text-primary" title="Cancel edit">
                             <X className="w-4 h-4" />
                           </Button>
                         </>
                       ) : (
+                        can('SETTINGS_NAME_CONFIG_MANAGE') && (
                         <Button variant="ghost" size="sm" onClick={() => startEditSection(section)} className="text-text-muted hover:text-primary" title="Edit section">
                           <Pencil className="w-4 h-4" />
                         </Button>
+                        )
                       )}
                     </div>
                   </div>

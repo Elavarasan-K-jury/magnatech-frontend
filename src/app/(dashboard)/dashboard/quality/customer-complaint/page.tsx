@@ -19,7 +19,7 @@ import { Eye, Plus, Pencil, Trash2, AlertTriangle, FileText, CheckCircle } from 
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { getNonConformanceReport, getCustomerComplaint, getUsers } from '@/lib/api'
+import { getNonConformanceReport, getCustomerComplaint, getUserOptions } from '@/lib/api'
 import type { User, NonConformanceReport, CustomerComplaint } from '@/types'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -49,6 +49,7 @@ const MODE_OPTS = [
 ]
 
 export default function CustomerComplaintPage() {
+  const can = useAuthStore((s) => s.can)
   const { 
     customerComplaints, 
     fetchCustomerComplaints, 
@@ -126,7 +127,7 @@ export default function CustomerComplaintPage() {
     fetchBatches()
     fetchProducts()
     fetchWorkOrders()
-    getUsers({ isActive: 'true', limit: '500' }).then((res) => { if (Array.isArray(res.data)) setUsers(res.data) }).catch(() => {})
+    getUserOptions().then((u) => setUsers(u as unknown as User[])).catch(() => setUsers([]))
   }, [])
 
   const filtered = useMemo(() => customerComplaints, [customerComplaints])
@@ -360,7 +361,9 @@ export default function CustomerComplaintPage() {
             <h1 className="text-lg font-bold text-text-primary">{getName('customer_complaint')}</h1>
             <p className="text-sm text-text-muted mt-0.5">Manage customer complaints and escalate to NCR</p>
           </div>
-          <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          {can('QUALITY_CUSTOMER_COMPLAINT_CREATE') && (
+            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          )}
         </CardHeader>
         <CardContent>
           <FilterBar
@@ -412,9 +415,11 @@ export default function CustomerComplaintPage() {
                             {item.status !== 'ncr_raised' && item.status !== 'closed' && (
                               <Button variant="ghost" size="sm" onClick={() => confirmEscalate(item.id)} title="Escalate to NCR"><AlertTriangle className="w-3.5 h-3.5 text-warning" /></Button>
                             )}
-                            {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
+                            {can('QUALITY_CUSTOMER_COMPLAINT_EDIT') && item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
                             {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => { setApproveId(item.id); setApproveRemarks('') }} title="Approve"><CheckCircle className="w-3.5 h-3.5 text-green-600" /></Button>}
+                            {can('QUALITY_CUSTOMER_COMPLAINT_DELETE') && (
                             <Button variant="ghost" size="sm" onClick={() => del.openDeleteModal(item.id, item.complaintNumber)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
+                            )}
                           </div>
                         </td>
                       </tr>

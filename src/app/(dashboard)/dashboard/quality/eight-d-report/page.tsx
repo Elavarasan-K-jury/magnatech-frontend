@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
@@ -14,7 +15,7 @@ import { Plus, Pencil, Trash2, Eye, FileSpreadsheet, FileType } from 'lucide-rea
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
-import { getEightDReport, getUsers, exportEightDReportExcel, exportEightDReportPdf } from '@/lib/api'
+import { getEightDReport, getUserOptions, exportEightDReportExcel, exportEightDReportPdf } from '@/lib/api'
 import type { EightDReport, EightDTeamMember, EightDIcaAction, EightDWhyRow, EightDCorrectiveAction, EightDSimilarProcess, User } from '@/types'
 
 const DEFECT_CAT_OPTS = [
@@ -60,6 +61,7 @@ const emptyReport = (): Partial<EightDReport> => ({
 })
 
 export default function EightDReportPage() {
+  const can = useAuthStore((s) => s.can)
   const { eightDReports, fetchEightDReports, addEightDReport, updateEightDReport, deleteEightDReport, loading } = useQualityStore()
   const { products, fetchProducts, fetchProcessDetails } = useEngineeringStore()
 
@@ -85,8 +87,7 @@ export default function EightDReportPage() {
 
   const loadEmployees = async () => {
     try {
-      const res = await getUsers({ isActive: 'true', limit: '500' })
-      const list = (res.data || []) as User[]
+      const list = (await getUserOptions()) as unknown as User[]
       const map = new Map<string, { name: string; department: string; role: string }>()
       list.forEach((u) => {
         const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ')
@@ -241,7 +242,9 @@ export default function EightDReportPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-text-primary">8D Corrective Action Report</h1>
-        <Button onClick={openCreate} variant="primary"><Plus size={14} className="mr-1 inline" /> New 8D Report</Button>
+        {can('QUALITY_NCR_CREATE') && (
+          <Button onClick={openCreate} variant="primary"><Plus size={14} className="mr-1 inline" /> New 8D Report</Button>
+        )}
       </div>
 
       <FilterBar
@@ -291,10 +294,12 @@ export default function EightDReportPage() {
                     <td className="py-2 pr-3 pl-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openView(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
-                        {r.status !== 'closed' && <button onClick={() => openEdit(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>}
+                        {can('QUALITY_NCR_EDIT') && r.status !== 'closed' && <button onClick={() => openEdit(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>}
                         <button onClick={() => handleExport(r.id, 'excel')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Excel"><FileSpreadsheet size={14} /></button>
                         <button onClick={() => handleExport(r.id, 'pdf')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="PDF"><FileType size={14} /></button>
+                        {can('QUALITY_NCR_DELETE') && (
                         <button onClick={() => handleDelete(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                        )}
                       </div>
                     </td>
                   </tr>

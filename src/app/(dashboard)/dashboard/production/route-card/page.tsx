@@ -12,6 +12,7 @@ import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
@@ -57,6 +58,7 @@ const statusOpts = [
 ]
 
 export default function RouteCardPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { routeCards, routeCardLines, batches, addRouteCard, updateRouteCard, deleteRouteCard, fetchRouteCards, fetchBatches } = useProductionStore()
   const { products, processDetails, processMachineMappings, fetchProducts, fetchProcessDetails, fetchProcessMachineMappings } = useEngineeringStore()
@@ -1021,7 +1023,9 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('route_card')}</h1><p className="text-sm text-text-muted mt-0.5">Route card / operation routing records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('PRODUCTION_ROUTE_CARD_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -1080,9 +1084,13 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                              {can('PRODUCTION_ROUTE_CARD_EDIT') && (
+                                <button onClick={() => openEdit(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                              )}
                               <button onClick={() => handleExportPdf(r)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Export PDF"><Printer className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                              {can('PRODUCTION_ROUTE_CARD_DELETE') && (
+                                <button onClick={() => del.openDeleteModal(r.id, r.routeCardNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1142,7 +1150,9 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                                       <td className="px-3 py-1.5 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openLineView(r, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openLineEdit(r.id, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          {can('PRODUCTION_ROUTE_CARD_EDIT') && (
+                                            <button onClick={() => openLineEdit(r.id, line)} className="p-1 text-text-muted hover:text-primary rounded hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>

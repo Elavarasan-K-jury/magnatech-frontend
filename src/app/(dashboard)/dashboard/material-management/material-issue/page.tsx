@@ -8,13 +8,14 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
-import { getMaterialRequirements } from '@/lib/api'
+import { getMaterialRequirements, withPickerFallback, getMaterialRequirementOptions } from '@/lib/api'
 import type { MaterialIssue, MaterialRequirement } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
@@ -57,13 +58,14 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialIssuePage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { stockRegister, materialIssues, addMaterialIssue, updateMaterialIssue, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
   useEffect(() => { fetchStockRegister(); fetchMaterialIssues() }, [])
   const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
   useEffect(() => {
-    getMaterialRequirements()
-      .then((res) => setRequisitions(res.data || []))
+    withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>)
+      .then((rows) => setRequisitions(rows || []))
       .catch((err) => { toast.error('Failed to load material requisitions: ' + (err?.response?.data?.message || err?.message || 'Unknown error')); setRequisitions([]) })
   }, [])
   const [search, setSearch] = useState('')
@@ -275,8 +277,8 @@ export default function MaterialIssuePage() {
     )).then(() => {
       toast.success('Material issue created')
       return fetchMaterialIssues()
-    }).then(() => getMaterialRequirements()
-        .then((res) => setRequisitions(res.data || []))
+    }).then(() => withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>)
+        .then((rows) => setRequisitions(rows || []))
         .catch(() => {})
     ).catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material issue') })
       .finally(() => { savingRef.current = false; setSaving(false) })
@@ -380,7 +382,9 @@ export default function MaterialIssuePage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('material_issue')}</h1><p className="text-sm text-text-muted mt-0.5">Material issue records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('MATERIAL_ISSUES_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -431,7 +435,9 @@ export default function MaterialIssuePage() {
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={(e) => { e.stopPropagation(); openView(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            {can('MATERIAL_ISSUES_EDIT') && (
+                              <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         </td>
                       </tr>

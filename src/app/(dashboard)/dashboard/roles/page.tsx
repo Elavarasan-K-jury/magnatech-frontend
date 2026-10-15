@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { getRoles, createRole, updateRole, deleteRole, toggleRoleStatus, getDepartments, getModulesWithActions } from '@/lib/api'
+import { getRoles, createRole, updateRole, deleteRole, toggleRoleStatus, getDepartmentOptions, getModulesWithActions } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Role, Permission } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
@@ -176,7 +176,7 @@ export default function RolesPage() {
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    getDepartments().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
+    getDepartmentOptions().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
   }, [])
 
   const [modGroups, setModGroups] = useState<{ module: string; permissions: Permission[] }[]>([])

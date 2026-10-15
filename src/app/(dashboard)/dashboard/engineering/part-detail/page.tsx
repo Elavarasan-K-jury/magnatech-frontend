@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { toast } from '@/components/ui/Toast'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, Printer } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -38,6 +39,7 @@ const emptyForm: FormData = {
 }
 
 export default function PartDetailPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { parts, addPart, updatePart, deletePart, fetchParts } = useEngineeringStore()
   const [companyData, setCompanyData] = useState<any>(null)
@@ -294,7 +296,9 @@ export default function PartDetailPage() {
             <div><h1 className="text-lg font-bold text-text-primary">{getName('raw_material')}</h1><p className="text-sm text-text-muted mt-0.5">Raw material master data</p></div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export PDF</Button>
-              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              {can('ENGINEERING_PART_CREATE') && (
+                <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -341,8 +345,12 @@ export default function PartDetailPage() {
                       <td className="px-3 py-2 text-right">
                          <div className="flex items-center justify-end gap-1">
                            <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={() => del.openDeleteModal(item.id, item.partNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {can('ENGINEERING_PART_EDIT') && (
+                              <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                             {can('ENGINEERING_PART_DELETE') && (
+                               <button onClick={() => del.openDeleteModal(item.id, item.partNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                             )}
                          </div>
                        </td>
                      </tr>

@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
+import { useAuthStore } from '@/store/authStore'
 import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
@@ -40,6 +41,7 @@ const fmtDate = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateS
 const fmtTime = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '')
 
 export default function ToolPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { tools, addTool, updateTool, deleteTool, fetchTools } = useProductionStore()
   useEffect(() => { fetchTools() }, [])
@@ -212,7 +214,9 @@ export default function ToolPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('tools')}</h1><p className="text-sm text-text-muted mt-0.5">Cutting tool master - part number, holder, life, and images</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('PRODUCTION_TOOL_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -266,8 +270,12 @@ export default function ToolPage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {can('PRODUCTION_TOOL_EDIT') && (
+                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('PRODUCTION_TOOL_DELETE') && (
+                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

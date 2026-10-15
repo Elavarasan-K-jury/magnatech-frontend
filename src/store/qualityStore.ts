@@ -105,20 +105,16 @@ export const useQualityStore = create<QualityStore>((set) => ({
   loading: false,
 
   fetchQualityPlans: async (params) => {
-    const res = await api.getQualityPlans(params)
-    set({ qualityPlans: res.data as QualityPlan[] })
+    set({ qualityPlans: (await api.withPickerFallback(api.getQualityPlans(params), api.getQualityPlanOptions as unknown as () => Promise<QualityPlan[]>)) as QualityPlan[] })
   },
   fetchIncomingInspections: async (params) => {
-    const res = await api.getIncomingInspections(params)
-    set({ incomingInspections: res.data as IncomingInspection[] })
+    set({ incomingInspections: (await api.withPickerFallback(api.getIncomingInspections(params), api.getIncomingInspectionOptions)) as IncomingInspection[] })
   },
   fetchInprocessInspections: async (params) => {
-    const res = await api.getInprocessInspections(params)
-    set({ inprocessInspections: res.data as InprocessInspection[] })
+    set({ inprocessInspections: (await api.withPickerFallback(api.getInprocessInspections(params), api.getInprocessInspectionOptions as unknown as () => Promise<InprocessInspection[]>)) as InprocessInspection[] })
   },
   fetchFinalInspections: async (params) => {
-    const res = await api.getFinalInspections(params)
-    set({ finalInspections: res.data as FinalInspection[] })
+    set({ finalInspections: (await api.withPickerFallback(api.getFinalInspections(params), api.getFinalInspectionOptions)) as FinalInspection[] })
   },
   fetchFaiReports: async (params) => {
     const res = await api.getFaiReports(params)
@@ -129,8 +125,7 @@ export const useQualityStore = create<QualityStore>((set) => ({
     set({ dimensionReports: res.data as DimensionReport[], dimensionLines: [] })
   },
   fetchInstruments: async (params) => {
-    const res = await api.getInstruments(params)
-    set({ instruments: res.data as Instrument[] })
+    set({ instruments: (await api.withPickerFallback(api.getInstruments(params), api.getInstrumentOptions)) as Instrument[] })
   },
   fetchCalibrationPlans: async (params) => {
     const res = await api.getCalibrationPlans(params)

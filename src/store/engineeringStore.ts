@@ -56,28 +56,23 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   loading: false,
 
   fetchProducts: async (params) => {
-    const res = await api.getProducts(params)
-    set({ products: res.data as ProductDetail[] })
+    set({ products: await api.withPickerFallback(api.getProducts(params), api.getProductOptions as () => Promise<ProductDetail[]>) })
   },
   fetchParts: async (params) => {
-    const res = await api.getParts(params)
-    set({ parts: res.data as PartDetail[] })
+    set({ parts: (await api.withPickerFallback(api.getParts(params), api.getPartOptions)) as PartDetail[] })
   },
   fetchBoms: async (params) => {
-    const res = await api.getBoms(params)
-    set({ boms: res.data as BOM[] })
+    set({ boms: await api.withPickerFallback(api.getBoms(params), api.getBOMOptions as () => Promise<BOM[]>) })
   },
   fetchEcns: async (params) => {
     const res = await api.getEcns(params)
     set({ ecns: res.data as EngineeringChangeNote[] })
   },
   fetchProcessDetails: async (params) => {
-    const res = await api.getProcessDetails(params)
-    set({ processDetails: res.data as ProcessDetail[] })
+    set({ processDetails: await api.withPickerFallback(api.getProcessDetails(params), api.getProcessDetailOptions as () => Promise<ProcessDetail[]>) })
   },
   fetchProcessMachineMappings: async (params) => {
-    const res = await api.getProcessMachineMappings(params)
-    set({ processMachineMappings: res.data as ProcessMachineMapping[] })
+    set({ processMachineMappings: await api.withPickerFallback(api.getProcessMachineMappings(params), api.getProcessMachineMappingOptions as () => Promise<ProcessMachineMapping[]>) })
   },
 
   addProduct: async (data) => {

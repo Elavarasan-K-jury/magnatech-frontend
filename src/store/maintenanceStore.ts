@@ -39,20 +39,17 @@ export const useMaintenanceStore = create<MaintenanceStore>((set) => ({
   loading: false,
 
   fetchMachines: async (params) => {
-    const res = await api.getMachines(params)
-    set({ machines: res.data as MachineDetail[] })
+    set({ machines: (await api.withPickerFallback(api.getMachines(params), api.getMachineOptions as unknown as () => Promise<MachineDetail[]>)) as MachineDetail[] })
   },
   fetchPlannedMaintenances: async (params) => {
-    const res = await api.getPlannedMaintenances(params)
-    set({ plannedMaintenances: res.data as PlannedMaintenance[] })
+    set({ plannedMaintenances: (await api.withPickerFallback(api.getPlannedMaintenances(params), api.getPlannedMaintenanceOptions as unknown as () => Promise<PlannedMaintenance[]>)) as PlannedMaintenance[] })
   },
   fetchMaintenanceDetails: async (params) => {
     const res = await api.getMaintenanceDetails(params)
     set({ maintenanceDetails: res.data as MaintenanceDetail[] })
   },
   fetchSpares: async (params) => {
-    const res = await api.getSpares(params)
-    set({ spares: res.data as SparesManagement[] })
+    set({ spares: (await api.withPickerFallback(api.getSpares(params), api.getSpareOptions)) as SparesManagement[] })
   },
 
   addMachine: async (data) => {

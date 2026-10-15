@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
@@ -38,6 +39,7 @@ function todayStr() {
 }
 
 export default function WorkOrderPage() {
+  const can = useAuthStore((s) => s.can)
   const { workOrders, addWorkOrder, updateWorkOrder, deleteWorkOrder, customerOrders, fetchCustomerOrders, fetchWorkOrders } = useSalesStore()
   const { products, fetchProducts } = useEngineeringStore()
   useEffect(() => { fetchCustomerOrders(); fetchWorkOrders(); fetchProducts() }, [])
@@ -243,7 +245,9 @@ function openView(item: WorkOrder) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('work_order')}</h1><p className="text-sm text-text-muted mt-0.5">Work order records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('SALES_WORK_ORDER_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -289,8 +293,12 @@ function openView(item: WorkOrder) {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => del.openDeleteModal(item.id, item.workOrderBatchNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {can('SALES_WORK_ORDER_EDIT') && (
+                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('SALES_WORK_ORDER_DELETE') && (
+                            <button onClick={() => del.openDeleteModal(item.id, item.workOrderBatchNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

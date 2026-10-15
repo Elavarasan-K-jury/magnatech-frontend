@@ -8,6 +8,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
+import { useAuthStore } from '@/store/authStore'
 import { Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
 import { getPOTerms, createPOTerm, updatePOTerm } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -23,6 +24,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = { text: '', isDefault: false, isActive: true }
 
 export default function PurchaseOrderTermsPage() {
+  const can = useAuthStore((s) => s.can)
   const [terms, setTerms] = useState<POTerm[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -129,7 +131,9 @@ export default function PurchaseOrderTermsPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">Purchase Order Terms</h1><p className="text-sm text-text-muted mt-0.5">Master list of terms & conditions selectable on purchase orders</p></div>
+            {can('MATERIAL_PO_MANAGE') && (
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -164,15 +168,21 @@ export default function PurchaseOrderTermsPage() {
                         {item.isDefault ? <CheckCircle2 className="w-4 h-4 text-success inline" /> : <span className="text-text-muted">-</span>}
                       </td>
                       <td className="px-3 py-2 text-center">
+                        {can('MATERIAL_PO_MANAGE') && (
                         <button onClick={() => handleToggle(item)} className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive ? 'bg-success/10 text-success' : 'bg-muted/50 text-text-muted'}`}>
                           {item.isActive ? 'Active' : 'Inactive'}
                         </button>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {can('MATERIAL_PO_MANAGE') && (
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('MATERIAL_PO_MANAGE') && (
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

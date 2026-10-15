@@ -8,7 +8,9 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { getTrainingCategoryOptions, getTrainingItemOptions } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { Plus, Pencil, Trash2, GripVertical, X } from 'lucide-react'
 import { Pagination } from '@/components/ui/Pagination'
@@ -41,9 +43,16 @@ const statusOpts = [
 ]
 
 export default function TrainingPlansPage() {
-  const { categories, items, plans, fetchCategories, fetchItems, fetchPlans, addPlan, updatePlan, deletePlan } = useTrainingStore()
+  const can = useAuthStore((s) => s.can)
+  const { plans, fetchPlans, addPlan, updatePlan, deletePlan } = useTrainingStore()
   const { getName } = useFeatureNames()
-  useEffect(() => { fetchCategories(); fetchItems(); fetchPlans() }, [])
+  const [catOpts, setCatOpts] = useState<{ value: string; label: string }[]>([])
+  const [itemOpts, setItemOpts] = useState<{ value: string; label: string }[]>([])
+  useEffect(() => {
+    fetchPlans()
+    getTrainingCategoryOptions().then((cs) => setCatOpts(cs.map((c) => ({ value: c.id, label: c.name })))).catch(() => setCatOpts([]))
+    getTrainingItemOptions().then((is) => setItemOpts(is.map((i) => ({ value: i.id, label: i.name })))).catch(() => setItemOpts([]))
+  }, [])
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
@@ -180,14 +189,13 @@ export default function TrainingPlansPage() {
     }
   }
 
-  const catOpts = categories.map((c) => ({ value: c.id, label: c.name }))
-  const itemOpts = items.map((i) => ({ value: i.id, label: i.name }))
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{getName('training_plans')}</h1>
+        {can('TRAINING_PLAN_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />Add Training Plan</Button>
+        )}
       </div>
 
       <Card>
@@ -223,8 +231,12 @@ export default function TrainingPlansPage() {
                   <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{plan.createdAt ? new Date(plan.createdAt).toLocaleDateString() : '-'}</td>
 <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      {can('TRAINING_PLAN_EDIT') && (
                       <Button variant="ghost" size="sm" onClick={() => openEdit(plan)}><Pencil className="w-4 h-4" /></Button>
+                      )}
+                      {can('TRAINING_PLAN_DELETE') && (
                       <Button variant="ghost" size="sm" onClick={() => setDeleteId(plan.id)}><Trash2 className="w-4 h-4 text-error" /></Button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { useAuthStore } from '@/store/authStore'
 import { api } from '@/lib/api'
 import {
   Shield, ShieldCheck, ShieldOff, Users, Plus, Trash2,
@@ -34,6 +35,8 @@ interface AuditLog {
 type Tab = 'users' | 'audit'
 
 export default function SecurityPage() {
+  const can = useAuthStore((s) => s.can)
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const { getName } = useFeatureNames()
   const [users, setUsers] = useState<UserData[]>([])
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null)
@@ -273,6 +276,7 @@ export default function SecurityPage() {
                           </div>
                         </div>
                       </div>
+                      {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
                       <Button
                         variant={selectedUser.ipRestrictionEnabled ? 'danger' : 'primary'}
                         size="sm"
@@ -284,6 +288,7 @@ export default function SecurityPage() {
                           <><ShieldCheck className="w-4 h-4 mr-1.5" /> Enable</>
                         )}
                       </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -312,6 +317,7 @@ export default function SecurityPage() {
                           onChange={(e) => setNewLabel(e.target.value)}
                         />
                       </div>
+                      {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
                       <Button
                         variant="primary"
                         size="md"
@@ -321,6 +327,7 @@ export default function SecurityPage() {
                       >
                         Add
                       </Button>
+                      )}
                     </div>
                     <p className="text-xs text-text-muted/60 mt-2">
                       Supports IPv4, IPv6, CIDR notation (e.g. 10.0.0.0/8), and wildcards (e.g. 192.168.1.*)
@@ -363,6 +370,7 @@ export default function SecurityPage() {
                                 )}
                               </div>
                             </div>
+                            {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -371,6 +379,7 @@ export default function SecurityPage() {
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
+                            )}
                           </div>
                         ))}
                       </div>

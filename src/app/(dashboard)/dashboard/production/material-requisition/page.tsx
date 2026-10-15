@@ -13,9 +13,10 @@ import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch, getStockRegister } from '@/lib/api'
-import type { MaterialRequirement, RouteCard, BOM } from '@/types'
+import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch, getStockRegister, withPickerFallback, getMaterialRequirementOptions, getRouteCardOptions, getStockRegisterOptions } from '@/lib/api'
+import type { MaterialRequirement, RouteCard, BOM, StockRegister } from '@/types'
 
 interface BomRow {
   key: string
@@ -69,6 +70,7 @@ const fmtDate = (d?: string | null): string => {
 }
 
 export default function MaterialRequisitionPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const [items, setItems] = useState<MaterialRequirement[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
@@ -101,16 +103,16 @@ export default function MaterialRequisitionPage() {
   }
 
   useEffect(() => {
-    getMaterialRequirements()
-      .then((res) => setItems(res.data || []))
+    withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>)
+      .then((rows) => setItems(rows || []))
       .catch((err) => { toast.error('Failed to load material requisitions: ' + (err?.response?.data?.message || err?.message || 'Unknown error')); setItems([]) })
-    getRouteCards()
-      .then((res) => setRouteCards(res.data || []))
+    withPickerFallback(getRouteCards(), getRouteCardOptions as () => Promise<RouteCard[]>)
+      .then((rows) => setRouteCards(rows || []))
       .catch(() => setRouteCards([]))
-    getStockRegister({ limit: '1000' })
-      .then((res) => {
+    withPickerFallback(getStockRegister({ limit: '1000' }), getStockRegisterOptions as () => Promise<StockRegister[]>)
+      .then((rows) => {
         const m = new Map<string, number>()
-        for (const s of res.data || []) m.set(s.partNumber, Number(s.currentStock) || 0)
+        for (const s of rows || []) m.set(s.partNumber, Number(s.currentStock) || 0)
         setStockMap(m)
       })
       .catch(() => setStockMap(new Map()))
@@ -330,8 +332,7 @@ export default function MaterialRequisitionPage() {
     }))
     try {
       const created = await createMaterialRequirements(payload)
-      const res = await getMaterialRequirements()
-      setItems(res.data || [])
+      setItems(await withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>))
       setShowForm(false)
       setPreview(buildPreview(payload.map((p, i) => ({ ...(created[i] || {}), ...p })), true))
       toast.success('Material requisition created')
@@ -375,8 +376,7 @@ export default function MaterialRequisitionPage() {
             })
           : Promise.resolve(undefined)
       ))
-      const res = await getMaterialRequirements()
-      setItems(res.data)
+      setItems(await withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>))
       setShowForm(false)
       toast.success('Material requisition updated')
     } catch (err: any) {
@@ -500,7 +500,9 @@ export default function MaterialRequisitionPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('material_requisition')}</h1><p className="text-sm text-text-muted mt-0.5">Material required for production work orders</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('MATERIAL_REQUIREMENTS_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -557,8 +559,12 @@ export default function MaterialRequisitionPage() {
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={(e) => { e.stopPropagation(); openView(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {can('MATERIAL_REQUIREMENTS_CREATE') && (
+                              <button onClick={(e) => { e.stopPropagation(); openEdit(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                            {can('MATERIAL_REQUIREMENTS_CREATE') && (
+                              <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         </td>
                       </tr>

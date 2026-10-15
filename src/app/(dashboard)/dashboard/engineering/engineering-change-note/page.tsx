@@ -9,9 +9,10 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { getUsers } from '@/lib/api'
+import { getUserOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
@@ -50,14 +51,13 @@ const emptyForm: FormData = {
 let boxKey = 0
 
 export default function EngineeringChangeNotePage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, ecns, addECN, updateECN, deleteECN, fetchProducts, fetchEcns } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchEcns() }, [])
   const [users, setUsers] = useState<User[]>([])
   useEffect(() => {
-    getUsers({ isActive: 'true', limit: '500' })
-      .then((res) => { if (Array.isArray(res.data)) setUsers(res.data) })
-      .catch(() => {})
+    getUserOptions().then((u) => setUsers(u as unknown as User[])).catch(() => setUsers([]))
   }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
@@ -299,7 +299,9 @@ export default function EngineeringChangeNotePage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('ecn')}</h1><p className="text-sm text-text-muted mt-0.5">ECN records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('ENGINEERING_ECN_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -356,10 +358,12 @@ export default function EngineeringChangeNotePage() {
                         <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                            {item.approvalStatus !== 'Approved' && (
+                            {item.approvalStatus !== 'Approved' && can('ENGINEERING_ECN_EDIT') && (
                               <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
                             )}
-                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {can('ENGINEERING_ECN_DELETE') && (
+                              <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         </td>
                       </tr>

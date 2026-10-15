@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal'
 import { getStorageConfigs, createStorageConfig, toggleStorageConfig, deleteStorageConfig, testStorageConfig } from '@/lib/api'
 import { HardDrive, CheckCircle, XCircle, Loader2, Trash2, Power, PowerOff } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
+import { useAuthStore } from '@/store/authStore'
 
 const PROVIDERS = [
   {
@@ -53,6 +54,8 @@ const LABELS: Record<string, string> = { local: 'Local', s3: 'S3', gcs: 'GCS', r
 const FULL_LABELS: Record<string, string> = { local: 'Local Disk', s3: 'Amazon S3', gcs: 'Google Cloud Storage', r2: 'Cloudflare R2' }
 
 export default function StorageSettingsPage() {
+  const can = useAuthStore((s) => s.can)
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const [configs, setConfigs] = useState<{ id: string; provider: string; config: Record<string, string>; isActive: boolean; createdAt: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -232,9 +235,11 @@ export default function StorageSettingsPage() {
             <Button variant="secondary" loading={testing} onClick={handleTest}>
               Test Connection
             </Button>
+            {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
             <Button loading={saving} onClick={handleSave}>
               Save Configuration
             </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -261,6 +266,7 @@ export default function StorageSettingsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
                     <button
                       onClick={() => handleToggle(item.id)}
                       className={`p-1.5 rounded-lg transition-colors ${
@@ -272,6 +278,8 @@ export default function StorageSettingsPage() {
                     >
                       {item.isActive ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
                     </button>
+                    )}
+                    {(isSuperAdmin() || can('SYSTEM_ADMIN')) && (
                     <button
                       onClick={() => setDeleteId(item.id)}
                       className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-error/10 transition-colors"
@@ -279,6 +287,7 @@ export default function StorageSettingsPage() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                    )}
                   </div>
                 </div>
               ))}

@@ -8,11 +8,12 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Plus, Pencil, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { Pagination } from '@/components/ui/Pagination'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
-import { getUsers } from '@/lib/api'
+import { getUserOptions, getTrainingItemOptions, getTrainingPlanOptions } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -62,15 +63,19 @@ function progressColor(pct: number): string {
 }
 
 export default function TrainingAssignmentsPage() {
-  const { plans, items, assignments, fetchPlans, fetchItems, fetchAssignments, addAssignment, updateAssignment, deleteAssignment, fetchStats, stats } = useTrainingStore()
+  const can = useAuthStore((s) => s.can)
+  const { assignments, fetchAssignments, addAssignment, updateAssignment, deleteAssignment, fetchStats, stats } = useTrainingStore()
   const { getName } = useFeatureNames()
   const [userOpts, setUserOpts] = useState<{ value: string; label: string; meta: any }[]>([])
+  const [planOpts, setPlanOpts] = useState<{ value: string; label: string }[]>([])
+  const [itemOpts, setItemOpts] = useState<{ value: string; label: string }[]>([])
   useEffect(() => {
-    fetchPlans(); fetchItems(); fetchAssignments(); fetchStats()
+    fetchAssignments(); fetchStats()
+    getTrainingPlanOptions().then((ps) => setPlanOpts(ps.map((p) => ({ value: p.id, label: `${p.planId} - ${p.name}` })))).catch(() => setPlanOpts([]))
+    getTrainingItemOptions().then((is) => setItemOpts(is.map((i) => ({ value: i.id, label: i.name })))).catch(() => setItemOpts([]))
     ;(async () => {
       try {
-        const res = await getUsers({ isActive: 'true', limit: '500' } as any)
-        const list = Array.isArray(res) ? res : (res as any)?.data || []
+        const list = await getUserOptions()
         setUserOpts(list.map((u: any) => {
           const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email
           const dept = u.department?.name || ''
@@ -218,14 +223,13 @@ export default function TrainingAssignmentsPage() {
     setDeleteId(null)
   }
 
-  const planOpts = plans.filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: `${p.planId} - ${p.name}` }))
-  const itemOpts = items.filter((i) => i.status === 'active').map((i) => ({ value: i.id, label: i.name }))
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{getName('training_assignments')}</h1>
+        {can('TRAINING_ASSIGNMENT_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />Assign Training</Button>
+        )}
       </div>
 
       {/* Summary Cards */}
@@ -300,8 +304,12 @@ export default function TrainingAssignmentsPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {can('TRAINING_ASSIGNMENT_EDIT') && (
                           <Button variant="ghost" size="sm" onClick={() => openEdit(a)}><Pencil className="w-4 h-4" /></Button>
+                          )}
+                          {can('TRAINING_ASSIGNMENT_DELETE') && (
                           <Button variant="ghost" size="sm" onClick={() => setDeleteId(a.id)}><Trash2 className="w-4 h-4 text-error" /></Button>
+                          )}
                         </div>
                       </td>
                     </tr>

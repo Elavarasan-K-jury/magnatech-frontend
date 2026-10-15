@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -11,6 +11,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
 import { getFGCredits, updateFGCredit, getCompany } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle, Printer, Minus } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
@@ -360,6 +361,7 @@ function addressHtml(title: string, o: Record<string, string>) {
 }
 
 export default function SaleInvoicePage() {
+  const can = useAuthStore((s) => s.can)
   const { saleInvoices, addSaleInvoice, updateSaleInvoice, deleteSaleInvoice, customers, customerOrders, fetchCustomers, fetchCustomerOrders, fetchSaleInvoices } = useSalesStore()
   useEffect(() => { fetchCustomers(); fetchSaleInvoices() }, [])
   const [search, setSearch] = useState('')
@@ -379,9 +381,28 @@ export default function SaleInvoicePage() {
   const [company, setCompany] = useState<Company | null>(null)
 
   useEffect(() => {
-    fetchCustomers(); fetchCustomerOrders({ limit: '500' }); fetchSaleInvoices()
+    fetchCustomerOrders({ limit: '500' })
     getFGCredits({ limit: '500' }).then((r) => setFgCredits(r.data || [])).catch(() => {})
     getCompany().then(setCompany).catch(() => {})
+  }, [])
+
+  const deepLinkedFgRef = useRef(false)
+  useEffect(() => {
+    if (deepLinkedFgRef.current) return
+    const fgId = new URLSearchParams(window.location.search).get('fgCredit')
+    if (!fgId) return
+    ;(async () => {
+      try {
+        const [r] = await Promise.all([getFGCredits({ limit: '500' }), fetchCustomers()])
+        const list = r.data || []
+        setFgCredits(list)
+        const credit = list.find((c) => c.id === fgId)
+        if (credit && !credit.invoiceId) {
+          deepLinkedFgRef.current = true
+          handleCreateFromFG(credit)
+        }
+      } catch {}
+    })()
   }, [])
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
@@ -475,7 +496,7 @@ export default function SaleInvoicePage() {
         toast.success('Invoice created')
       }
       if (pendingFgId && savedId) {
-        await updateFGCredit(pendingFgId, { invoiceId: savedId })
+        await updateFGCredit(pendingFgId, { invoiceId: savedId, status: 'Invoiced' })
         const r = await getFGCredits({ limit: '500' })
         setFgCredits(r.data || [])
         toast.success('FG Credit linked to invoice')
@@ -822,7 +843,7 @@ export default function SaleInvoicePage() {
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const unlinkedCredits = useMemo(
-    () => fgCredits.filter((fc) => !fc.invoiceId && fc.status !== 'Cancelled' && fc.quantityCredited > 0),
+    () => fgCredits.filter((fc) => !fc.invoiceId && fc.status === 'Verified' && fc.quantityCredited > 0),
     [fgCredits]
   )
 
@@ -837,7 +858,8 @@ export default function SaleInvoicePage() {
       partNumberName: credit.partNumberName || credit.partNumber || '',
       lines: [line],
     })
-    const c = customers.find((x) => x.customerName === (credit.customerName || ''))
+    const freshCustomers = useSalesStore.getState().customers
+    const c = freshCustomers.find((x) => x.customerName === (credit.customerName || ''))
     setForm((prev) => fillFromCustomer({ ...prev, customerName: credit.customerName || '' }, c))
     setErrors({})
     setEditId(null)
@@ -858,7 +880,9 @@ export default function SaleInvoicePage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('sale_invoice')}</h1><p className="text-sm text-text-muted mt-0.5">Commercial tax invoices with GST totals</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('SALES_SALE_INVOICE_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -881,7 +905,9 @@ export default function SaleInvoicePage() {
                 {unlinkedCredits.map((fc) => (
                   <div key={fc.id} className="flex items-center justify-between text-xs gap-2">
                     <span className="text-text-primary">{fc.fgCreditNo} — {fc.partNumberName || fc.partNumber} — {fc.quantityCredited} units — {fc.customerName || 'No customer'}</span>
-                    <Button size="sm" onClick={() => handleCreateFromFG(fc)}><CheckCircle className="w-3 h-3 mr-1" />Create Invoice</Button>
+                    {can('SALES_SALE_INVOICE_CREATE') && (
+                      <Button size="sm" onClick={() => handleCreateFromFG(fc)}><CheckCircle className="w-3 h-3 mr-1" />Create Invoice</Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -919,9 +945,13 @@ export default function SaleInvoicePage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                          {can('SALES_SALE_INVOICE_EDIT') && (
+                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
                           <button onClick={() => handlePrint(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Print"><Printer className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {can('SALES_SALE_INVOICE_DELETE') && (
+                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

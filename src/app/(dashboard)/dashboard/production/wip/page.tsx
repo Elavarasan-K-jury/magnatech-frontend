@@ -6,7 +6,7 @@ import { Select } from '@/components/ui/Select'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useProductionStore } from '@/store/productionStore'
-import { getRouteCards, getProductionBatches, getMaterialRequirements, getMaterialIssues, getMaterialReturns, getStockRegister } from '@/lib/api'
+import { getRouteCards, getProductionBatches, getMaterialRequirements, getMaterialIssues, getMaterialReturns, getStockRegister, withPickerFallback, getRouteCardOptions, getProductionBatchOptions, getMaterialRequirementOptions, getStockRegisterOptions } from '@/lib/api'
 import { AlertTriangle, CheckCircle2, ChevronDown, Package, Factory, Layers, Clock } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -52,12 +52,12 @@ export default function WIPPage() {
 
   useEffect(() => {
     Promise.all([
-      getRouteCards({ limit: '500' }).then((r) => setRouteCards(r.data)),
-      getProductionBatches({ limit: '500' }).then((r) => setBatches(r.data)),
-      getMaterialRequirements({ limit: '500' }).then((r) => setMaterialReqs(r.data)),
+      withPickerFallback(getRouteCards({ limit: '500' }), getRouteCardOptions as unknown as () => Promise<RouteCard[]>).then((rows) => setRouteCards(rows)),
+      withPickerFallback(getProductionBatches({ limit: '500' }), getProductionBatchOptions as unknown as () => Promise<ProductionBatch[]>).then((rows) => setBatches(rows)),
+      withPickerFallback(getMaterialRequirements({ limit: '500' }), getMaterialRequirementOptions as unknown as () => Promise<MaterialRequirement[]>).then((rows) => setMaterialReqs(rows)),
       getMaterialIssues({ limit: '1000' }).then((r) => setMaterialIssues(r.data)),
       getMaterialReturns({ limit: '1000' }).then((r) => setMaterialReturns(r.data)),
-      getStockRegister({ limit: '1000' }).then((r) => setStockRegister(r.data)),
+      withPickerFallback(getStockRegister({ limit: '1000' }), getStockRegisterOptions as unknown as () => Promise<StockRegister[]>).then((rows) => setStockRegister(rows)),
       fetchLogEntries(),
     ]).finally(() => setLoading(false))
   }, [])

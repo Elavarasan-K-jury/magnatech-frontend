@@ -9,6 +9,7 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { uploadFile } from '@/lib/api'
@@ -46,6 +47,7 @@ const approvalStatusOpts = [
 ]
 
 export default function ProductDetailPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, addProduct, updateProduct, activateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
   const { quotations, fetchQuotations } = useSalesStore()
@@ -152,6 +154,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     const e: Errors = {}
     if (!form.productNo.trim()) e.productNo = 'Product No is required'
     if (!form.name.trim()) e.name = 'Name is required'
+    if (isAddRevision && !form.revision.trim()) e.revision = 'Revision is required for a new revision'
     return e
   }
 
@@ -165,9 +168,19 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     setShowForm(true)
   }
 
+  function nextRevision(rev: string | null | undefined): string {
+    const r = (rev || '').trim()
+    if (!r) return 'A'
+    const letter = r.match(/^[A-Za-z]$/)
+    if (letter) return r.toUpperCase() === 'Z' ? 'AA' : String.fromCharCode(r.toUpperCase().charCodeAt(0) + 1)
+    const numbered = r.match(/^(.*?)(\d+)$/)
+    if (numbered) return numbered[1] + String(parseInt(numbered[2], 10) + 1).padStart(numbered[2].length, '0')
+    return ''
+  }
+
   function openAddRevision(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, name: item.name, revision: '',
+      productNo: item.productNo, name: item.name, revision: nextRevision(item.revision),
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
@@ -358,7 +371,8 @@ function openView(item: ProductDetail) {
       } else {
         await addProduct({ ...payload, status: 'Active' })
       }
-      toast.success(editId ? 'Product updated' : 'Product created')
+      await fetchProducts()
+      toast.success(editId ? 'Product updated' : isAddRevision ? `Revision ${payload.revision || '-'} created — previous revision closed` : 'Product created')
       setShowForm(false)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save product')
@@ -410,7 +424,9 @@ function openView(item: ProductDetail) {
             <div><h1 className="text-lg font-bold text-text-primary">{getName('product_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Product master data</p></div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export PDF</Button>
-              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              {can('ENGINEERING_PRODUCT_CREATE') && (
+                <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -508,9 +524,11 @@ function openView(item: ProductDetail) {
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${hasActive ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>{hasActive ? 'Active' : 'Inactive'}</span>
                           </td>
                           <td className="px-3 py-2 text-right">
-                            <button onClick={(e) => { e.stopPropagation(); openAddRevision(group.items[0]) }} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-primary bg-primary/10 rounded-lg hover:bg-primary/20 transition-colors">
-                              <Pencil className="w-3 h-3" />Update Revision
-                            </button>
+                            {can('ENGINEERING_PRODUCT_EDIT') && (
+                              <button onClick={(e) => { e.stopPropagation(); openAddRevision(group.items[0]) }} className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-primary bg-primary/10 rounded-lg hover:bg-primary/20 transition-colors">
+                                <Pencil className="w-3 h-3" />Update Revision
+                              </button>
+                            )}
                           </td>
                         </tr>
                         {open && (
@@ -558,11 +576,15 @@ function openView(item: ProductDetail) {
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                                          {can('ENGINEERING_PRODUCT_EDIT') && (
+                                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
+                                          )}
                                           {item.status === 'Inactive' && (
                                             <button onClick={() => handleActivate(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Activate this revision (current active revision will be set inactive)"><RotateCcw className="w-3.5 h-3.5" /></button>
                                           )}
-                                          <button onClick={() => del.openDeleteModal(item.id, item.productNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          {can('ENGINEERING_PRODUCT_DELETE') && (
+                                            <button onClick={() => del.openDeleteModal(item.id, item.productNo)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>
@@ -598,7 +620,7 @@ function openView(item: ProductDetail) {
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="productNo" label="Product No *" placeholder="e.g. PRD-001" value={form.productNo} onChange={(e) => setVal('productNo', e.target.value)} error={errors.productNo} disabled={isAddRevision || mode === 'view'} />
           <Input id="name" label="Name *" placeholder="e.g. Brake Assembly" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} disabled={isAddRevision || mode === 'view'} />
-          <Input id="revision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
+          <Input id="revision" label={isAddRevision ? 'New Revision *' : 'Revision'} placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} error={errors.revision} />
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Input id="drawingNo" label="Drawing No" placeholder="e.g. DWG-001" value={form.drawingNo} onChange={(e) => setVal('drawingNo', e.target.value)} />

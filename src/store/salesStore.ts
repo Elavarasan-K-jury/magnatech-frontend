@@ -46,24 +46,19 @@ export const useSalesStore = create<SalesStore>((set) => ({
   loading: false,
 
   fetchCustomers: async (params) => {
-    const res = await api.getSalesCustomers(params)
-    set({ customers: res.data as SalesCustomer[] })
+    set({ customers: (await api.withPickerFallback(api.getSalesCustomers(params), api.getSalesCustomerOptions)) as SalesCustomer[] })
   },
   fetchQuotations: async (params) => {
-    const res = await api.getQuotations(params)
-    set({ quotations: res.data as Quotation[] })
+    set({ quotations: await api.withPickerFallback(api.getQuotations(params), api.getQuotationOptions as () => Promise<Quotation[]>) })
   },
   fetchCustomerOrders: async (params) => {
-    const res = await api.getCustomerOrders(params)
-    set({ customerOrders: res.data as CustomerOrder[] })
+    set({ customerOrders: await api.withPickerFallback(api.getCustomerOrders(params), api.getCustomerOrderOptions as () => Promise<CustomerOrder[]>) })
   },
   fetchWorkOrders: async (params) => {
-    const res = await api.getWorkOrders(params)
-    set({ workOrders: res.data as WorkOrder[] })
+    set({ workOrders: await api.withPickerFallback(api.getWorkOrders(params), api.getWorkOrderOptions as () => Promise<WorkOrder[]>) })
   },
   fetchSaleInvoices: async (params) => {
-    const res = await api.getSaleInvoices(params)
-    set({ saleInvoices: res.data as SaleInvoice[] })
+    set({ saleInvoices: await api.withPickerFallback(api.getSaleInvoices(params), api.getSaleInvoiceOptions as () => Promise<SaleInvoice[]>) })
   },
 
   addCustomer: async (data) => {

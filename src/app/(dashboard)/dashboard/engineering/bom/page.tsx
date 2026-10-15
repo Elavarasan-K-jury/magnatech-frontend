@@ -9,6 +9,7 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
@@ -28,6 +29,8 @@ interface BomLine {
   revision: string
   quantityRequired: number | null
   unit: string
+  make: string
+  manufacturingNo: string
 }
 
 interface FormData {
@@ -42,10 +45,19 @@ type Errors = Record<string, string>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
+const toQty = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const n = typeof v === 'number' ? v : parseFloat(String(v))
+  return Number.isFinite(n) ? n : null
+}
+
+const fmtList = (v: unknown): string =>
+  Array.isArray(v) ? v.filter(Boolean).join(', ') : typeof v === 'string' ? v : ''
+
 const emptyLine = (): BomLine => ({
   key: genKey(),
   componentPartId: '', componentPartNo: '', componentPartName: '',
-  revision: '', quantityRequired: null, unit: '',
+  revision: '', quantityRequired: null, unit: '', make: '', manufacturingNo: '',
 })
 
 const emptyForm = (): FormData => ({
@@ -63,11 +75,12 @@ const units = [
 ]
 
 export default function BOMPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, parts, boms, addBOM, updateBOM, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
   const [companyData, setCompanyData] = useState<any>(null)
   useEffect(() => {
-    fetchProducts(); fetchParts(); fetchBoms()
+    fetchProducts({ limit: '200' }); fetchParts({ limit: '200' }); fetchBoms()
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
 
@@ -87,12 +100,28 @@ export default function BOMPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
-  const productOpts = useMemo(
-    () => products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` })),
-    [products]
-  )
+  const productOpts = useMemo(() => {
+    const opts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+    if (form.productPartId && !opts.some((o) => o.value === form.productPartId)) {
+      const p = products.find((x) => x.id === form.productPartId)
+      opts.push({ value: form.productPartId, label: p ? `${p.productNo} - ${p.name}` : (form.productPartNo || form.productPartId) })
+    }
+    return opts
+  }, [products, form.productPartId, form.productPartNo])
 
-  const partOpts = useMemo(() => parts.map((p) => ({ value: p.id, label: `${p.partNo} - ${p.name}` })), [parts])
+  const partOpts = useMemo(() => {
+    const opts = parts.map((p) => ({ value: p.id, label: `${p.partNo} - ${p.name}` }))
+    for (const line of form.lines) {
+      if (line.componentPartId && !opts.some((o) => o.value === line.componentPartId)) {
+        const p = parts.find((x) => x.id === line.componentPartId)
+        const label = p
+          ? `${p.partNo} - ${p.name}`
+          : `${line.componentPartNo || ''}${line.componentPartName ? ` - ${line.componentPartName}` : ''}`.trim() || line.componentPartId
+        opts.push({ value: line.componentPartId, label })
+      }
+    }
+    return opts
+  }, [parts, form.lines])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -151,6 +180,7 @@ export default function BOMPage() {
   }
 
   function fillForm(item: BOM) {
+    const part = parts.find((x) => x.id === item.componentPartId)
     setForm({
       productPartId: item.productPartId, productPartNo: item.productPartNo || '',
       productPartType: item.productPartType || 'product',
@@ -161,8 +191,10 @@ export default function BOMPage() {
         componentPartNo: item.componentPartNo || '',
         componentPartName: item.componentPartName || '',
         revision: item.componentRevision || '',
-        quantityRequired: item.quantityRequired,
+        quantityRequired: toQty(item.quantityRequired),
         unit: item.unit || '',
+        make: fmtList(part?.make),
+        manufacturingNo: fmtList(part?.manufacturingNo),
       }],
     })
     setErrors({})
@@ -182,15 +214,20 @@ export default function BOMPage() {
       productPartId: first.productPartId, productPartNo: first.productPartNo || '',
       productPartType: first.productPartType || 'product',
       revision: first.revision || '',
-      lines: items.map((b) => ({
-        id: b.id, key: b.id,
-        componentPartId: b.componentPartId,
-        componentPartNo: b.componentPartNo || '',
-        componentPartName: b.componentPartName || '',
-        revision: b.componentRevision || '',
-        quantityRequired: b.quantityRequired,
-        unit: b.unit || '',
-      })),
+      lines: items.map((b) => {
+        const part = parts.find((x) => x.id === b.componentPartId)
+        return {
+          id: b.id, key: b.id,
+          componentPartId: b.componentPartId,
+          componentPartNo: b.componentPartNo || '',
+          componentPartName: b.componentPartName || '',
+          revision: b.componentRevision || '',
+          quantityRequired: toQty(b.quantityRequired),
+          unit: b.unit || '',
+          make: fmtList(part?.make),
+          manufacturingNo: fmtList(part?.manufacturingNo),
+        }
+      }),
     })
     setGroupEditIds(items.map((b) => b.id))
     setErrors({})
@@ -220,7 +257,7 @@ export default function BOMPage() {
             <td class="px-3 py-2 font-medium text-gray-900">${item.componentPartNo || '-'}</td>
             <td class="px-3 py-2 text-gray-700">${item.componentPartName || ''}</td>
             <td class="px-3 py-2 text-gray-700">${item.componentRevision || '-'}</td>
-            <td class="px-3 py-2 text-gray-700">${item.quantityRequired}</td>
+            <td class="px-3 py-2 text-gray-700">${item.quantityRequired === null || item.quantityRequired === undefined ? '-' : Number(item.quantityRequired)}</td>
             <td class="px-3 py-2 text-gray-700">${item.unit || '-'}</td>
             <td class="px-3 py-2 text-gray-500 whitespace-nowrap">${fmtDate(item.createdAt)}</td>
           </tr>
@@ -301,7 +338,7 @@ export default function BOMPage() {
           componentPartId: line.componentPartId,
           componentPartNo: line.componentPartNo,
           componentPartName: line.componentPartName,
-          quantityRequired: line.quantityRequired,
+          quantityRequired: Number(line.quantityRequired),
           unit: line.unit || null,
           revision: form.revision || null,
           componentRevision: line.revision || null,
@@ -374,6 +411,8 @@ export default function BOMPage() {
               componentPartNo: p ? p.partNo : '',
               componentPartName: p ? p.name : '',
               revision: p && p.revision ? p.revision : '',
+              make: fmtList(p?.make),
+              manufacturingNo: fmtList(p?.manufacturingNo),
             }
           : l
       ),
@@ -392,7 +431,9 @@ export default function BOMPage() {
             <div><h1 className="text-lg font-bold text-text-primary">{getName('bom')}</h1><p className="text-sm text-text-muted mt-0.5">Raw materials required per product</p></div>
             <div className="flex items-center gap-2">
               <Button variant="secondary" size="sm" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />Export PDF</Button>
-              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              {can('ENGINEERING_BOM_CREATE') && (
+                <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -436,7 +477,9 @@ export default function BOMPage() {
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{group.items.length} raw material{group.items.length > 1 ? 's' : ''}</span>
                           </td>
                           <td className="px-3 py-2 text-right">
-                            <button onClick={(e) => { e.stopPropagation(); openEditGroup(group.items) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit all raw materials for this product"><Pencil className="w-3.5 h-3.5" /></button>
+                            {can('ENGINEERING_BOM_EDIT') && (
+                              <button onClick={(e) => { e.stopPropagation(); openEditGroup(group.items) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit all raw materials for this product"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
                           </td>
                         </tr>
                         {open && (
@@ -457,15 +500,19 @@ export default function BOMPage() {
                                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">{item.componentPartNo || '-'}<span className="block text-[10px] text-text-muted">{item.componentPartName || ''}</span></td>
                                       <td className="px-3 py-2 text-text-muted">{item.componentRevision || '-'}</td>
-                                       <td className="px-3 py-2 text-text-muted">{item.quantityRequired}</td>
+                                       <td className="px-3 py-2 text-text-muted">{toQty(item.quantityRequired) ?? '-'}</td>
                                        <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '-'}</td>
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          {can('ENGINEERING_BOM_EDIT') && (
+                                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          )}
+                                          {can('ENGINEERING_BOM_DELETE') && (
+                                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>
@@ -547,6 +594,8 @@ export default function BOMPage() {
                     </div>
                     <Input id={`line-desc-${line.key}`} label="Description" placeholder="Auto-fetched from raw material" value={line.componentPartName} disabled />
                     <Input id={`line-rev-${line.key}`} label="Revision" placeholder="Auto-fetched from raw material" value={line.revision} disabled />
+                    <Input id={`line-make-${line.key}`} label="Make" placeholder="Auto-fetched from raw material" value={line.make} disabled />
+                    <Input id={`line-mfgno-${line.key}`} label="Manufacturing No" placeholder="Auto-fetched from raw material" value={line.manufacturingNo} disabled />
                     <Input id={`line-qty-${line.key}`} label="Quantity for Assembly *" type="number" placeholder="e.g. 4" value={line.quantityRequired ?? ''} onChange={(e) => updateLine(line.key, 'quantityRequired', e.target.value ? parseFloat(e.target.value) : null)} />
                     <Select id={`line-unit-${line.key}`} label="Unit" options={units} placeholder="Select unit..." value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
                   </div>

@@ -183,6 +183,25 @@ export async function getRoles() {
   return data.data as import('@/types').Role[]
 }
 
+/* Lightweight permission-free pickers (any authenticated user) */
+export async function getRoleOptions() {
+  const { data } = await api.get('/auth/roles/options')
+  return data.data as { id: string; name: string; slug: string }[]
+}
+
+export async function getUserOptions() {
+  const { data } = await api.get('/auth/users/options')
+  return data.data as {
+    id: string; firstName: string; lastName: string; email: string; employeeCode: string | null; level?: string | null
+    role?: { name: string } | null; department?: { name: string } | null
+  }[]
+}
+
+export async function getDepartmentOptions() {
+  const { data } = await api.get('/auth/departments/options')
+  return data.data as { id: string; name: string; slug: string }[]
+}
+
 export async function getRole(id: string) {
   const { data } = await api.get(`/auth/roles/${id}`)
   return data.data as import('@/types').Role
@@ -1958,6 +1977,11 @@ export async function getTrainingCategories(params?: Record<string, string>) {
   return data as ApiResponse<TrainingCategory[]>
 }
 
+export async function getTrainingCategoryOptions() {
+  const { data } = await api.get('/training/categories/options')
+  return data.data as { id: string; name: string }[]
+}
+
 export async function createTrainingCategory(payload: Partial<TrainingCategory>) {
   const { data } = await api.post('/training/categories', payload)
   return data.data as TrainingCategory
@@ -1977,6 +2001,16 @@ export async function deleteTrainingCategory(id: string) {
 export async function getTrainingItems(params?: Record<string, string>) {
   const { data } = await api.get('/training/items', { params })
   return data as ApiResponse<TrainingItem[]>
+}
+
+export async function getTrainingItemOptions() {
+  const { data } = await api.get('/training/items/options')
+  return data.data as { id: string; itemId: string; name: string }[]
+}
+
+export async function getTrainingPlanOptions() {
+  const { data } = await api.get('/training/plans/options')
+  return data.data as { id: string; planId: string; name: string }[]
 }
 
 export async function getTrainingItem(id: string) {
@@ -2290,6 +2324,246 @@ export async function deleteSkillMatrixField(id: string) {
 export async function checkDependencies(service: string, model: string, id: string) {
   const { data } = await api.get(`/${service}/check-dependencies/${model}/${id}`)
   return data.data as { dependencies: Array<{ model: string; count: number; description: string }> }
+}
+
+/* ---------------------------------------------------------------------------
+ * Picker fallback helper — store fetchers call the permissioned list endpoint;
+ * on 403 (user lacks *_VIEW but may hold only create/edit on the consuming
+ * form) they transparently fall back to the authenticate-only /options
+ * endpoint so dependent dropdowns still populate. Admin users (full perms)
+ * always take the full-data path.
+ * ------------------------------------------------------------------------ */
+export async function withPickerFallback<T>(
+  full: Promise<{ data?: T[] | null }>,
+  options: () => Promise<T[]>,
+): Promise<T[]> {
+  try {
+    const res = await full
+    return Array.isArray(res?.data) ? (res.data as T[]) : []
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 403) {
+      return options()
+    }
+    throw err
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Permission-free picker endpoints (any authenticated user; minimal fields).
+ * ------------------------------------------------------------------------ */
+
+/* Sales */
+export async function getSalesCustomerOptions() {
+  const { data } = await api.get('/sales/customers/options')
+  return data.data as { id: string; customerId: string; customerName: string }[]
+}
+
+export async function getQuotationOptions() {
+  const { data } = await api.get('/sales/quotations/options')
+  return data.data as {
+    id: string; quotationReference: string; customerName: string
+    lines?: { id: string; productNoName?: string; revision?: string }[]
+  }[]
+}
+
+export async function getCustomerOrderOptions() {
+  const { data } = await api.get('/sales/customer-orders/options')
+  return data.data as {
+    id: string; orderNumber: string; customerName: string; partNumberName?: string
+    lines?: { id: string; productNoName?: string; quantity?: number; revision?: string }[]
+  }[]
+}
+
+export async function getWorkOrderOptions() {
+  const { data } = await api.get('/sales/work-orders/options')
+  return data.data as {
+    id: string; workOrderBatchNumber?: string; customerOrderNumber?: string
+    partNumberName?: string; revision?: string; quantity?: number
+  }[]
+}
+
+export async function getSaleInvoiceOptions() {
+  const { data } = await api.get('/sales/sale-invoices/options')
+  return data.data as { id: string; invoiceNumber: string; customerName: string; status?: string }[]
+}
+
+/* Engineering */
+export async function getProductOptions() {
+  const { data } = await api.get('/engineering/products/options')
+  return data.data as {
+    id: string; productNo: string; name: string; status?: string; approvalStatus?: string; revision?: string
+  }[]
+}
+
+export async function getPartOptions() {
+  const { data } = await api.get('/engineering/parts/options')
+  return data.data as {
+    id: string; partNo: string; name: string; revision?: string | null
+    make?: string[] | null; manufacturingNo?: string[] | null
+  }[]
+}
+
+export async function getProcessDetailOptions() {
+  const { data } = await api.get('/engineering/process-details/options')
+  return data.data as {
+    id: string; productId?: string; operationDetail?: string; machine?: string; description?: string
+  }[]
+}
+
+export async function getProcessMachineMappingOptions() {
+  const { data } = await api.get('/engineering/process-machine-mappings/options')
+  return data.data as {
+    id: string; productId?: string; operationDetail?: string; machineId?: string; machineName?: string
+  }[]
+}
+
+export async function getBOMOptions() {
+  const { data } = await api.get('/engineering/boms/options')
+  return data.data as {
+    id: string; productPartNo?: string; componentPartNo?: string; componentPartName?: string
+    quantityRequired?: number; unit?: string
+  }[]
+}
+
+/* Material */
+export async function getVendorOptions() {
+  const { data } = await api.get('/materials/vendors/options')
+  return data.data as { id: string; name: string }[]
+}
+
+export async function getPurchaseOrderOptions() {
+  const { data } = await api.get('/materials/purchase-orders/options')
+  return data.data as {
+    id: string; poNumber: string; status?: string; supplierId?: string; supplierReference?: string
+    supplier?: { id: string; name: string; code?: string }
+    lines?: { id: string; partNumber?: string; description?: string; quantity?: number }[]
+  }[]
+}
+
+export async function getPOTermOptions() {
+  const { data } = await api.get('/materials/po-terms/options')
+  return data.data as { id: string; text?: string }[]
+}
+
+export async function getStockRegisterOptions() {
+  const { data } = await api.get('/materials/stock-register/options')
+  return data.data as { id: string; partNumber?: string; locationBin?: string; currentStock?: number }[]
+}
+
+export async function getLocationOptions() {
+  const { data } = await api.get('/materials/locations/options')
+  return data.data as { id: string; name?: string; code?: string }[]
+}
+
+export async function getMaterialRequirementOptions() {
+  const { data } = await api.get('/materials/material-requirements/options')
+  return data.data as {
+    id: string; mrNumber?: string; componentPartNo?: string; quantityRequired?: number
+  }[]
+}
+
+export async function getPurchaseInwardOptions() {
+  const { data } = await api.get('/materials/purchase-inward/options')
+  return data.data as {
+    id: string; orderNumber?: string; status?: string; supplierId?: string; supplierName?: string
+    lines?: {
+      id: string; partNumber?: string; quantityOrdered?: number; quantityReceived?: number; inspectionStatus?: string
+    }[]
+  }[]
+}
+
+export async function getMaterialBatchOptions() {
+  const { data } = await api.get('/materials/batch-management/options')
+  return data.data as { id: string; batchNumber?: string }[]
+}
+
+/* Production */
+export async function getProductionBatchOptions() {
+  const { data } = await api.get('/production/batches/options')
+  return data.data as {
+    id: string; batchNumber?: string; productId?: string; productNo?: string
+    productName?: string; batchQuantity?: number
+  }[]
+}
+
+export async function getRouteCardOptions() {
+  const { data } = await api.get('/production/route-cards/options')
+  return data.data as {
+    id: string; routeCardNo?: string; partNumberName?: string; workOrderBatchNumber?: string
+    status?: string; lines?: { id: string }[]
+  }[]
+}
+
+export async function getToolOptions() {
+  const { data } = await api.get('/production/tools/options')
+  return data.data as { id: string; partNumber?: string; description?: string }[]
+}
+
+export async function getFixtureDetailOptions() {
+  const { data } = await api.get('/production/fixture-details/options')
+  return data.data as { id: string; fixtureId?: string; fixtureName?: string; linkedMachine?: string }[]
+}
+
+/* Maintenance */
+export async function getMachineOptions() {
+  const { data } = await api.get('/maintenance/machines/options')
+  return data.data as {
+    id: string; machineId?: string; machineName?: string; machineType?: string; makeModel?: string
+  }[]
+}
+
+export async function getSpareOptions() {
+  const { data } = await api.get('/maintenance/spares/options')
+  return data.data as { id: string; sparePartId?: string; sparePartName?: string }[]
+}
+
+export async function getPlannedMaintenanceOptions() {
+  const { data } = await api.get('/maintenance/planned-maintenances/options')
+  return data.data as {
+    id: string; pmId?: string; maintenanceType?: string; machineId?: string; machineName?: string
+  }[]
+}
+
+/* Quality */
+export async function getInstrumentOptions() {
+  const { data } = await api.get('/quality/instruments/options')
+  return data.data as { id: string; instrumentId?: string; instrumentName?: string }[]
+}
+
+export async function getQualityPlanOptions() {
+  const { data } = await api.get('/quality/quality-plans/options')
+  return data.data as {
+    id: string; planId?: string; productPartNo?: string; productName?: string
+    processId?: string; processName?: string
+  }[]
+}
+
+export async function getIncomingInspectionOptions() {
+  const { data } = await api.get('/quality/incoming-inspections/options')
+  return data.data as { id: string; inspectionNo?: string; partNumber?: string; supplierName?: string }[]
+}
+
+export async function getInprocessInspectionOptions() {
+  const { data } = await api.get('/quality/inprocess-inspections/options')
+  return data.data as {
+    id: string; inspectionNo?: string; batchNumber?: string; operationDetail?: string; status?: string
+  }[]
+}
+
+export async function getFinalInspectionOptions() {
+  const { data } = await api.get('/quality/final-inspections/options')
+  return data.data as { id: string; inspectionNo?: string; workOrderBatchNumber?: string; status?: string }[]
+}
+
+export async function getFgCreditOptions() {
+  const { data } = await api.get('/quality/fg-credits/options')
+  return data.data as { id: string; fgCreditNo?: string; partNumberName?: string; quantityCredited?: number }[]
+}
+
+/* Settings */
+export async function getSkillMatrixFieldOptions() {
+  const { data } = await api.get('/settings/skill-matrix-fields/options')
+  return data.data as { id: string; name: string }[]
 }
 
 export default api

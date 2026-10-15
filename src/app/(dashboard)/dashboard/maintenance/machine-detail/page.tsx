@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useAuthStore } from '@/store/authStore'
 import type { MachineDetail } from '@/types'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye, Plus, Pencil, Trash2, Wrench } from 'lucide-react'
@@ -79,6 +80,7 @@ function statusBadge(status: string): string {
 }
 
 export default function MachineDetailPage() {
+  const can = useAuthStore((s) => s.can)
   const { machines, plannedMaintenances, addMachine, updateMachine, deleteMachine, fetchMachines, fetchPlannedMaintenances } = useMaintenanceStore()
   const { machineTypes, fetchMachineTypes } = useSettingsStore()
   const { getName } = useFeatureNames()
@@ -254,7 +256,9 @@ export default function MachineDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('machine_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Master list of all machines on the shop floor</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('MAINTENANCE_MACHINE_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -382,8 +386,12 @@ export default function MachineDetailPage() {
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                            {can('MAINTENANCE_MACHINE_EDIT') && (
                             <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                             {can('MAINTENANCE_MACHINE_DELETE') && (
                              <button onClick={() => del.openDeleteModal(item.id, item.machineName)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                             )}
                           </div>
                         </td>
                       </tr>

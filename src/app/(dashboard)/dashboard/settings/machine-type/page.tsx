@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -25,6 +26,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = { name: '', description: '', isActive: true }
 
 export default function MachineTypePage() {
+  const can = useAuthStore((s) => s.can)
   const { machineTypes, addMachineType, updateMachineType, deleteMachineType, fetchMachineTypes } = useSettingsStore()
   useEffect(() => { fetchMachineTypes() }, [])
   const [search, setSearch] = useState('')
@@ -129,7 +131,9 @@ export default function MachineTypePage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">Machine Types</h1><p className="text-sm text-text-muted mt-0.5">Manage machine type master data for machine creation</p></div>
+            {can('SETTINGS_MACHINE_TYPE_MANAGE') && (
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -173,8 +177,12 @@ export default function MachineTypePage() {
 <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                          {can('SETTINGS_MACHINE_TYPE_MANAGE') && (
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('SETTINGS_MACHINE_TYPE_MANAGE') && (
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

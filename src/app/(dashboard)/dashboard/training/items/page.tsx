@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
@@ -40,6 +41,7 @@ const statusOpts = [
 ]
 
 export default function TrainingItemsPage() {
+  const can = useAuthStore((s) => s.can)
   const { categories, items, fetchCategories, fetchItems, addItem, updateItem, deleteItem } = useTrainingStore()
   const { getName } = useFeatureNames()
   useEffect(() => { fetchCategories(); fetchItems() }, [])
@@ -168,7 +170,9 @@ export default function TrainingItemsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{getName('training_items')}</h1>
+        {can('TRAINING_ITEM_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />Add Training Item</Button>
+        )}
       </div>
 
       <Card>
@@ -204,8 +208,12 @@ export default function TrainingItemsPage() {
                   <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
 <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      {can('TRAINING_ITEM_EDIT') && (
                       <Button variant="ghost" size="sm" onClick={() => openEdit(item)}><Pencil className="w-4 h-4" /></Button>
+                      )}
+                      {can('TRAINING_ITEM_DELETE') && (
                       <Button variant="ghost" size="sm" onClick={() => setDeleteId(item.id)}><Trash2 className="w-4 h-4 text-error" /></Button>
+                      )}
                     </div>
                   </td>
                 </tr>

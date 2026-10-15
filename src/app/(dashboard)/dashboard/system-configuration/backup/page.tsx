@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { toast } from '@/components/ui/Toast'
+import { useAuthStore } from '@/store/authStore'
 import {
   getBackupConfig, updateBackupConfig, getBackups, createBackup, downloadBackup, deleteBackup,
 } from '@/lib/api'
@@ -22,6 +23,7 @@ function formatBytes(n: number) {
 }
 
 export default function BackupSettingsPage() {
+  const can = useAuthStore((s) => s.can)
   const [config, setConfig] = useState<BackupConfigInfo | null>(null)
   const [form, setForm] = useState({ enabled: false, frequency: 'monthly' as 'monthly' | 'quarterly', emailEnabled: false, emailTo: '' })
   const [backups, setBackups] = useState<BackupInfo[]>([])
@@ -132,9 +134,11 @@ export default function BackupSettingsPage() {
         <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
           <Database className="w-4 h-4 text-primary" /> Backup
         </h2>
+        {can('SETTINGS_BACKUP_MANAGE') && (
         <Button onClick={handleTakeBackup} loading={creating} disabled={creating}>
           <FileDown className="w-4 h-4 mr-2" /> Take Backup Now
         </Button>
+        )}
       </div>
 
       {/* Automatic backup */}
@@ -150,6 +154,7 @@ export default function BackupSettingsPage() {
                   : 'Scheduled backups are off. You can still take manual backups any time.'}
               </p>
             </div>
+            {can('SETTINGS_BACKUP_MANAGE') && (
             <button
               onClick={() => setForm({ ...form, enabled: !form.enabled })}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 ${form.enabled ? 'bg-primary' : 'bg-sidebar-hover/60'}`}
@@ -157,6 +162,7 @@ export default function BackupSettingsPage() {
             >
               <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${form.enabled ? 'translate-x-[26px]' : 'translate-x-[3px]'}`} />
             </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -209,7 +215,9 @@ export default function BackupSettingsPage() {
           )}
 
           <div className="flex justify-end">
+            {can('SETTINGS_BACKUP_MANAGE') && (
             <Button onClick={handleSave} loading={saving}><Save className="w-4 h-4 mr-2" /> Save Schedule</Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -263,6 +271,7 @@ export default function BackupSettingsPage() {
                           >
                             {downloadingId === b.id ? <RefreshCw className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />}
                           </button>
+                          {can('SETTINGS_BACKUP_MANAGE') && (
                           <button
                             onClick={() => handleDelete(b)}
                             className="p-1.5 text-text-muted hover:text-error rounded hover:bg-error/10"
@@ -270,6 +279,7 @@ export default function BackupSettingsPage() {
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
+                          )}
                         </div>
                       </td>
                     </tr>

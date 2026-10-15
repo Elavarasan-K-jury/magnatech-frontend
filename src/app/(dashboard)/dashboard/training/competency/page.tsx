@@ -9,10 +9,11 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
 import { useTrainingStore } from '@/store/trainingStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { getRoles } from '@/lib/api'
+import { getRoleOptions } from '@/lib/api'
 import { Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import type { Competency } from '@/types'
@@ -26,6 +27,7 @@ interface FormData {
 const emptyForm: FormData = { roleId: '', eligibility: '', basicSkill: '' }
 
 export default function CompetencyPage() {
+  const can = useAuthStore((s) => s.can)
   const { competencies, fetchCompetencies, addCompetency, updateCompetency, deleteCompetency } = useTrainingStore()
   const { getName } = useFeatureNames()
   useEffect(() => { fetchCompetencies() }, [])
@@ -43,7 +45,7 @@ export default function CompetencyPage() {
   const [roleOptions, setRoleOptions] = useState<{ value: string; label: string }[]>([])
 
   useEffect(() => {
-    getRoles().then((r) => setRoleOptions(r.map((x) => ({ value: x.id, label: x.name })))).catch(() => {})
+    getRoleOptions().then((r) => setRoleOptions(r.map((x) => ({ value: x.id, label: x.name })))).catch(() => {})
   }, [])
 
   const roleName = (id: string | null) =>
@@ -139,7 +141,9 @@ export default function CompetencyPage() {
           </div>
           <h1 className="text-2xl font-bold">{getName('competency')}</h1>
         </div>
+        {can('TRAINING_COMPETENCY_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />New Competency</Button>
+        )}
       </div>
 
       <Card>
@@ -185,8 +189,12 @@ export default function CompetencyPage() {
                   <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}</td>
 <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {can('TRAINING_COMPETENCY_EDIT') && (
                       <button onClick={() => openView(c)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
+                      )}
+                      {can('TRAINING_COMPETENCY_DELETE') && (
                       <button onClick={() => del.openDeleteModal(c.id, c.name || roleName(c.roleId))} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                      )}
                     </div>
                   </td>
                 </tr>

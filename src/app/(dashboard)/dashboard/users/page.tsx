@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartments, getRoles, getRole, getModulesWithActions, updateUser } from '@/lib/api'
+import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getRole, getModulesWithActions, updateUser } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { User, Permission, PermissionAction } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
@@ -53,7 +53,7 @@ export default function UsersPage() {
   const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [viewUser, setViewUser] = useState<User | null>(null)
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
-  const [allRoles, setAllRoles] = useState<{ id: string; name: string; departmentId: string }[]>([])
+  const [allRoles, setAllRoles] = useState<{ id: string; name: string }[]>([])
   const [showCreate, setShowCreate] = useState(false)
   const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [rolePerms, setRolePerms] = useState<Permission[]>([])
@@ -62,7 +62,6 @@ export default function UsersPage() {
   const [saving, setSaving] = useState(false)
 
   const filteredRoles = allRoles
-    .filter(r => !createForm.departmentId || r.departmentId === createForm.departmentId)
     .map(r => ({ value: r.id, label: r.name }))
 
   const load = useCallback(async () => {
@@ -95,8 +94,8 @@ export default function UsersPage() {
     )
   }, [users, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
   useEffect(() => {
-    getDepartments().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
-    getRoles().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name, departmentId: x.departmentId }))))
+    getDepartmentOptions().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
+    getRoleOptions().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name }))))
   }, [])
 
   useEffect(() => {

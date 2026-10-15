@@ -55,8 +55,7 @@ export const useProductionStore = create<ProductionStore>((set) => ({
   loading: false,
 
   fetchRouteCards: async (params) => {
-    const res = await api.getRouteCards(params)
-    const cards = res.data as RouteCard[]
+    const cards = await api.withPickerFallback(api.getRouteCards(params), api.getRouteCardOptions as unknown as () => Promise<RouteCard[]>)
     const lines = cards.flatMap((c) => (c.lines || []).map((l) => l))
     set({ routeCards: cards, routeCardLines: lines })
   },
@@ -69,16 +68,13 @@ export const useProductionStore = create<ProductionStore>((set) => ({
     set({ logEntries: res.data as LogEntry[] })
   },
   fetchFixtureDetails: async (params) => {
-    const res = await api.getFixtureDetails(params)
-    set({ fixtureDetails: res.data as FixtureDetail[] })
+    set({ fixtureDetails: await api.withPickerFallback(api.getFixtureDetails(params), api.getFixtureDetailOptions as unknown as () => Promise<FixtureDetail[]>) })
   },
   fetchBatches: async (params) => {
-    const res = await api.getProductionBatches(params)
-    set({ batches: res.data as ProductionBatch[] })
+    set({ batches: await api.withPickerFallback(api.getProductionBatches(params), api.getProductionBatchOptions as unknown as () => Promise<ProductionBatch[]>) })
   },
   fetchTools: async (params) => {
-    const res = await api.getTools(params)
-    set({ tools: res.data as Tool[] })
+    set({ tools: await api.withPickerFallback(api.getTools(params), api.getToolOptions as unknown as () => Promise<Tool[]>) })
   },
 
   addRouteCard: async (data) => {

@@ -43,6 +43,7 @@ const draftOpts = [
 ]
 
 export default function FinalInspectionPage() {
+  const can = useAuthStore((s) => s.can)
   const { finalInspections, qualityPlans, inprocessInspections, addFinalInspection, updateFinalInspection, deleteFinalInspection, fetchQualityPlans, fetchFinalInspections, fetchInprocessInspections } = useQualityStore()
   const { batches, fetchBatches, routeCards, fetchRouteCards, logEntries, fetchLogEntries } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
@@ -618,20 +619,22 @@ export default function FinalInspectionPage() {
                         <div className="flex items-center justify-end gap-1">
                           {row.status === 'Awaiting Batch' ? (
                             <span className="text-[11px] text-text-muted" title="Create a production batch + route card for this product, complete all other processes, then Start">Create batch & route card first</span>
-                          ) : row.status === 'Not Started' ? (
+                          ) : row.status === 'Not Started' && can('QUALITY_FINAL_INSPECTION_CREATE') ? (
                             <Button size="sm" onClick={() => openStart(row.planId, row.batchNumber || '')}><Play className="w-3 h-3 mr-1" />Start</Button>
                           ) : (
                             <>
                               <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                              {row.insp?.result === 'Accepted' && row.insp?.status === 'Completed' && (
+                              {row.insp?.status === 'Completed' && Number(row.insp?.quantityAccepted || 0) > 0 && (
                                 creditedInspIds.has(row.insp.id) ? (
                                   <Button size="sm" variant="secondary" disabled title="Already moved to FG"><CheckCircle className="w-3 h-3 mr-1" />Already Moved to FG</Button>
                                 ) : (
                                   <Button size="sm" variant="secondary" disabled={creditingId === row.insp.id} onClick={() => handleCreditToFG(row.insp!.id)}><CheckCircle className="w-3 h-3 mr-1" />Move to FG</Button>
                                 )
                               )}
-                              {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
+                              {can('QUALITY_FINAL_INSPECTION_EDIT') && row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
+                              {can('QUALITY_FINAL_INSPECTION_DELETE') && (
                               <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                              )}
                             </>
                           )}
                         </div>

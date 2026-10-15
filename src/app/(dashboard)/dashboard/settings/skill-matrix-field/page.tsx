@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Eye, Plus, Pencil, Trash2, Layers } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
@@ -26,6 +27,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 const emptyForm: FormData = { name: '', sortOrder: '0', isActive: true }
 
 export default function MatrixSkillsPage() {
+  const can = useAuthStore((s) => s.can)
   const { skillMatrixFields, fetchSkillMatrixFields, addSkillMatrixField, updateSkillMatrixField, deleteSkillMatrixField } = useSettingsStore()
   const { getName } = useFeatureNames()
   useEffect(() => { fetchSkillMatrixFields() }, [])
@@ -147,7 +149,9 @@ export default function MatrixSkillsPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('skill_matrix_fields')}</h1><p className="text-sm text-text-muted mt-0.5">Manage the list of skills available in the Skill Matrix dropdown</p></div>
+            {can('SETTINGS_SKILL_MATRIX_FIELD_MANAGE') && (
             <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -193,8 +197,12 @@ export default function MatrixSkillsPage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                          {can('SETTINGS_SKILL_MATRIX_FIELD_MANAGE') && (
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('SETTINGS_SKILL_MATRIX_FIELD_MANAGE') && (
                           <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

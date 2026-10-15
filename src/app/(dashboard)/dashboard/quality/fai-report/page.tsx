@@ -12,6 +12,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType } from 'lucide-react'
 import { exportFaiReportExcel, exportFaiReportPdf } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -78,6 +79,7 @@ function statusBadge(status: string) {
 }
 
 export default function FAIReportPage() {
+  const can = useAuthStore((s) => s.can)
   const { faiReports, fetchFaiReports, addFAIReport, updateFAIReport, deleteFAIReport } = useQualityStore()
   const { products, fetchProducts, boms, fetchBoms } = useEngineeringStore()
   const { customers, fetchCustomers } = useSalesStore()
@@ -244,7 +246,9 @@ export default function FAIReportPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-text-primary">FAI Report</h1>
-        <Button onClick={openCreate} variant="primary"><Plus size={14} className="mr-1 inline" /> New FAI Report</Button>
+        {can('QUALITY_FAI_REPORT_CREATE') && (
+          <Button onClick={openCreate} variant="primary"><Plus size={14} className="mr-1 inline" /> New FAI Report</Button>
+        )}
       </div>
 
       <FilterBar
@@ -287,10 +291,14 @@ export default function FAIReportPage() {
                     <td className="py-2 pr-3 pl-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openView(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
+                        {can('QUALITY_FAI_REPORT_EDIT') && (
                         <button onClick={() => openEdit(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
+                        )}
                         <button onClick={() => handleExport(r.id, 'excel')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Excel"><FileSpreadsheet size={14} /></button>
                         <button onClick={() => handleExport(r.id, 'pdf')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="PDF"><FileType size={14} /></button>
+                        {can('QUALITY_FAI_REPORT_DELETE') && (
                         <button onClick={() => handleDelete(r.id)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                        )}
                       </div>
                     </td>
                   </tr>

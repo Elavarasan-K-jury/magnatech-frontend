@@ -44,6 +44,7 @@ const resultOpts = [
 ]
 
 export default function IncomingInspectionPage() {
+  const can = useAuthStore((s) => s.can)
   const { incomingInspections, qualityPlans, addIncomingInspection, updateIncomingInspection, deleteIncomingInspection, fetchQualityPlans, fetchIncomingInspections } = useQualityStore()
   const { suppliers, materialInwards, fetchSuppliers, fetchMaterialInwards, inspectPurchaseInward } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
@@ -509,7 +510,9 @@ function openView(item: typeof incomingInspections[0]) {
                       <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}</td>
                       <td className="px-3 py-2 text-right">
-                        <Button size="sm" onClick={() => openInspect(inward, line)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
+                        {can('QUALITY_INCOMING_INSPECTION_CREATE') && (
+                          <Button size="sm" onClick={() => openInspect(inward, line)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -589,8 +592,12 @@ function openView(item: typeof incomingInspections[0]) {
                         {item.record ? (
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(item.record!)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                            {can('QUALITY_INCOMING_INSPECTION_EDIT') && (
                             <button onClick={() => openEdit(item.record!)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                            {can('QUALITY_INCOMING_INSPECTION_DELETE') && (
                             <button onClick={() => setDeleteId(item.record!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-text-muted">-</span>

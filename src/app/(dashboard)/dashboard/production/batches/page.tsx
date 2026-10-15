@@ -10,8 +10,9 @@ import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight, Lock } from 'lucide-react'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
@@ -67,11 +68,12 @@ const emptyForm: FormData = {
 }
 
 export default function BatchesPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
-  const { batches, fetchBatches, addBatch, updateBatch, deleteBatch } = useProductionStore()
+  const { batches, fetchBatches, addBatch, updateBatch, deleteBatch, routeCards, routeCardLines, fetchRouteCards } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
-  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchQuotations() }, [])
+  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchQuotations(); fetchRouteCards({ limit: '500' }) }, [])
   const [search, setSearch] = useState('')
   const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
@@ -142,6 +144,22 @@ export default function BatchesPage() {
     return `${b.workOrderId || 'no-wo'}-${b.productId}`
   }
 
+  // ERP lock: batch is frozen once any process on its route card is Completed
+  const lockedBatchIds = useMemo(() => {
+    const locked = new Set<string>()
+    for (const rc of routeCards) {
+      const hasCompleted = routeCardLines.some((l) => l.routeCardId === rc.id && l.status === 'Completed')
+      if (!hasCompleted) continue
+      if (rc.batchId) locked.add(rc.batchId)
+      if (rc.workOrderBatchNumber) {
+        for (const b of batches) {
+          if (b.batchNumber === rc.workOrderBatchNumber) locked.add(b.id)
+        }
+      }
+    }
+    return locked
+  }, [routeCards, routeCardLines, batches])
+
   const groups = useMemo(() => {
     const map = new Map<string, ProductionBatch[]>()
     filtered.forEach((b) => {
@@ -188,9 +206,8 @@ export default function BatchesPage() {
     setShowForm(true)
   }
 
-  function openEdit(item: ProductionBatch) {
-    setMode('edit')
-    setForm({
+  function formFromBatch(item: ProductionBatch): FormData {
+    return {
       workOrderId: item.workOrderId || '',
       productId: item.productId,
       productNo: item.productNo || '',
@@ -208,15 +225,27 @@ export default function BatchesPage() {
         heatCode: item.heatCode || '',
         committedDate: item.committedDate || '',
       }],
-    })
+    }
+  }
+
+  function openEdit(item: ProductionBatch) {
+    if (lockedBatchIds.has(item.id)) {
+      toast.error('Route card already started — not able to edit this batch.')
+      return
+    }
+    setMode('edit')
+    setForm(formFromBatch(item))
     setErrors({})
     setEditId(item.id)
     setShowForm(true)
   }
 
   function openView(item: ProductionBatch) {
-    openEdit(item)
     setMode('view')
+    setForm(formFromBatch(item))
+    setErrors({})
+    setEditId(item.id)
+    setShowForm(true)
   }
 
   function handleWorkOrderChange(id: string) {
@@ -331,7 +360,9 @@ export default function BatchesPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('batches')}</h1><p className="text-sm text-text-muted mt-0.5">Production batch and challan records</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('BATCHMANAGEMENT_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -421,8 +452,22 @@ export default function BatchesPage() {
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                                           <button onClick={() => del.openDeleteModal(b.id, b.batchNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          {lockedBatchIds.has(b.id) ? (
+                                            <button
+                                              onClick={() => toast.error('Route card already started — not able to edit this batch.')}
+                                              title="Route card already started — not able to edit this batch."
+                                              className="p-1.5 text-text-muted/60 cursor-not-allowed rounded-lg hover:bg-sidebar-hover"
+                                            ><Lock className="w-3.5 h-3.5" /></button>
+                                          ) : (
+                                            <>
+                                              {can('BATCHMANAGEMENT_EDIT') && (
+                                                <button onClick={() => openEdit(b)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                              )}
+                                              {can('BATCHMANAGEMENT_DELETE') && (
+                                                <button onClick={() => del.openDeleteModal(b.id, b.batchNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                              )}
+                                            </>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>

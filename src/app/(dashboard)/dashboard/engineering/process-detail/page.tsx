@@ -12,6 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useProductionStore } from '@/store/productionStore'
+import { useAuthStore } from '@/store/authStore'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { uploadFile } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -67,6 +68,7 @@ interface Group {
 }
 
 export default function ProcessDetailPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, processDetails, addProcessDetail, updateProcessDetail, deleteProcessDetail, fetchProducts, fetchProcessDetails } = useEngineeringStore()
   const { tools, fetchTools } = useProductionStore()
@@ -332,7 +334,9 @@ export default function ProcessDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('process_detail')}</h1><p className="text-sm text-text-muted mt-0.5">Process/operation details grouped by product</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('ENGINEERING_PROCESS_DETAIL_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -377,7 +381,9 @@ export default function ProcessDetailPage() {
                           <td className="px-3 py-2 text-text-muted text-right">{group.items.length}</td>
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                              <button onClick={() => openEdit(group.items[0])} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit first process"><Pencil className="w-3.5 h-3.5" /></button>
+                              {can('ENGINEERING_PROCESS_DETAIL_EDIT') && (
+                                <button onClick={() => openEdit(group.items[0])} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit first process"><Pencil className="w-3.5 h-3.5" /></button>
+                              )}
                               <button onClick={() => { setForm({ productId: group.product?.id || group.items[0].productId, productNumber: group.product?.productNo || group.items[0].productNumber || '', revision: group.product?.revision || group.items[0].revision || '', boxes: [emptyBox()] }); setErrors({}); setEditId(null); setMode('create'); setShowForm(true) }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover" title="Add new process"><Plus className="w-3.5 h-3.5" /></button>
                             </div>
                           </td>
@@ -421,8 +427,12 @@ export default function ProcessDetailPage() {
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          {can('ENGINEERING_PROCESS_DETAIL_EDIT') && (
+                                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          )}
+                                          {can('ENGINEERING_PROCESS_DETAIL_DELETE') && (
+                                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>

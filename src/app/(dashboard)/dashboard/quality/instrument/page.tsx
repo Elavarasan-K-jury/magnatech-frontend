@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Plus, Pencil, Trash2, ChevronDown, AlertTriangle, CalendarClock } from 'lucide-react'
@@ -32,6 +33,7 @@ const emptyForm: FormData = {
 }
 
 export default function InstrumentPage() {
+  const can = useAuthStore((s) => s.can)
   const { instruments, calibrationPlans, addInstrument, updateInstrument, deleteInstrument, fetchInstruments, fetchCalibrationPlans } = useQualityStore()
   useEffect(() => { fetchInstruments(); fetchCalibrationPlans() }, [])
   const { getName } = useFeatureNames()
@@ -158,7 +160,9 @@ export default function InstrumentPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('instrument')}</h1><p className="text-sm text-text-muted mt-0.5">Measuring instruments and gauges master</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('QUALITY_INSTRUMENT_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -260,8 +264,12 @@ export default function InstrumentPage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => setDetailId(item.id)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Open details"><ChevronDown className="w-3.5 h-3.5" /></button>
+                          {can('QUALITY_INSTRUMENT_EDIT') && (
                           <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('QUALITY_INSTRUMENT_DELETE') && (
                           <button onClick={() => del.openDeleteModal(item.id, item.instrumentName)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

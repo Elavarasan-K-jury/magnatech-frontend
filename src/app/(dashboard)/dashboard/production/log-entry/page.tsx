@@ -12,7 +12,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { getProductionBatches, getRouteCards, getMaterialRequirements } from '@/lib/api'
+import { getProductionBatches, getRouteCards, getMaterialRequirements, withPickerFallback, getRouteCardOptions, getProductionBatchOptions, getMaterialRequirementOptions } from '@/lib/api'
 import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -62,6 +62,7 @@ const shiftDur = (sd?: string | null, st?: string | null, ed?: string | null, et
 }
 
 export default function LogEntryPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { logEntries, addLogEntry, updateLogEntry, deleteLogEntry, fetchLogEntries } = useProductionStore()
   const { processMachineMappings, fetchProcessMachineMappings } = useEngineeringStore()
@@ -73,9 +74,9 @@ export default function LogEntryPage() {
   const [batches, setBatches] = useState<ProductionBatch[]>([])
   const [materialReqs, setMaterialReqs] = useState<MaterialRequirement[]>([])
   useEffect(() => {
-    getRouteCards({ limit: '500' }).then((res) => setRouteCards(res.data)).catch(() => setRouteCards([]))
-    getProductionBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
-    getMaterialRequirements({ limit: '500' }).then((res) => setMaterialReqs(res.data)).catch(() => setMaterialReqs([]))
+    withPickerFallback(getRouteCards({ limit: '500' }), getRouteCardOptions as unknown as () => Promise<RouteCard[]>).then((rows) => setRouteCards(rows)).catch(() => setRouteCards([]))
+    withPickerFallback(getProductionBatches({ limit: '500' }), getProductionBatchOptions as unknown as () => Promise<ProductionBatch[]>).then((rows) => setBatches(rows)).catch(() => setBatches([]))
+    withPickerFallback(getMaterialRequirements({ limit: '500' }), getMaterialRequirementOptions as unknown as () => Promise<MaterialRequirement[]>).then((rows) => setMaterialReqs(rows)).catch(() => setMaterialReqs([]))
     fetchProcessMachineMappings().catch(() => {})
   }, [])
 
@@ -388,7 +389,9 @@ export default function LogEntryPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('log_entry')}</h1><p className="text-sm text-text-muted mt-0.5">Operator production log - one entry per shift, process and machine</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('PRODUCTION_LOG_ENTRY_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -456,7 +459,9 @@ export default function LogEntryPage() {
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
                           <button onClick={() => openQA(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Enter QA details"><ClipboardCheck className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {can('PRODUCTION_LOG_ENTRY_DELETE') && (
+                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

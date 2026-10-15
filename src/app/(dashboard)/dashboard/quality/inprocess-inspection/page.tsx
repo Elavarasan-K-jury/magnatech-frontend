@@ -45,6 +45,7 @@ const draftOpts = [
   ]
 
 export default function InprocessInspectionPage() {
+  const can = useAuthStore((s) => s.can)
   const { inprocessInspections, qualityPlans, addInprocessInspection, updateInprocessInspection, deleteInprocessInspection, fetchQualityPlans, fetchInprocessInspections } = useQualityStore()
   const { batches, fetchBatches, routeCards, fetchRouteCards } = useProductionStore()
   const { products, parts, fetchProducts, fetchParts } = useEngineeringStore()
@@ -425,7 +426,9 @@ export default function InprocessInspectionPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('inprocess_inspection')}</h1><p className="text-sm text-text-muted mt-0.5">Start by picking product → route card → process (only processes on that route card are shown) — enter accepted / rejected quantity and serial readings</p></div>
-            <Button size="sm" onClick={openStart}><Play className="w-4 h-4 mr-1" />Start Inspection</Button>
+            {can('QUALITY_INPROCESS_INSPECTION_CREATE') && (
+              <Button size="sm" onClick={openStart}><Play className="w-4 h-4 mr-1" />Start Inspection</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -504,8 +507,10 @@ export default function InprocessInspectionPage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openEdit(row.insp!, true)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          {row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
+                          {can('QUALITY_INPROCESS_INSPECTION_EDIT') && row.status === 'Draft' && <Button size="sm" variant="secondary" onClick={() => openEdit(row.insp!)}><Play className="w-3 h-3 mr-1" />Continue</Button>}
+                          {can('QUALITY_INPROCESS_INSPECTION_DELETE') && (
                           <button onClick={() => setDeleteId(row.insp!.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

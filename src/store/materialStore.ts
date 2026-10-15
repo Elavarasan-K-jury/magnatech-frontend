@@ -169,8 +169,8 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   loading: false,
 
   fetchSuppliers: async (params) => {
-    const res = await api.getVendors(params)
-    const mapped = (res.data as unknown as Vendor[]).map((v) => ({
+    const list = await api.withPickerFallback(api.getVendors(params), api.getVendorOptions as unknown as () => Promise<Vendor[]>)
+    const mapped = list.map((v) => ({
       id: v.id, supplierName: v.name, supplierId: v.code,
       contactPerson1: v.contactPerson || '', contactPerson2: null,
       phone1: v.phone || '', phone2: null,
@@ -185,23 +185,19 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
     set({ suppliers: mapped })
   },
   fetchPurchaseOrders: async (params) => {
-    const res = await api.getPurchaseOrders(params)
-    const data = res.data as unknown as PurchaseOrder[]
+    const data = await api.withPickerFallback(api.getPurchaseOrders(params), api.getPurchaseOrderOptions as unknown as () => Promise<PurchaseOrder[]>)
     const POs = data.map(mapPO)
     const lines = data.flatMap(mapPOLine)
     set({ purchaseOrders: POs, purchaseOrderLines: lines })
   },
   fetchMaterialInwards: async (params) => {
-    const res = await api.getPurchaseInwardList(params)
-    set({ materialInwards: res.data as unknown as MaterialInwardRecord[] })
+    set({ materialInwards: (await api.withPickerFallback(api.getPurchaseInwardList(params), api.getPurchaseInwardOptions as unknown as () => Promise<PurchaseInward[]>)) as unknown as MaterialInwardRecord[] })
   },
   fetchStockRegister: async (params) => {
-    const res = await api.getStockRegister(params)
-    set({ stockRegister: res.data as StockRegister[] })
+    set({ stockRegister: await api.withPickerFallback(api.getStockRegister(params), api.getStockRegisterOptions as unknown as () => Promise<StockRegister[]>) })
   },
   fetchLocations: async (params) => {
-    const res = await api.getLocations(params)
-    set({ locations: res.data as Location[] })
+    set({ locations: await api.withPickerFallback(api.getLocations(params), api.getLocationOptions as unknown as () => Promise<Location[]>) })
   },
   fetchMaterialIssues: async (params) => {
     const res = await api.getMaterialIssues(params)
@@ -322,8 +318,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   addMaterialInward: async (data) => {
     const record = await api.createPurchaseInward(data as any)
     set((s) => ({ materialInwards: [record as unknown as MaterialInwardRecord, ...s.materialInwards] }))
-    const poRes = await api.getPurchaseOrders()
-    const rawPOs = poRes.data as unknown as PurchaseOrder[]
+    const rawPOs = await api.withPickerFallback(api.getPurchaseOrders(), api.getPurchaseOrderOptions as unknown as () => Promise<PurchaseOrder[]>)
     const POs = rawPOs.map(mapPO)
     const lines = rawPOs.flatMap((po) => mapPOLine(po))
     set({ purchaseOrders: POs, purchaseOrderLines: lines })
@@ -332,8 +327,7 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
   updateMaterialInward: async (id, data) => {
     const record = await api.updatePurchaseInward(id, data as any)
     set((s) => ({ materialInwards: s.materialInwards.map((m) => (m.id === id ? record as unknown as MaterialInwardRecord : m)) }))
-    const poRes = await api.getPurchaseOrders()
-    const rawPOs = poRes.data as unknown as PurchaseOrder[]
+    const rawPOs = await api.withPickerFallback(api.getPurchaseOrders(), api.getPurchaseOrderOptions as unknown as () => Promise<PurchaseOrder[]>)
     const POs = rawPOs.map(mapPO)
     const lines = rawPOs.flatMap((po) => mapPOLine(po))
     set({ purchaseOrders: POs, purchaseOrderLines: lines })

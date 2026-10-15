@@ -10,7 +10,8 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
-import { getBatches, getRouteCards } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
+import { getBatches, getRouteCards, withPickerFallback, getMaterialBatchOptions, getRouteCardOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -59,6 +60,7 @@ const statusOpts = [
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MachineSchedulePage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { machineSchedules, addMachineSchedule, updateMachineSchedule, deleteMachineSchedule, fetchMachineSchedules } = useProductionStore()
   const { machines, fetchMachines } = useMaintenanceStore()
@@ -69,8 +71,8 @@ export default function MachineSchedulePage() {
   const [batches, setBatches] = useState<Batch[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
   useEffect(() => {
-    getBatches({ limit: '500' }).then((res) => setBatches(res.data)).catch(() => setBatches([]))
-    getRouteCards({ limit: '500' }).then((res) => setRouteCards(res.data)).catch(() => setRouteCards([]))
+    withPickerFallback(getBatches({ limit: '500' }), getMaterialBatchOptions as unknown as () => Promise<Batch[]>).then((rows) => setBatches(rows)).catch(() => setBatches([]))
+    withPickerFallback(getRouteCards({ limit: '500' }), getRouteCardOptions as unknown as () => Promise<RouteCard[]>).then((rows) => setRouteCards(rows)).catch(() => setRouteCards([]))
   }, [])
 
   const [search, setSearch] = useState('')
@@ -307,7 +309,9 @@ export default function MachineSchedulePage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('machine_schedule')}</h1><p className="text-sm text-text-muted mt-0.5">Machine scheduling and allocation</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('PRODUCTION_MACHINE_SCHEDULE_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -367,8 +371,12 @@ export default function MachineSchedulePage() {
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          {can('PRODUCTION_MACHINE_SCHEDULE_EDIT') && (
+                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                          )}
+                          {can('PRODUCTION_MACHINE_SCHEDULE_DELETE') && (
+                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                          )}
                         </div>
                       </td>
                     </tr>

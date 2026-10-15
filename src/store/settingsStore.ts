@@ -111,8 +111,7 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   },
 
   fetchSkillMatrixFields: async (params) => {
-    const res = await api.getSkillMatrixFields(params)
-    set({ skillMatrixFields: res.data as SkillMatrixField[] })
+    set({ skillMatrixFields: (await api.withPickerFallback(api.getSkillMatrixFields(params), api.getSkillMatrixFieldOptions)) as SkillMatrixField[] })
   },
   addSkillMatrixField: async (data) => {
     const record = await api.createSkillMatrixField(data)

@@ -9,6 +9,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { useMaterialStore } from '@/store/materialStore'
+import { useAuthStore } from '@/store/authStore'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -35,6 +36,7 @@ interface LocationFormData {
 const emptyLocationForm: LocationFormData = { name: '', code: '', description: '' }
 
 export default function StockRegisterPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const {
     stockRegister, fetchStockRegister, updateStockRegister,
@@ -176,7 +178,7 @@ export default function StockRegisterPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('stock_register')}</h1><p className="text-sm text-text-muted mt-0.5">Stock movement register &amp; location management</p></div>
-            {tab === 'locations' && (
+            {tab === 'locations' && can('MATERIAL_STOCK_REGISTER_CREATE') && (
               <Button onClick={openLocationCreate}><Plus className="w-4 h-4 mr-1" />Add Location</Button>
             )}
           </div>
@@ -246,7 +248,9 @@ export default function StockRegisterPage() {
                         <td className="px-3 py-2 text-text-muted">{item.locationBin || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString() : (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '-')}</td>
                         <td className="px-3 py-2 text-right">
-                          <Button size="sm" onClick={() => openStockEdit(item)} style={{ backgroundColor: 'var(--color-warning)', color: 'var(--color-background)' }}>Add / Edit</Button>
+                          {can('MATERIAL_STOCK_REGISTER_EDIT') && (
+                            <Button size="sm" onClick={() => openStockEdit(item)} style={{ backgroundColor: 'var(--color-warning)', color: 'var(--color-background)' }}>Add / Edit</Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -281,12 +285,16 @@ export default function StockRegisterPage() {
                         <td className="px-3 py-2 text-text-muted">{loc.description || '-'}</td>
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => openLocationEdit(loc)}>
-                              <Pencil className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => handleLocationDelete(loc.id)}>
-                              <Trash2 className="w-3.5 h-3.5 text-error" />
-                            </Button>
+                            {can('MATERIAL_STOCK_REGISTER_EDIT') && (
+                              <Button size="sm" variant="ghost" onClick={() => openLocationEdit(loc)}>
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            {can('MATERIAL_STOCK_REGISTER_DELETE') && (
+                              <Button size="sm" variant="ghost" onClick={() => handleLocationDelete(loc.id)}>
+                                <Trash2 className="w-3.5 h-3.5 text-error" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>

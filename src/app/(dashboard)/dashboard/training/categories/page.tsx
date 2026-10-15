@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useTrainingStore } from '@/store/trainingStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
@@ -33,6 +34,7 @@ const PRESET_COLORS = [
 ]
 
 export default function TrainingCategoriesPage() {
+  const can = useAuthStore((s) => s.can)
   const { categories, fetchCategories, addCategory, updateCategory, deleteCategory } = useTrainingStore()
   const { getName } = useFeatureNames()
   useEffect(() => { fetchCategories() }, [])
@@ -118,7 +120,9 @@ export default function TrainingCategoriesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{getName('training_categories')}</h1>
+        {can('TRAINING_CATEGORY_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />New Category</Button>
+        )}
       </div>
 
       <Card>
@@ -160,8 +164,12 @@ export default function TrainingCategoriesPage() {
                   <td className="px-4 py-3 text-sm text-text-muted whitespace-nowrap">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}</td>
 <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {can('TRAINING_CATEGORY_EDIT') && (
                       <button onClick={() => openView(c)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Pencil size={14} /></button>
+                      )}
+                      {can('TRAINING_CATEGORY_DELETE') && (
                       <button onClick={() => del.openDeleteModal(c.id, c.name)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                      )}
                     </div>
                   </td>
                 </tr>

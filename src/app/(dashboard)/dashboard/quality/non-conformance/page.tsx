@@ -19,7 +19,7 @@ import { Eye, Plus, Pencil, Trash2, Upload, FileText, X, CheckCircle } from 'luc
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import { getIncomingInspection, getNonConformanceReport, getUsers, uploadFile } from '@/lib/api'
+import { getIncomingInspection, getNonConformanceReport, getUserOptions, uploadFile } from '@/lib/api'
 import type { User, NonConformanceReport } from '@/types'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -58,6 +58,7 @@ const DISPOSITION_OPTS = [
 ]
 
 export default function NonConformancePage() {
+  const can = useAuthStore((s) => s.can)
   const { nonConformanceReports, fetchNonConformanceReports, addNonConformanceReport, updateNonConformanceReport, deleteNonConformanceReport, incomingInspections, fetchIncomingInspections, inprocessInspections, fetchInprocessInspections, finalInspections, fetchFinalInspections, addNcrPreventiveAction, updateNcrPreventiveAction, deleteNcrPreventiveAction } = useQualityStore()
   const { parts, products } = useEngineeringStore()
   const { batches, fetchBatches } = useProductionStore()
@@ -126,7 +127,7 @@ export default function NonConformancePage() {
     fetchInprocessInspections()
     fetchFinalInspections()
     fetchIncomingInspections()
-    getUsers({ isActive: 'true', limit: '500' }).then((res) => { if (Array.isArray(res.data)) setUsers(res.data) }).catch(() => {})
+    getUserOptions().then((u) => setUsers(u as unknown as User[])).catch(() => setUsers([]))
     fetchWorkOrders()
   }, [search, status, source, severity, page, pageSize, dateFrom, dateTo])
 
@@ -371,7 +372,9 @@ export default function NonConformancePage() {
             <h1 className="text-lg font-bold text-text-primary">{getName('non_conformance')}</h1>
             <p className="text-sm text-text-muted mt-0.5">Track and manage non-conformance reports</p>
           </div>
-          <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          {can('QUALITY_NCR_CREATE') && (
+            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+          )}
         </CardHeader>
         <CardContent>
           <FilterBar
@@ -423,9 +426,11 @@ export default function NonConformancePage() {
                         <td className="py-2 pr-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openView(item)} title="View"><Eye className="w-3.5 h-3.5" /></Button>
-                            {item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
+                            {can('QUALITY_NCR_EDIT') && item.status !== 'closed' && <Button variant="ghost" size="sm" onClick={() => openEdit(item)} title="Edit"><Pencil className="w-3.5 h-3.5" /></Button>}
                             {item.status === 'open' && <Button variant="ghost" size="sm" onClick={() => { setApproveId(item.id); setApproveRemarks('') }} title="Approve"><CheckCircle className="w-3.5 h-3.5 text-green-600" /></Button>}
+                            {can('QUALITY_NCR_DELETE') && (
                             <Button variant="ghost" size="sm" onClick={() => del.openDeleteModal(item.id, item.ncNumber)} title="Delete"><Trash2 className="w-3.5 h-3.5 text-error" /></Button>
+                            )}
                           </div>
                         </td>
                       </tr>

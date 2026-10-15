@@ -11,6 +11,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
+import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Cpu } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
@@ -64,6 +65,7 @@ const fallbackMachineOptions = [
 ]
 
 export default function ProcessMachineMappingPage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, processDetails, processMachineMappings, addProcessMachineMapping, updateProcessMachineMapping, deleteProcessMachineMapping, fetchProducts, fetchProcessDetails, fetchProcessMachineMappings } = useEngineeringStore()
   const { machines, fetchMachines } = useMaintenanceStore()
@@ -357,7 +359,9 @@ export default function ProcessMachineMappingPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div><h1 className="text-lg font-bold text-text-primary">{getName('process_machine_mapping')}</h1><p className="text-sm text-text-muted mt-0.5">Map operations to machines</p></div>
-            <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            {can('ENGINEERING_PROCESS_MACHINE_MAPPING_CREATE') && (
+              <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -454,8 +458,12 @@ export default function ProcessMachineMappingPage() {
                                       <td className="px-3 py-2 text-right">
                                         <div className="flex items-center justify-end gap-1">
                                           <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                                          <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          {can('ENGINEERING_PROCESS_MACHINE_MAPPING_EDIT') && (
+                                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                                          )}
+                                          {can('ENGINEERING_PROCESS_MACHINE_MAPPING_DELETE') && (
+                                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                                          )}
                                         </div>
                                       </td>
                                     </tr>

@@ -56,7 +56,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   can: (permission: string) => {
     const state = get()
-    return state.user?.permissions?.includes(permission) ?? false
+    const perms = state.user?.permissions ?? []
+    if (perms.includes('ALL_ACCESS') || perms.includes('SYSTEM_ADMIN')) return true
+    return perms.includes(permission)
   },
 
   canManageRBAC: () => {

@@ -8,6 +8,7 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
+import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
@@ -15,7 +16,7 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getMaterialRequirements, createMaterialReturnedNote, updateMaterialReturnedNote, deleteMaterialReturnedNote } from '@/lib/api'
+import { getMaterialRequirements, createMaterialReturnedNote, updateMaterialReturnedNote, deleteMaterialReturnedNote, withPickerFallback, getMaterialRequirementOptions } from '@/lib/api'
 import type { MaterialReturnedNote, MaterialRequirement } from '@/types'
 
 interface NoteRow {
@@ -56,13 +57,14 @@ const emptyForm: FormData = {
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 export default function MaterialReturnedNotePage() {
+  const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { materialReturnedNotes, fetchMaterialReturnedNotes, fetchStockRegister, fetchMaterialIssues } = useMaterialStore()
   useEffect(() => { fetchMaterialReturnedNotes(); fetchStockRegister(); fetchMaterialIssues() }, [])
   const [requisitions, setRequisitions] = useState<MaterialRequirement[]>([])
   useEffect(() => {
-    getMaterialRequirements()
-      .then((res) => setRequisitions(res.data))
+    withPickerFallback(getMaterialRequirements(), getMaterialRequirementOptions as () => Promise<MaterialRequirement[]>)
+      .then((rows) => setRequisitions(rows))
       .catch(() => setRequisitions([]))
   }, [])
   const [search, setSearch] = useState('')
@@ -356,7 +358,9 @@ export default function MaterialReturnedNotePage() {
     <>
       <div className="flex items-center justify-between mb-4">
         <div><h1 className="text-lg font-bold text-text-primary">{getName('material_returned_note')}</h1><p className="text-sm text-text-muted mt-0.5">Return notes against material requisitions</p></div>
-        <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+        {can('MATERIAL_RETURNED_NOTES_CREATE') && (
+          <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Create New</Button>
+        )}
       </div>
 
       <Card>
@@ -411,8 +415,12 @@ export default function MaterialReturnedNotePage() {
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={(e) => { e.stopPropagation(); openView(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            {can('MATERIAL_RETURNED_NOTES_EDIT') && (
+                              <button onClick={(e) => { e.stopPropagation(); openEdit(first) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            )}
+                            {can('MATERIAL_RETURNED_NOTES_DELETE') && (
+                              <button onClick={(e) => { e.stopPropagation(); setDeleteGroup(g) }} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            )}
                           </div>
                         </td>
                       </tr>

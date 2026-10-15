@@ -9,12 +9,13 @@ import { Pagination } from '@/components/ui/Pagination'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { useTrainingStore } from '@/store/trainingStore'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { Plus, Pencil, Trash2, Layers, X, ChevronDown, Eye } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
-import { getUsers } from '@/lib/api'
+import { getUserOptions } from '@/lib/api'
 import type { SkillMatrix, User as UserType } from '@/types'
 
 const MAX_SCORE = 4
@@ -47,6 +48,7 @@ function calcScores(skills: SkillRow[]) {
 }
 
 export default function SkillMatrixPage() {
+  const can = useAuthStore((s) => s.can)
   const { skillMatrices, fetchSkillMatrices, addSkillMatrix, updateSkillMatrix, deleteSkillMatrix } = useTrainingStore()
   const { skillMatrixFields, fetchSkillMatrixFields } = useSettingsStore()
   const { getName } = useFeatureNames()
@@ -58,10 +60,9 @@ export default function SkillMatrixPage() {
     fetchSkillMatrixFields({ isActive: 'true' })
     ;(async () => {
       try {
-        const res = await getUsers({ isActive: 'true', limit: '500' } as any)
-        const list = Array.isArray(res) ? res : (res as any)?.data || []
-        setUsers(list)
-        setUserOpts(list.map((u: UserType) => {
+        const list = await getUserOptions()
+        setUsers(list as unknown as UserType[])
+        setUserOpts(list.map((u: any) => {
           const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email
           const dept = u.department?.name || ''
           const code = u.employeeCode ? ` · ${u.employeeCode}` : ''
@@ -264,7 +265,9 @@ export default function SkillMatrixPage() {
           </div>
           <h1 className="text-2xl font-bold">{getName('skill_matrix')}</h1>
         </div>
+        {can('TRAINING_SKILL_MATRIX_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />New Skill Matrix</Button>
+        )}
       </div>
 
       <Card>
@@ -343,8 +346,12 @@ export default function SkillMatrixPage() {
 <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => openView(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
+                            {can('TRAINING_SKILL_MATRIX_EDIT') && (
                             <button onClick={() => openEdit(s)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
+                            )}
+                            {can('TRAINING_SKILL_MATRIX_DELETE') && (
                             <button onClick={() => del.openDeleteModal(s.id, s.employeeName)} className="p-1.5 rounded hover:bg-sidebar-hover text-red-500 hover:text-red-700 transition-colors" title="Delete"><Trash2 size={14} /></button>
+                            )}
                           </div>
                         </td>
                       </tr>
