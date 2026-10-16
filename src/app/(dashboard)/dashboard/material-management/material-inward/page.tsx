@@ -31,6 +31,7 @@ interface LineRow {
   requiredDate: string
   make: string
   manufacturer: string
+  heatCode: string
 }
 
 interface FormData {
@@ -46,7 +47,7 @@ type Errors = Partial<Record<'supplierId' | 'orderNumber' | 'lines', string>>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
-const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; rejected?: number; pending?: number; make?: string | null; manufacturer?: string | null }, qtyReceived = ''): LineRow => ({
+const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; rejected?: number; pending?: number; make?: string | null; manufacturer?: string | null; heatCode?: string | null }, qtyReceived = ''): LineRow => ({
   key: genKey(),
   purchaseOrderLineId: l.id,
   partNumber: l.partNumber,
@@ -60,6 +61,7 @@ const toLineRow = (l: { id: string; partNumber: string; description: string | nu
   requiredDate: l.requiredDate || '',
   make: l.make || '',
   manufacturer: l.manufacturer || '',
+  heatCode: l.heatCode || '',
 })
 
 const emptyForm: FormData = {
@@ -85,6 +87,7 @@ interface TableLine {
   quantityRejected?: number | null
   make?: string | null
   manufacturer?: string | null
+  heatCode?: string | null
 }
 
 interface PreviewRecord {
@@ -163,7 +166,8 @@ export default function MaterialInwardPage() {
           (!q ||
             m.supplierName.toLowerCase().includes(q) ||
             m.orderNumber.toLowerCase().includes(q) ||
-            lines.some((l) => (l.partNumber || '').toLowerCase().includes(q)))
+            lines.some((l) => (l.partNumber || '').toLowerCase().includes(q)) ||
+            lines.some((l) => ((l as { heatCode?: string | null }).heatCode || '').toLowerCase().includes(q)))
       })
     )
   }, [tableRows, search, dateFrom, dateTo])
@@ -250,6 +254,7 @@ export default function MaterialInwardPage() {
         requiredDate: l.requiredDate || '',
         make: (l as any).make || '',
         manufacturer: (l as any).manufacturer || '',
+        heatCode: (l as { heatCode?: string | null }).heatCode || '',
       })),
     })
     setErrors({})
@@ -326,6 +331,7 @@ export default function MaterialInwardPage() {
         partNumber: l.partNumber, description: l.description, revision: l.revision,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : null,
         quantityReceived: l.quantityReceived ? parseFloat(l.quantityReceived) : null,
+        heatCode: l.heatCode || null,
       })),
     })
     setPreviewDraft(true)
@@ -341,6 +347,7 @@ export default function MaterialInwardPage() {
         partNumber: l.partNumber, description: l.description, revision: l.revision,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : null,
         quantityReceived: l.quantityReceived ? parseFloat(l.quantityReceived) : null,
+        heatCode: l.heatCode || null,
       })),
     }
   }
@@ -358,6 +365,7 @@ export default function MaterialInwardPage() {
         <td>${en.l.description || '-'}</td>
         <td>${(en.l as any).make || '-'}</td>
         <td>${(en.l as any).manufacturer || '-'}</td>
+        <td>${(en.l as any).heatCode || '-'}</td>
         <td>${en.l.revision || '-'}</td>
         <td style="text-align:right">${fmtQty(en.ordered)}</td>
         <td style="text-align:right">${fmtQty(en.already)}${dates}</td>
@@ -397,7 +405,7 @@ export default function MaterialInwardPage() {
     <div><b>Status:</b> ${r.status || 'open'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Rejected</th><th style="text-align:right">Pending</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Heat Code</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Rejected</th><th style="text-align:right">Pending</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -431,6 +439,7 @@ export default function MaterialInwardPage() {
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : undefined,
         quantityReceived: parseFloat(l.quantityReceived),
         requiredDate: l.requiredDate || null,
+        heatCode: l.heatCode?.trim() || undefined,
       })),
     }
     setSaving(true)
@@ -568,6 +577,7 @@ export default function MaterialInwardPage() {
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Already Received</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Received</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Pending</th>
@@ -587,6 +597,7 @@ export default function MaterialInwardPage() {
                                           <td className="px-3 py-2 text-text-muted">{l.description || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">{(l as any).make || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">{(l as any).manufacturer || '-'}</td>
+                                          <td className="px-3 py-2 text-text-primary">{(l as { heatCode?: string | null }).heatCode || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">
                                             {fmtQty(en.already)}
                                             {en.alreadyDates.length > 0 && (
@@ -619,7 +630,7 @@ export default function MaterialInwardPage() {
                                       <tr>
                                         <td className="px-3 py-2 text-text-muted">{m.dcReference || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{fmtDate(m.createdAt)}</td>
-                                        <td colSpan={7} className="px-3 py-2 text-center text-text-muted">No line items</td>
+                                        <td colSpan={8} className="px-3 py-2 text-center text-text-muted">No line items</td>
                                       </tr>
                                     )
                                   })}
@@ -739,6 +750,14 @@ export default function MaterialInwardPage() {
                       <Input id={`in-recv-${line.key}`} label="Already Received" value={line.received} readOnly />
                       <Input id={`in-rej-${line.key}`} label="Rejected (to re-supply)" value={line.rejected} readOnly />
                       <Input id={`in-pending-${line.key}`} label="Pending Qty" value={line.pending} readOnly />
+                      <Input
+                        id={`in-heat-${line.key}`}
+                        label="Heat Code"
+                        placeholder="e.g. H-12345"
+                        value={line.heatCode}
+                        onChange={(e) => setForm((prev) => ({ ...prev, lines: prev.lines.map((l) => (l.key === line.key ? { ...l, heatCode: e.target.value } : l)) }))}
+                        disabled={mode === 'view'}
+                      />
                       <div>
                         <Input
                           id={`in-qtyrecv-${line.key}`}
@@ -786,6 +805,7 @@ export default function MaterialInwardPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Ordered</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Already Received</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Received</th>
@@ -800,6 +820,7 @@ export default function MaterialInwardPage() {
                         <td className="px-3 py-2 text-text-primary">{l.partNumber || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{l.description || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{l.revision || '-'}</td>
+                        <td className="px-3 py-2 text-text-primary">{l.heatCode || '-'}</td>
                         <td className="px-3 py-2 text-right text-text-muted">{fmtQty(en.ordered)}</td>
                         <td className="px-3 py-2 text-right text-text-muted">
                           {fmtQty(en.already)}
@@ -814,7 +835,7 @@ export default function MaterialInwardPage() {
                     )
                   })}
                   {preview.lines.length === 0 && (
-                    <tr><td colSpan={8} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
+                    <tr><td colSpan={9} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
                   )}
                 </tbody>
               </table>

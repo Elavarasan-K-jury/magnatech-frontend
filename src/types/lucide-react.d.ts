@@ -82,6 +82,7 @@ declare module 'lucide-react' {
   export const PowerOff: Icon
   export const Printer: Icon
   export const RefreshCw: Icon
+  export const Repeat2: Icon
   export const RotateCcw: Icon
   export const Save: Icon
   export const Search: Icon

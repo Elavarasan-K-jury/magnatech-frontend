@@ -390,6 +390,7 @@ export interface CustomerOrder {
   agreedDate: string | null
   deliveryDate: string | null
   requiredDate: string | null
+  isRepeatOrder?: boolean | null
   lines?: CustomerOrderLine[]
   createdAt: string
   updatedAt: string
@@ -768,6 +769,7 @@ export interface PurchaseInwardLine {
   quantityReturned?: number | null
   returnDenote?: string | null
   returnedAt?: string | null
+  heatCode?: string | null
   createdAt?: string
   updatedAt?: string
 }
@@ -825,6 +827,7 @@ export interface MaterialIssue {
   remarks: string | null
   make: string | null
   manufacturer: string | null
+  heatCode?: string | null
   createdAt: string
   updatedAt: string
 }

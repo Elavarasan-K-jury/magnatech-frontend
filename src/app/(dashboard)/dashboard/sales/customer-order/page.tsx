@@ -14,8 +14,9 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
-import { inDateRange } from '@/lib/utils'
+import { Eye, Plus, Pencil, Trash2, Repeat2 } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { cn, inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -32,7 +33,7 @@ interface LineRow {
 }
 
 interface FormData {
-  customerName: string; quotationReference: string
+  customerName: string; quotationReference: string; isRepeatOrder: boolean
   lines: LineRow[]
 }
 type Errors = Partial<Record<keyof FormData, string>>
@@ -45,7 +46,7 @@ const newLine = (): LineRow => ({
 })
 
 const emptyForm: FormData = {
-  customerName: '', quotationReference: '',
+  customerName: '', quotationReference: '', isRepeatOrder: false,
   lines: [newLine()],
 }
 
@@ -118,22 +119,30 @@ export default function CustomerOrderPage() {
     return ordered
   }, [form.quotationReference, customerOrders])
 
+  // 'open' = has order-received lines not yet fully ordered; 'closed' = consumed or none
+  function quotationState(q: Quotation): 'open' | 'closed' {
+    const received = (q.lines || []).filter((l) => (l as any).orderReceived === true)
+    if (received.length === 0) return 'closed'
+    const ordered = new Set<string>()
+    customerOrders.forEach((co) => {
+      if (co.quotationReference === q.quotationReference) {
+        (co.lines || []).forEach((l) => ordered.add(l.productNoName))
+      }
+    })
+    return received.some((l) => !ordered.has(l.productNoName)) ? 'open' : 'closed'
+  }
+
   const quotationOpts = form.customerName
     ? quotations
         .filter((q) => {
           if (q.customerName !== form.customerName) return false
-          const received = (q.lines || []).filter((l) => (l as any).orderReceived === true)
-          if (received.length === 0) return false
-          const ordered = new Set<string>()
-          customerOrders.forEach((co) => {
-            if (co.quotationReference === q.quotationReference) {
-              (co.lines || []).forEach((l) => ordered.add(l.productNoName))
-            }
-          })
-          const remaining = received.filter((l) => !ordered.has(l.productNoName))
-          return remaining.length > 0
+          if (form.isRepeatOrder) return true // repeat: ALL quotations, even closed
+          return quotationState(q) === 'open'
         })
-        .map((q) => ({ value: q.quotationReference, label: `${q.quotationReference} - ${q.customerName}` }))
+        .map((q) => ({
+          value: q.quotationReference,
+          label: `${q.quotationReference} - ${q.customerName}${form.isRepeatOrder && quotationState(q) === 'closed' ? ' · Closed' : ''}`,
+        }))
     : []
   const fromQuotation = form.quotationReference !== ''
 
@@ -145,11 +154,12 @@ export default function CustomerOrderPage() {
         (!q ||
           r.orderNumber.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q) ||
-          (r.quotationReference || '').toLowerCase().includes(q))
+          (r.quotationReference || '').toLowerCase().includes(q) ||
+          (r.isRepeatOrder === true && 'repeat'.includes(q)))
     )
   }, [customerOrders, search, dateFrom, dateTo, fyStart, fyEnd])
 
-  function handleQuotationChange(ref: string) {
+  function handleQuotationChange(ref: string, repeat = form.isRepeatOrder) {
     setVal('quotationReference', ref)
     if (!ref) return
     const matchingQuos = quotations.filter((q) => q.quotationReference === ref && q.customerName === form.customerName)
@@ -162,12 +172,15 @@ export default function CustomerOrderPage() {
           (co.lines || []).forEach((l) => orderedNow.add(l.productNoName))
         }
       })
-      const remaining = (quo.lines || [])
-        .filter((l) => (l as any).orderReceived === true && !orderedNow.has(l.productNoName))
-      if (remaining.length > 0) {
+      // Repeat: ALL lines of the quotation (incl. closed / already ordered / never order-received)
+      // Normal: only order-received lines not yet ordered
+      const source = repeat
+        ? (quo.lines || [])
+        : (quo.lines || []).filter((l) => (l as any).orderReceived === true && !orderedNow.has(l.productNoName))
+      if (source.length > 0) {
         setForm((prev) => ({
           ...prev,
-          lines: remaining.map((l) => ({
+          lines: source.map((l) => ({
             _key: ++lineKey,
             orderNumber: '', date: todayStr(),
             productId: l.productId || l.productNoName,
@@ -182,6 +195,27 @@ export default function CustomerOrderPage() {
       } else {
         setForm((prev) => ({ ...prev, lines: [] }))
       }
+    }
+  }
+
+  function toggleRepeat() {
+    if (mode === 'view') return
+    const next = !form.isRepeatOrder
+    setVal('isRepeatOrder', next)
+    if (errors.quotationReference) setErrors((prev) => { const n = { ...prev }; delete n.quotationReference; return n })
+    if (mode !== 'create' || !form.quotationReference) return
+    const ref = form.quotationReference
+    if (next) {
+      handleQuotationChange(ref, true)
+      return
+    }
+    // repeat turned OFF: keep the quotation only if it is still valid in normal mode
+    const quo = quotations.find((q) => q.quotationReference === ref && q.customerName === form.customerName)
+    if (quo && quotationState(quo) === 'open') {
+      handleQuotationChange(ref, false)
+    } else {
+      setVal('quotationReference', '')
+      setForm((prev) => ({ ...prev, lines: [{ ...newLine(), date: todayStr() }] }))
     }
   }
 
@@ -203,6 +237,7 @@ export default function CustomerOrderPage() {
   function validate(): Errors {
     const e: Errors = {}
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
+    if (form.isRepeatOrder && !form.quotationReference) e.quotationReference = 'Select a quotation for a repeat order'
     if (form.lines.length > 0) {
       const missingOrder = form.lines.some((l) => !l.orderNumber.trim())
       if (missingOrder) e.lines = 'Order Number is required for each product'
@@ -256,6 +291,7 @@ export default function CustomerOrderPage() {
           agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '' }]
     setForm({
       customerName: item.customerName, quotationReference: item.quotationReference || '',
+      isRepeatOrder: item.isRepeatOrder === true,
       lines,
     })
     setErrors({})
@@ -282,6 +318,7 @@ export default function CustomerOrderPage() {
             date: line.date,
             customerName: form.customerName,
             quotationReference: form.quotationReference || undefined,
+            isRepeatOrder: form.isRepeatOrder,
           },
           lines: [{
             productId: line.productId || undefined,
@@ -374,7 +411,12 @@ export default function CustomerOrderPage() {
                     const lineVal = ((line?.orderQuantity ?? line?.quantity ?? 0) * (line?.price ?? 0))
                     return (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.orderNumber}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">
+                        {item.orderNumber}
+                        {item.isRepeatOrder === true && (
+                          <Badge variant="info" className="ml-2 align-middle"><Repeat2 className="w-3 h-3 mr-1" />Repeat Order</Badge>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quotationReference || '-'}</td>
@@ -413,6 +455,12 @@ export default function CustomerOrderPage() {
         }
       >
         <div className="space-y-4">
+          {form.isRepeatOrder && (
+            <div className="flex items-center gap-2">
+              <Badge variant="info"><Repeat2 className="w-3 h-3 mr-1" />Repeat Order</Badge>
+              <span className="text-[11px] text-text-muted">Re-ordered against an existing quotation</span>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
             <div className="col-span-2">
               <SearchableSelect
@@ -437,15 +485,54 @@ export default function CustomerOrderPage() {
               />
             </div>
             <div className="col-span-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.isRepeatOrder}
+                id="coRepeatOrder"
+                onClick={toggleRepeat}
+                disabled={mode === 'view'}
+                className={cn(
+                  'w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors',
+                  form.isRepeatOrder
+                    ? 'border-primary/50 bg-primary/5'
+                    : 'border-border bg-surface-muted/50 hover:border-primary/30',
+                  mode === 'view' && 'cursor-default opacity-80'
+                )}
+              >
+                <span className={cn(
+                  'relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors',
+                  form.isRepeatOrder ? 'bg-primary' : 'bg-border'
+                )}>
+                  <span className={cn(
+                    'absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
+                    form.isRepeatOrder && 'translate-x-4'
+                  )} />
+                </span>
+                <span className="flex-1">
+                  <span className={cn(
+                    'flex items-center gap-1.5 text-xs font-semibold',
+                    form.isRepeatOrder ? 'text-primary' : 'text-text-primary'
+                  )}>
+                    <Repeat2 className="w-3.5 h-3.5" /> Repeat Order
+                  </span>
+                  <span className="block text-[11px] text-text-muted mt-0.5">
+                    Re-order from any of this customer&apos;s quotations, including closed ones
+                  </span>
+                </span>
+              </button>
+            </div>
+            <div className="col-span-2">
               <Select
                 id="coQuotation"
                 label="Quotation Reference"
                 options={quotationOpts}
-                placeholder={!form.customerName ? 'Select a customer first...' : quotationOpts.length > 0 ? 'Select quotation (order received)...' : 'No quotations with order received for this customer'}
+                placeholder={!form.customerName ? 'Select a customer first...' : quotationOpts.length > 0 ? (form.isRepeatOrder ? 'Select any quotation (incl. closed)...' : 'Select quotation (order received)...') : (form.isRepeatOrder ? 'No quotations for this customer' : 'No quotations with order received for this customer')}
                 value={form.quotationReference}
                 onChange={(e) => handleQuotationChange(e.target.value)}
                 disabled={mode === 'view'}
               />
+              {errors.quotationReference && <p className="text-xs text-error mt-1">{errors.quotationReference}</p>}
             </div>
           </div>
 
@@ -509,7 +596,7 @@ export default function CustomerOrderPage() {
             </div>
           ) : form.quotationReference ? (
             <div className="p-4 rounded-lg border border-border bg-surface-muted text-center">
-              <p className="text-xs text-text-muted">All products from this quotation have already been ordered.</p>
+              <p className="text-xs text-text-muted">{form.isRepeatOrder ? 'This quotation has no product lines.' : 'All products from this quotation have already been ordered.'}</p>
             </div>
           ) : null}
 

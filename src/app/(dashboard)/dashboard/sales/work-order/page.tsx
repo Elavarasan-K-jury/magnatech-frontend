@@ -14,7 +14,8 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Repeat2 } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -68,7 +69,7 @@ export default function WorkOrderPage() {
     return map
   }, [products])
 
-  const coOpts = customerOrders.map((c) => ({ value: c.id, label: `${c.orderNumber} - ${c.customerName}${c.partNumberName ? ` - ${c.partNumberName}` : ''}` }))
+  const coOpts = customerOrders.map((c) => ({ value: c.id, label: `${c.orderNumber} - ${c.customerName}${c.partNumberName ? ` - ${c.partNumberName}` : ''}${c.isRepeatOrder === true ? ' · Repeat Order' : ''}` }))
 
   const selectedCo = useMemo(() => customerOrders.find((c) => c.id === form.customerOrderId), [customerOrders, form.customerOrderId])
 
@@ -280,9 +281,16 @@ function openView(item: WorkOrder) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {paged.map((item) => (
+                  {paged.map((item) => {
+                    const co = customerOrders.find((c) => c.orderNumber === item.customerOrderNumber || c.id === item.customerOrderId)
+                    return (
                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-muted">{item.customerOrderNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">
+                        {item.customerOrderNumber || '-'}
+                        {co?.isRepeatOrder === true && (
+                          <Badge variant="info" className="ml-2 align-middle"><Repeat2 className="w-3 h-3 mr-1" />Repeat Order</Badge>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{item.workOrderBatchNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{item.workOrderDate || '-'}</td>
@@ -302,7 +310,8 @@ function openView(item: WorkOrder) {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
