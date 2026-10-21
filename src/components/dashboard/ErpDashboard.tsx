@@ -411,9 +411,46 @@ export default function ErpDashboard() {
         </section>
       )}
 
+      {sales && (
+        <section className="space-y-4">
+          <SectionTitle title="Sales" subtitle="Quotations, customer orders, work orders and invoices" />
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <StatCard label="Quotes Sent" value={sales.quotations.total} icon={ClipboardList} color="text-primary bg-primary/10" href={sHref('quotation')} />
+            <StatCard label="Orders Won" value={sales.customerOrders.total} icon={CheckCircle2} color="text-success bg-success/10" href={sHref('customer-order')} />
+            <StatCard label="Production Orders" value={sales.workOrders.total} icon={Factory} color="text-secondary bg-secondary/10" href={sHref('work-order')} />
+            <StatCard label="Invoices Issued" value={sales.saleInvoices.total} icon={IndianRupee} color="text-warning bg-warning/10" href={sHref('sale-invoice')} />
+            <StatCard label="Customers" value={sales.customers.total} icon={Users2} color="text-secondary bg-secondary/10" href={sHref('customer-detail')} />
+            <StatCard label="Sales Value" value={`₹${salesValue.toLocaleString()}`} icon={IndianRupee} color="text-success bg-success/10" href={sHref('customer-order')} />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <Panel title="Quotes Sent by Month" subtitle="Quotations issued per month" icon={ClipboardList} count={sales.quotations.total} viewHref={sHref('quotation')}>
+              <BarChart data={toBar(sales.quotations.byMonth)} />
+            </Panel>
+            <Panel title="Orders Won by Month" subtitle="Confirmed customer orders per month" icon={CheckCircle2} count={sales.customerOrders.total} viewHref={sHref('customer-order')}>
+              <BarChart data={toBar(sales.customerOrders.byMonth)} />
+            </Panel>
+            <Panel title="Production Orders by Month" subtitle="Work orders created per month" icon={Factory} count={sales.workOrders.total} viewHref={sHref('work-order')}>
+              <BarChart data={toBar(sales.workOrders.byMonth)} />
+            </Panel>
+          </div>
+        </section>
+      )}
+
+      {engineering && engineering.engineeringChangeNotes.byMonth.length > 0 && (
+        <section className="space-y-4">
+          <SectionTitle title="Engineering" subtitle="Engineering change notes issued per month" />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <Panel title="Design Changes by Month" subtitle="Engineering change notes per month" icon={TriangleAlert} count={engineering.engineeringChangeNotes.total} viewHref="/dashboard/engineering/engineering-change-note">
+              <BarChart data={toBar(engineering.engineeringChangeNotes.byMonth)} />
+            </Panel>
+          </div>
+        </section>
+      )}
+
       {material && (
         <section className="space-y-4">
-          <SectionTitle title="Buying" subtitle="Supplier orders, goods received and materials" />
+          <SectionTitle title="Material Management" subtitle="Purchase orders, goods received, stock and suppliers" />
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Orders Placed" value={material.purchaseOrders.total} icon={ShoppingCart} color="text-primary bg-primary/10" href={mHref('purchase-orders')} />
             <StatCard label="Goods Received" value={material.purchaseInwards.total} icon={Truck} color="text-secondary bg-secondary/10" href={mHref('material-inward')} />
@@ -445,35 +482,9 @@ export default function ErpDashboard() {
         </section>
       )}
 
-      {sales && (
-        <section className="space-y-4">
-          <SectionTitle title="Selling" subtitle="Quotes, orders and invoices" />
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <StatCard label="Quotes Sent" value={sales.quotations.total} icon={ClipboardList} color="text-primary bg-primary/10" href={sHref('quotation')} />
-            <StatCard label="Orders Won" value={sales.customerOrders.total} icon={CheckCircle2} color="text-success bg-success/10" href={sHref('customer-order')} />
-            <StatCard label="Production Orders" value={sales.workOrders.total} icon={Factory} color="text-secondary bg-secondary/10" href={sHref('work-order')} />
-            <StatCard label="Invoices Issued" value={sales.saleInvoices.total} icon={IndianRupee} color="text-warning bg-warning/10" href={sHref('sale-invoice')} />
-            <StatCard label="Customers" value={sales.customers.total} icon={Users2} color="text-secondary bg-secondary/10" href={sHref('customer-detail')} />
-            <StatCard label="Sales Value" value={salesValue > 0 ? `₹${salesValue.toLocaleString()}` : 'No invoiced value yet'} icon={IndianRupee} color="text-success bg-success/10" href={sHref('customer-order')} />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            <Panel title="Quotes Sent by Month" subtitle="Quotations issued per month" icon={ClipboardList} count={sales.quotations.total} viewHref={sHref('quotation')}>
-              <BarChart data={toBar(sales.quotations.byMonth)} />
-            </Panel>
-            <Panel title="Orders Won by Month" subtitle="Confirmed customer orders per month" icon={CheckCircle2} count={sales.customerOrders.total} viewHref={sHref('customer-order')}>
-              <BarChart data={toBar(sales.customerOrders.byMonth)} />
-            </Panel>
-            <Panel title="Production Orders by Month" subtitle="Work orders created per month" icon={Factory} count={sales.workOrders.total} viewHref={sHref('work-order')}>
-              <BarChart data={toBar(sales.workOrders.byMonth)} />
-            </Panel>
-          </div>
-        </section>
-      )}
-
       {production && (
         <section className="space-y-4">
-          <SectionTitle title="Making" subtitle="Shop floor activity" />
+          <SectionTitle title="Production" subtitle="Route cards, machine schedules and job logs" />
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Job Cards" value={production.routeCards.total} icon={Factory} color="text-primary bg-primary/10" href={pHref('route-card')} />
             <StatCard label="Machines Scheduled" value={production.machineSchedules.total} icon={Factory} color="text-secondary bg-secondary/10" href={pHref('machine-schedule')} />
@@ -493,14 +504,14 @@ export default function ErpDashboard() {
 
       {quality && (
         <section className="space-y-4">
-          <SectionTitle title="Checking" subtitle="Inspections and instrument checks" />
+          <SectionTitle title="Quality" subtitle="Inspections, first article reports and instrument calibration" />
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <StatCard label="Incoming Checks" value={quality.inspections.incoming} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('incoming-inspection')} />
-            <StatCard label="In-Process Checks" value={quality.inspections.inprocess} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('inprocess-inspection')} />
-            <StatCard label="Final Checks" value={quality.inspections.final} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('final-inspection')} />
-            <StatCard label="First Article Checks" value={quality.faiReports.total} icon={FileCheck2} color="text-primary bg-primary/10" href={qHref('fai-report')} />
+            <StatCard label="Incoming Inspections" value={quality.inspections.incoming} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('incoming-inspection')} />
+            <StatCard label="In-Process Inspections" value={quality.inspections.inprocess} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('inprocess-inspection')} />
+            <StatCard label="Final Inspections" value={quality.inspections.final} icon={FlaskConical} color="text-secondary bg-secondary/10" href={qHref('final-inspection')} />
+            <StatCard label="FAI Reports" value={quality.faiReports.total} icon={FileCheck2} color="text-primary bg-primary/10" href={qHref('fai-report')} />
             <StatCard label="Instruments" value={quality.instruments.total} icon={Boxes} color="text-secondary bg-secondary/10" href={qHref('instrument')} />
-            <StatCard label="Checks Overdue" value={quality.calibrationPlans.overdue} icon={AlarmClock} color="text-error bg-error/10" href={qHref('calibration-plan')} />
+            <StatCard label="Calibration Overdue" value={quality.calibrationPlans.overdue} icon={AlarmClock} color="text-error bg-error/10" href={qHref('calibration-plan')} />
           </div>
 
           {quality.faiReports.byStatus.length > 0 && (
@@ -508,22 +519,11 @@ export default function ErpDashboard() {
               <Panel title="First Article Results" subtitle="Passed or needing rework" icon={FileCheck2} count={quality.faiReports.total} viewHref={qHref('fai-report')}>
                 <DonutChart data={quality.faiReports.byStatus.map((s) => ({ label: friendly(s.status), value: s.count }))} />
               </Panel>
-              <Panel title="First Article Checks by Month" subtitle="First article inspections per month" icon={FileCheck2} count={quality.faiReports.total} viewHref={qHref('fai-report')}>
+              <Panel title="FAI Reports by Month" subtitle="First article inspections per month" icon={FileCheck2} count={quality.faiReports.total} viewHref={qHref('fai-report')}>
                 <BarChart data={toBar(quality.faiReports.byMonth)} />
               </Panel>
             </div>
           )}
-        </section>
-      )}
-
-      {engineering && engineering.engineeringChangeNotes.byMonth.length > 0 && (
-        <section className="space-y-4">
-          <SectionTitle title="Design Changes" subtitle="Engineering change notes issued per month" />
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            <Panel title="Design Changes by Month" subtitle="Engineering change notes per month" icon={TriangleAlert} count={engineering.engineeringChangeNotes.total} viewHref="/dashboard/engineering/engineering-change-note">
-              <BarChart data={toBar(engineering.engineeringChangeNotes.byMonth)} />
-            </Panel>
-          </div>
         </section>
       )}
     </div>

@@ -226,14 +226,14 @@ export default function TrainingAssignmentsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{getName('training_assignments')}</h1>
+        <h1 className="text-lg sm:text-2xl font-bold">{getName('training_assignments')}</h1>
         {can('TRAINING_ASSIGNMENT_CREATE') && (
         <Button onClick={openCreate} size="sm"><Plus className="w-4 h-4 mr-1" />Assign Training</Button>
         )}
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-4">
         {[
           { label: 'Total', count: stats?.assignments ?? assignments.length },
           { label: 'Pending', count: stats?.pending ?? assignments.filter((a) => a.status === 'pending').length },
@@ -241,23 +241,24 @@ export default function TrainingAssignmentsPage() {
           { label: 'Completed', count: stats?.completed ?? assignments.filter((a) => a.status === 'completed').length },
           { label: 'Overdue', count: stats?.overdue ?? assignments.filter((a) => a.status === 'overdue').length },
         ].map((s) => (
-          <Card key={s.label} className="p-3 text-center">
-            <div className="text-2xl font-bold">{s.count}</div>
-            <div className="text-xs text-text-muted">{s.label}</div>
+          <Card key={s.label} className="p-2 sm:p-3 text-center">
+            <div className="text-lg sm:text-2xl font-bold">{s.count}</div>
+            <div className="text-[10px] sm:text-xs text-text-muted">{s.label}</div>
           </Card>
         ))}
       </div>
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-4">
-            <Input placeholder="Search assignments..." value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} options={statusFilterOpts} className="w-40" />
-            <span className="text-sm text-text-muted">{filtered.length} assignments</span>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+            <Input placeholder="Search assignments..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full sm:max-w-sm" />
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} options={statusFilterOpts} className="w-36 sm:w-40" />
+            <span className="text-xs sm:text-sm text-text-muted">{filtered.length} assignments</span>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-border">
                 <th className="px-4 py-3 text-left text-xs font-medium text-text-muted uppercase w-8" />
@@ -346,6 +347,7 @@ export default function TrainingAssignmentsPage() {
               )}
             </tbody>
           </table>
+          </div>
         </CardContent>
       </Card>
 

@@ -11,6 +11,7 @@ import {
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
   PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
+  ClipboardCheck,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -107,12 +108,13 @@ const qualityItems = [
 ]
 
 const trainingItems = [
+  { href: '/dashboard/training/my-trainings', label: 'My Trainings', icon: ClipboardCheck, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'my_trainings' },
   { href: '/dashboard/training/skill-matrix', label: 'Skill Matrix', icon: Layers, modulePrefix: 'TRAINING_SKILL_MATRIX', featureKey: 'skill_matrix' },
   { href: '/dashboard/training/competency', label: 'Competency', icon: CheckCircle2, modulePrefix: 'TRAINING_COMPETENCY', featureKey: 'competency' },
   { href: '/dashboard/training/categories', label: 'Categories', icon: Tag, modulePrefix: 'TRAINING_CATEGORY', featureKey: 'training_categories' },
   { href: '/dashboard/training/items', label: 'Training Items', icon: FileText, modulePrefix: 'TRAINING_ITEM', featureKey: 'training_items' },
   { href: '/dashboard/training/plans', label: 'Training Plans', icon: ClipboardList, modulePrefix: 'TRAINING_PLAN', featureKey: 'training_plans' },
-  { href: '/dashboard/training/assignments', label: 'Assign Training', icon: Users, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'training_assignments' },
+  { href: '/dashboard/training/assignments', label: 'Assign Training', icon: Users, modulePrefix: 'TRAINING_ASSIGNMENT', featureKey: 'training_assignments', requireCreate: true },
   { href: '/dashboard/training/external-training', label: 'External Training', icon: GraduationCap, modulePrefix: 'TRAINING_EXTERNAL', featureKey: 'training_external' },
 ]
 
@@ -132,6 +134,7 @@ export function Sidebar() {
   const pathname = usePathname()
   const logout = useAuthStore((s) => s.logout)
   const canManageRBAC = useAuthStore((s) => s.canManageRBAC)
+  const can = useAuthStore((s) => s.can)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const hasModuleAccess = useAuthStore((s) => s.hasModuleAccess)
   const user = useAuthStore((s) => s.user)
@@ -173,7 +176,8 @@ export function Sidebar() {
     sa || hasModuleAccess(item.modulePrefix)
   )
   const visibleTraining = trainingItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+    (sa || hasModuleAccess(item.modulePrefix)) &&
+    (!item.requireCreate || sa || can('TRAINING_ASSIGNMENT_CREATE'))
   )
   const visibleSettings = settingsItems.filter((item) =>
     sa || hasModuleAccess(item.modulePrefix)

@@ -1605,6 +1605,27 @@ export async function getBomIndexParts(productId: string) {
   return data.data as { indexNo: number; partNumber: string; partName: string; serialNumber: string; fairIdentifier: string; comments: string }[]
 }
 
+export interface FaiTestedSerial {
+  serialNumber: string
+  sources: string[]
+  readings: {
+    balloonNo: string | null
+    zone: string | null
+    characteristic: string | null
+    tolUpper: string | null
+    tolLower: string | null
+    instrumentRequired: string | null
+    actualValue: string
+    result: string
+    inspectionType: string
+  }[]
+}
+
+export async function getFaiTestedSerials(productNumber: string) {
+  const { data } = await api.get('/quality/fai-reports/tested-serials', { params: { productNumber } })
+  return data.data as FaiTestedSerial[]
+}
+
 export async function getFaiReport(id: string) {
   const { data } = await api.get(`/quality/fai-reports/${id}`)
   return data.data as FAIReport
@@ -2094,6 +2115,16 @@ export async function updateTrainingRecord(id: string, payload: Partial<Training
   return data.data as TrainingRecord
 }
 
+export async function startTrainingAssignment(id: string) {
+  const { data } = await api.put(`/training/assignments/${id}/start`)
+  return data.data as TrainingAssignment
+}
+
+export async function selfUpdateTrainingRecord(id: string, payload: Partial<TrainingRecord>) {
+  const { data } = await api.put(`/training/assignments/records/${id}/self`, payload)
+  return data.data as TrainingRecord
+}
+
 /* ─────────── TRAINING - STATS ─────────── */
 
 export async function getTrainingStats(params?: Record<string, string>) {
@@ -2392,6 +2423,7 @@ export async function getProductOptions() {
   const { data } = await api.get('/engineering/products/options')
   return data.data as {
     id: string; productNo: string; name: string; status?: string; approvalStatus?: string; revision?: string
+    sourceCustomer?: string | null; sourceOrderNumber?: string | null; drawingNo?: string | null; drawingRevision?: string | null
   }[]
 }
 

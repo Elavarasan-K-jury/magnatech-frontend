@@ -107,8 +107,11 @@ export default function EightDReportPage() {
 
   const productMap = useMemo(() => {
     const m: Record<string, { productName: string; customerName: string; productId: string | null; revision: string; drawingNo: string; drawingRevision: string; sourceOrderNumber: string }> = {}
-    products.forEach((p: any) => {
+    const active = products.filter((p) => p.status !== 'Inactive')
+    const source = active.length ? active : products
+    source.forEach((p: any) => {
       const key = p.productNo || p.partNumber || p.id
+      if (m[key]) return
       m[key] = {
         productName: p.name || p.productName || '',
         customerName: p.sourceCustomer || p.customerName || '',

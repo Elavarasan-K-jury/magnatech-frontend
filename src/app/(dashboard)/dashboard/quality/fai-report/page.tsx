@@ -13,8 +13,8 @@ import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
-import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType } from 'lucide-react'
-import { exportFaiReportExcel, exportFaiReportPdf } from '@/lib/api'
+import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType, Send, CheckCircle } from 'lucide-react'
+import { exportFaiReportExcel, exportFaiReportPdf, getFaiTestedSerials, type FaiTestedSerial } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import type { FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine } from '@/types'
@@ -28,6 +28,8 @@ const STATUS_OPTIONS = [
   { value: 'submitted', label: 'Submitted' },
   { value: 'approved', label: 'Approved' },
 ]
+
+const FORM_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value)
 
 const DETAIL_ASSY_OPTIONS = [
   { value: 'detail', label: 'Detail' },
@@ -49,7 +51,7 @@ function makeMaterialProcess(lineNo: number): FAIMaterialProcess {
   return { lineNo, materialProcessName: null, specRevNumber: null, supplierName: null, supplierCode: null, certOfConformanceNo: null, functionalTestReq: false }
 }
 
-function makeCharacteristic(charNo: number): FAILine {
+function makeCharacteristic(charNo: string | number): FAILine {
   return { charNo, referenceLocation: null, characteristicDesignator: null, engineeringRequirement: null, upperTol: null, lowerTol: null, actualData: null, result: null, inspectionMethod: null }
 }
 
@@ -93,6 +95,7 @@ export default function FAIReportPage() {
   const [saving, setSaving] = useState(false)
 
   const [form, setForm] = useState({
+    status: 'draft',
     productNumber: '', productName: '', serialNumber: '', fairIdentifier: '',
     productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '',
     manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '',
@@ -103,6 +106,7 @@ export default function FAIReportPage() {
   const [indexParts, setIndexParts] = useState<FAIIndexPart[]>([])
   const [materialProcesses, setMaterialProcesses] = useState<FAIMaterialProcess[]>([])
   const [characteristics, setCharacteristics] = useState<FAILine[]>([])
+  const [testedSerials, setTestedSerials] = useState<FaiTestedSerial[]>([])
 
   useEffect(() => { fetchFaiReports(); fetchProducts(); fetchCustomers() }, [])
 
@@ -123,7 +127,13 @@ export default function FAIReportPage() {
 
   const productMap = useMemo(() => {
     const m: Record<string, { productName: string; customerName: string; revision: string; drawingNo: string; drawingRevision: string }> = {}
-    products.forEach((p: any) => { m[p.productNo || p.partNumber || p.id] = { productName: p.productName || p.name || '', customerName: p.sourceCustomer || p.customerName || '', revision: p.revision || '', drawingNo: p.drawingNo || '', drawingRevision: p.drawingRevision || '' } })
+    const active = products.filter((p) => p.status !== 'Inactive')
+    const source = active.length ? active : products
+    source.forEach((p: any) => {
+      const key = p.productNo || p.partNumber || p.id
+      if (m[key]) return
+      m[key] = { productName: p.productName || p.name || '', customerName: p.sourceCustomer || p.customerName || '', revision: p.revision || '', drawingNo: p.drawingNo || '', drawingRevision: p.drawingRevision || '' }
+    })
     return m
   }, [products])
 
@@ -160,11 +170,46 @@ export default function FAIReportPage() {
     }
   }
 
+  // Load tested serials (Final + In-process) for the selected product
+  useEffect(() => {
+    if (!openPanel || !form.productNumber) return
+    let cancelled = false
+    getFaiTestedSerials(form.productNumber)
+      .then((s) => { if (!cancelled) setTestedSerials(s) })
+      .catch(() => { if (!cancelled) setTestedSerials([]) })
+    return () => { cancelled = true }
+  }, [form.productNumber, openPanel])
+
+  const serialOptions = testedSerials.map((s) => ({ value: s.serialNumber, label: `${s.serialNumber} (${s.sources.join(', ')})` }))
+
+  function handleSerialSelect(serial: string) {
+    const entry = testedSerials.find((s) => s.serialNumber === serial)
+    if (!entry) return
+    const rows: FAILine[] = entry.readings.map((r) => ({
+      charNo: serial,
+      referenceLocation: r.balloonNo,
+      characteristicDesignator: r.zone,
+      engineeringRequirement: r.characteristic,
+      upperTol: r.tolUpper,
+      lowerTol: r.tolLower,
+      actualData: r.actualValue,
+      result: r.result ? r.result.toLowerCase() : null,
+      inspectionMethod: r.instrumentRequired,
+    }))
+    setCharacteristics((prev) => {
+      const existing = new Set(prev.map((c) => `${c.charNo}|${c.referenceLocation}|${c.characteristicDesignator}`))
+      const fresh = rows.filter((r) => !existing.has(`${r.charNo}|${r.referenceLocation}|${r.characteristicDesignator}`))
+      return [...prev, ...fresh]
+    })
+    setForm((f) => ({ ...f, serialNumber: serial }))
+  }
+
   function openCreate() {
-    setForm({ productNumber: '', productName: '', serialNumber: '', fairIdentifier: '', productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '', manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '', customerName: '', reasonForFai: '', programProject: '', preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '', customerApprovedName: '', customerApprovedDate: '' })
+    setForm({ status: 'draft', productNumber: '', productName: '', serialNumber: '', fairIdentifier: '', productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '', manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '', customerName: '', reasonForFai: '', programProject: '', preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '', customerApprovedName: '', customerApprovedDate: '' })
     setIndexParts([])
     setMaterialProcesses([])
     setCharacteristics([])
+    setTestedSerials([])
     setStep(0)
     setEditingReport(null)
     setOpenPanel('create')
@@ -172,11 +217,13 @@ export default function FAIReportPage() {
 
   function openEdit(r: FAIReport) {
     setForm({
+      status: r.status || 'draft',
       productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
     setIndexParts(r.indexParts || [])
     setMaterialProcesses(r.materialProcesses || [])
     setCharacteristics(r.characteristics || [])
+    setTestedSerials([])
     setStep(0)
     setEditingReport(r)
     setOpenPanel('edit')
@@ -184,11 +231,13 @@ export default function FAIReportPage() {
 
   function openView(r: FAIReport) {
     setForm({
+      status: r.status || 'draft',
       productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
     setIndexParts(r.indexParts || [])
     setMaterialProcesses(r.materialProcesses || [])
     setCharacteristics(r.characteristics || [])
+    setTestedSerials([])
     setStep(0)
     setEditingReport(r)
     setOpenPanel('view')
@@ -217,6 +266,22 @@ export default function FAIReportPage() {
     try { await deleteFAIReport(id); toast.success('Deleted') } catch { toast.error('Error deleting') }
   }
 
+  async function handleQuickStatus(r: FAIReport, status: string) {
+    const label = status === 'submitted' ? 'Submit' : 'Approve'
+    const ok = await confirmDialog.ask({
+      title: `${label} FAI Report`,
+      message: `Mark ${r.faiNo} as ${status.replace('_', ' ')}?`,
+      confirmLabel: label,
+    })
+    if (!ok) return
+    try {
+      await updateFAIReport(r.id, { status })
+      toast.success(`${r.faiNo} marked as ${status}`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update status')
+    }
+  }
+
   async function handleExport(id: string, type: 'excel' | 'pdf') {
     try {
       const blob = type === 'excel' ? await exportFaiReportExcel(id) : await exportFaiReportPdf(id)
@@ -227,8 +292,11 @@ export default function FAIReportPage() {
     } catch { toast.error('Export failed') }
   }
 
-  const productOptions = products.map((p: any) => ({ value: p.productNo || p.partNumber || p.id, label: `${p.productNo || p.partNumber || p.id} — ${p.productName || p.name}` }))
-  const customerOptions = customers.map((c: any) => ({ value: c.name, label: c.name }))
+  const productOptions = products.filter((p) => p.status !== 'Inactive').map((p: any) => ({ value: p.productNo || p.partNumber || p.id, label: `${p.productNo || p.partNumber || p.id} — ${p.productName || p.name}` }))
+  const customerOptions = customers.map((c: any) => ({ value: c.customerName, label: c.customerName }))
+  if (form.customerName && !customerOptions.some((o) => o.value === form.customerName)) {
+    customerOptions.push({ value: form.customerName, label: form.customerName })
+  }
   const isView = openPanel === 'view'
 
   const panelFooter = (
@@ -291,6 +359,12 @@ export default function FAIReportPage() {
                     <td className="py-2 pr-3 pl-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openView(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
+                        {can('QUALITY_FAI_REPORT_EDIT') && (r.status === 'draft' || r.status?.startsWith('step')) && (
+                        <button onClick={() => handleQuickStatus(r, 'submitted')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-primary transition-colors" title="Submit for approval"><Send size={14} /></button>
+                        )}
+                        {can('QUALITY_FAI_REPORT_EDIT') && r.status === 'submitted' && (
+                        <button onClick={() => handleQuickStatus(r, 'approved')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-success transition-colors" title="Approve"><CheckCircle size={14} /></button>
+                        )}
                         {can('QUALITY_FAI_REPORT_EDIT') && (
                         <button onClick={() => openEdit(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="Edit"><Pencil size={14} /></button>
                         )}
@@ -363,7 +437,11 @@ export default function FAIReportPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Serial Number</label>
-                  <Input value={form.serialNumber} onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} disabled={isView} />
+                  {serialOptions.length > 0 ? (
+                    <SearchableSelect options={serialOptions} value={form.serialNumber || ''} onChange={(v) => setForm((f) => ({ ...f, serialNumber: v }))} placeholder="Search tested serial..." disabled={isView} entity="serial" />
+                  ) : (
+                    <Input value={form.serialNumber} onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} disabled={isView} placeholder={form.productNumber ? 'No tested serials found' : 'Select product first'} />
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">FAI Identifier</label>
@@ -396,6 +474,10 @@ export default function FAIReportPage() {
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Detail / Assembly</label>
                   <Select options={[{ value: '', label: 'Select...' }, ...DETAIL_ASSY_OPTIONS]} value={form.detailAssyFai} onChange={(e) => setForm((f) => ({ ...f, detailAssyFai: e.target.value }))} disabled={isView} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Status</label>
+                  <Select options={FORM_STATUS_OPTIONS} value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))} disabled={isView} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">Material Type</label>
@@ -518,7 +600,7 @@ export default function FAIReportPage() {
           <div className="space-y-4">
             <SectionBox title="Characteristic Accountability (Form 3)">
               <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-1 text-[10px] font-semibold uppercase text-text-muted">
+                <div className="grid grid-cols-[repeat(12,minmax(0,1fr))_28px] gap-1 text-[10px] font-semibold uppercase text-text-muted">
                   <div className="col-span-1">Char</div>
                   <div className="col-span-2">Reference / Location</div>
                   <div className="col-span-1">Designator</div>
@@ -528,9 +610,10 @@ export default function FAIReportPage() {
                   <div className="col-span-2">Actual Data</div>
                   <div className="col-span-1">Result</div>
                   <div className="col-span-1">Method</div>
+                  <div aria-hidden="true" />
                 </div>
                 {characteristics.map((c, i) => (
-                  <div key={i} className="grid grid-cols-12 gap-1 items-center">
+                  <div key={i} className="grid grid-cols-[repeat(12,minmax(0,1fr))_28px] gap-1 items-center">
                     <div className="col-span-1 text-xs text-text-muted">{c.charNo}</div>
                     <div className="col-span-2"><Input value={c.referenceLocation || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], referenceLocation: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
                     <div className="col-span-1"><Input value={c.characteristicDesignator || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], characteristicDesignator: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
@@ -542,12 +625,33 @@ export default function FAIReportPage() {
                       <Select options={RESULT_OPTIONS} value={c.result || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], result: e.target.value }; setCharacteristics(copy) }} disabled={isView} />
                     </div>
                     <div className="col-span-1"><Input value={c.inspectionMethod || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], inspectionMethod: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
+                    <div className="flex justify-center">
+                      {!isView && (
+                        <button
+                          type="button"
+                          onClick={() => setCharacteristics(characteristics.filter((_, idx) => idx !== i))}
+                          className="p-1 text-red-500 hover:text-red-700"
+                          title="Delete row"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
                 {!isView && (
-                  <Button variant="secondary" onClick={() => setCharacteristics([...characteristics, makeCharacteristic(characteristics.length + 1)])} className="mt-2 text-xs">
-                    + Add Row
-                  </Button>
+                  <div className="mt-2 flex items-center gap-3">
+                    {serialOptions.length > 0 ? (
+                      <div className="w-80">
+                        <SearchableSelect options={serialOptions} value="" onChange={handleSerialSelect} placeholder="Select tested serial to fetch characteristics..." entity="serial" />
+                      </div>
+                    ) : (
+                      <span className="text-xs text-text-muted">{form.productNumber ? 'No tested serials found for this product' : 'Select a product in Form 1 to load tested serials'}</span>
+                    )}
+                    <Button variant="secondary" onClick={() => setCharacteristics([...characteristics, makeCharacteristic(characteristics.length + 1)])} className="text-xs">
+                      + Add Row
+                    </Button>
+                  </div>
                 )}
               </div>
             </SectionBox>

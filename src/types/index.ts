@@ -1435,7 +1435,7 @@ export interface FAIMaterialProcess {
 
 export interface FAILine {
   id?: string
-  charNo: number | null
+  charNo: string | number | null
   referenceLocation: string | null
   characteristicDesignator: string | null
   engineeringRequirement: string | null

@@ -28,6 +28,7 @@ export function SearchableSelect({
 }: SearchableSelectProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ left: number; width: number; top: number | null; bottom: number | null } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -41,6 +42,27 @@ export function SearchableSelect({
 
   const results = matched.slice(0, maxResults)
 
+  function updatePos() {
+    const el = inputRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const spaceBelow = window.innerHeight - rect.bottom
+    const spaceAbove = rect.top
+    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow
+    setPos({
+      left: rect.left,
+      width: rect.width,
+      top: openUp ? null : rect.bottom + 4,
+      bottom: openUp ? window.innerHeight - rect.top + 4 : null,
+    })
+  }
+
+  function openDropdown() {
+    setQuery('')
+    updatePos()
+    setOpen(true)
+  }
+
   useEffect(() => {
     function onClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -50,6 +72,24 @@ export function SearchableSelect({
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
+
+  // keep the menu anchored while open (scroll/resize repositions; closes if input scrolls out of view)
+  useEffect(() => {
+    if (!open) return
+    function onMove() {
+      const el = inputRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      if (rect.bottom < 0 || rect.top > window.innerHeight) { setOpen(false); return }
+      updatePos()
+    }
+    window.addEventListener('scroll', onMove, true)
+    window.addEventListener('resize', onMove)
+    return () => {
+      window.removeEventListener('scroll', onMove, true)
+      window.removeEventListener('resize', onMove)
+    }
+  }, [open])
 
   return (
     <div className="space-y-1 group relative" ref={containerRef}>
@@ -76,7 +116,8 @@ export function SearchableSelect({
           placeholder={placeholder}
           value={open ? query : selected ? selected.label : value}
           disabled={disabled}
-          onFocus={() => { setQuery(''); setOpen(true) }}
+          onFocus={openDropdown}
+          onClick={openDropdown}
           onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
           onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
         />
@@ -85,9 +126,10 @@ export function SearchableSelect({
             {matched.length} {entity}{matched.length !== 1 && 's'} found
           </p>
         )}
-        {open && (
+        {open && pos && (
           <ul
-            className="absolute z-[100] mt-1 w-full overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg max-h-60"
+            style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top ?? undefined, bottom: pos.bottom ?? undefined }}
+            className="z-[100] max-h-60 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg"
           >
             {query.trim() === '' ? (
               <>

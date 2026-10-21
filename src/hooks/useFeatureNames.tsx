@@ -52,6 +52,7 @@ const DEFAULT_NAMES: Record<string, string> = {
   training_items: 'Training Items',
   training_plans: 'Training Plans',
   training_assignments: 'Assign Training',
+  my_trainings: 'My Trainings',
   section_sales: 'Sales / Marketing',
   section_material: 'Material Management',
   section_production: 'Production',

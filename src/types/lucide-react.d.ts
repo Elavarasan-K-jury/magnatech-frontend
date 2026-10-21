@@ -38,6 +38,7 @@ declare module 'lucide-react' {
   export const ChevronUp: Icon
   export const ClipboardCheck: Icon
   export const ClipboardList: Icon
+  export const Circle: Icon
   export const Clock: Icon
   export const Cog: Icon
   export const Copy: Icon
