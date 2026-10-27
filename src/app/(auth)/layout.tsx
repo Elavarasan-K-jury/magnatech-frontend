@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { HeroScene } from '@/components/auth/HeroScene'
 import { SplashIntro } from '@/components/auth/SplashIntro'
+import { CompanyLogo, Copyright } from '@/components/Branding'
 
 const authVars = {
   colorScheme: 'dark',
@@ -56,7 +57,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12">
           <div>
             <div className="mb-8 auth-entrance" style={{ animationDelay: '1.6s' }}>
-              <img src="/logo-dark-theme.png" alt="Drishtam" className="h-24 w-auto max-w-full object-contain" />
+              <CompanyLogo fallback="/logo-dark-theme.png" className="h-24 w-auto max-w-full object-contain" />
             </div>
             <p className="text-lg text-text-primary font-medium leading-snug max-w-md auth-entrance" style={{ animationDelay: '1.72s' }}>
               Run your entire operation from one place — production, quality, inventory and delivery.
@@ -65,9 +66,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <HeroScene />
           </div>
 
-          <p className="text-xs text-text-muted mt-8 pt-5 border-t border-border/70">
-            &copy; 2026 Drishtam. All rights reserved.
-          </p>
+          <Copyright className="text-xs text-text-muted mt-8 pt-5 border-t border-border/70" fallback="Drishtam" />
         </div>
         <div className="w-full lg:w-1/2 flex items-center justify-center py-12">
           <div className="w-full max-w-md">{children}</div>

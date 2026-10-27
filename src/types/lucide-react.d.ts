@@ -62,6 +62,7 @@ declare module 'lucide-react' {
   export const GraduationCap: Icon
   export const GripVertical: Icon
   export const HardDrive: Icon
+  export const HelpCircle: Icon
   export const IndianRupee: Icon
   export const Info: Icon
   export const KeyRound: Icon
@@ -73,6 +74,7 @@ declare module 'lucide-react' {
   export const LogOut: Icon
   export const Mail: Icon
   export const MapPin: Icon
+  export const MessageCircle: Icon
   export const MessageSquare: Icon
   export const Minus: Icon
   export const Moon: Icon

@@ -873,7 +873,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
   <div class="gold-rule"></div>
   <div class="header">
     <div>
-      <div class="company">${esc(c?.name) || 'Aerospace ERP'}</div>
+      <div class="company">${esc(c?.name) || 'ERP'}</div>
       <div class="company-sub">${esc(c?.address) || ''}${c?.pincode ? ' - ' + esc(c.pincode) : ''}</div>
       <div class="company-sub">${esc(c?.state) || ''}${c?.country ? ', ' + esc(c.country) : ''}</div>
       <div class="company-sub">GSTIN: ${esc(c?.gstNumber) || '-'} | Phone: ${esc(c?.phone) || '-'}</div>
@@ -910,7 +910,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
   </div>
 
   <div class="footer">
-    <span>Production Route Card / Traveler — ${esc(c?.name) || 'Aerospace ERP'}</span>
+    <span>Production Route Card / Traveler — ${esc(c?.name) || 'ERP'}</span>
     <span>${esc(rc.routeCardNo)}</span>
   </div>
 </body></html>`

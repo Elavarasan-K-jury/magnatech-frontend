@@ -294,7 +294,7 @@ export default function BOMPage() {
     <div style="display:flex;align-items:center">
       ${logoTag}
       <div>
-        <div class="company">${c?.name || 'Aerospace ERP'}</div>
+        <div class="company">${c?.name || 'ERP'}</div>
         <div class="company-sub">${c?.address || ''}${c?.pincode ? ' - ' + c.pincode : ''}</div>
         <div class="company-sub">${c?.state || ''}${c?.country ? ', ' + c.country : ''}</div>
         <div class="company-sub">GSTIN: ${c?.gstNumber || '-'} | Phone: ${c?.phone || '-'}</div>
@@ -313,7 +313,7 @@ export default function BOMPage() {
     <tbody>${rows}</tbody>
   </table>
   <div class="footer">
-    <span>Bill of Materials Report — ${c?.name || 'Aerospace ERP'}</span>
+    <span>Bill of Materials Report — ${c?.name || 'ERP'}</span>
     <span>Page 1 of 1</span>
   </div>
 </body></html>`

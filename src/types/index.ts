@@ -2147,6 +2147,12 @@ export interface Company {
   updatedAt: string
 }
 
+export interface CompanyBranding {
+  name: string | null
+  logoUrl: string | null
+  logoUrlDark: string | null
+}
+
 export interface SkillMatrixField {
   id: string
   name: string
@@ -2183,4 +2189,54 @@ export interface Competency {
   isActive: boolean
   createdAt: string
   updatedAt: string
+}
+
+/* Support tickets (vendor helpdesk — MC-hosted, proxied through the gateway) */
+export interface SupportAttachment {
+  name: string
+  url?: string | null
+  dataUrl?: string | null
+  size?: number
+}
+
+export interface SupportMessage {
+  id: number
+  ticketId: number
+  authorType: 'customer' | 'agent' | 'system'
+  authorName: string | null
+  authorRef: number | null
+  body: string
+  attachments: SupportAttachment[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupportTicket {
+  id: number
+  ticketNo: string
+  customerId: number
+  installationId: number | null
+  channel: 'portal' | 'whatsapp'
+  subject: string
+  module: string | null
+  status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'
+  priority: 'low' | 'normal' | 'high' | 'urgent'
+  requesterName: string | null
+  requesterEmail: string | null
+  requesterUserId: number | null
+  /** Last time this customer opened the thread (drives unread tracking). */
+  requesterSeenAt?: string | null
+  /** Agent messages newer than requesterSeenAt — set on device-list rows. */
+  unreadCount?: number
+  contactPhone: string | null
+  assignedTo: number | null
+  resolvedAt: string | null
+  closedAt: string | null
+  lastActivityAt: string
+  createdAt: string
+  updatedAt: string
+  customer?: { id: number; code: string; name: string } | null
+  assignee?: { id: number; name: string; email: string } | null
+  installation?: { id: number; hostname: string | null } | null
+  messages?: SupportMessage[]
 }

@@ -52,7 +52,7 @@ export default function NotificationSettingsPage() {
   const can = useAuthStore((s) => s.can)
   const [activeTab, setActiveTab] = useState<'preferences' | 'smtp' | 'logs'>('preferences')
   const [smtp, setSmtp] = useState<SmtpConfig | null>(null)
-  const [smtpForm, setSmtpForm] = useState({ smtpHost: '', smtpPort: '587', smtpUser: '', smtpPass: '', fromName: 'Aerospace ERP', fromEmail: '', useTls: true })
+  const [smtpForm, setSmtpForm] = useState({ smtpHost: '', smtpPort: '587', smtpUser: '', smtpPass: '', fromName: 'ERP', fromEmail: '', useTls: true })
   const [prefs, setPrefs] = useState<NotificationPref[]>([])
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [inAppEnabled, setInAppEnabled] = useState<boolean | null>(null)
@@ -213,7 +213,7 @@ export default function NotificationSettingsPage() {
     if (!testEmail) return
     setTesting(true)
     try {
-      await sendTestNotificationEmail({ to: testEmail, subject: 'Test Email from Aerospace ERP', body: 'This is a test email to verify your notification configuration is working correctly.' })
+      await sendTestNotificationEmail({ to: testEmail, subject: 'Test Email from ERP', body: 'This is a test email to verify your notification configuration is working correctly.' })
       setToast({ type: 'success', message: 'Test email sent successfully' })
       setTestEmail('')
     } catch {
@@ -527,7 +527,7 @@ export default function NotificationSettingsPage() {
                     type="text"
                     value={smtpForm.fromName}
                     onChange={e => setSmtpForm(prev => ({ ...prev, fromName: e.target.value }))}
-                    placeholder="Aerospace ERP"
+                    placeholder="ERP"
                     className="px-3 py-2 text-xs rounded-lg border border-border bg-surface text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>

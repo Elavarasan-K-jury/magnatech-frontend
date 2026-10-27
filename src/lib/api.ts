@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, Company, SkillMatrixField, SkillMatrix, Competency } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -2358,6 +2358,18 @@ export async function updateCompany(payload: Partial<Company>) {
   return data.data as Company
 }
 
+// Public (no auth) — used by login page, tab title and favicon.
+export async function getBranding() {
+  const { data } = await api.get('/settings/company/branding')
+  return data.data as CompanyBranding
+}
+
+let brandingPromise: Promise<CompanyBranding | null> | null = null
+export function fetchBranding() {
+  if (!brandingPromise) brandingPromise = getBranding().catch(() => null)
+  return brandingPromise
+}
+
 /* ─────────── SETTINGS - SKILL MATRIX FIELDS ─────────── */
 
 export async function getSkillMatrixFields(params?: Record<string, string>) {
@@ -2623,6 +2635,48 @@ export async function getFgCreditOptions() {
 export async function getSkillMatrixFieldOptions() {
   const { data } = await api.get('/settings/skill-matrix-fields/options')
   return data.data as { id: string; name: string }[]
+}
+
+/* Support tickets — gateway /api/v1/support → notification-service → MC (device auth) */
+export async function getSupportTickets(params?: Record<string, string | number>) {
+  const { data } = await api.get('/support/tickets', { params })
+  return {
+    items: (data.data as import('@/types').SupportTicket[]) || [],
+    meta: (data.meta as { total?: number; page?: number; pageSize?: number; totalPages?: number }) || null,
+  }
+}
+
+export async function getSupportTicket(id: number | string) {
+  const { data } = await api.get(`/support/tickets/${id}`)
+  return data.data as import('@/types').SupportTicket
+}
+
+export async function createSupportTicket(payload: {
+  subject: string
+  module?: string
+  priority?: string
+  body: string
+  attachments?: import('@/types').SupportAttachment[]
+}) {
+  const { data } = await api.post('/support/tickets', payload)
+  return data.data as import('@/types').SupportTicket
+}
+
+export async function replySupportTicket(
+  id: number | string,
+  payload: { body: string; attachments?: import('@/types').SupportAttachment[] }
+) {
+  const { data } = await api.post(`/support/tickets/${id}/messages`, payload)
+  return data.data as {
+    ticket: import('@/types').SupportTicket
+    message: import('@/types').SupportMessage
+  }
+}
+
+/** The customer opened the thread — clears its unread badge in My tickets. */
+export async function markSupportTicketSeen(id: number | string) {
+  const { data } = await api.post(`/support/tickets/${id}/seen`, {})
+  return data.data as import('@/types').SupportTicket
 }
 
 export default api

@@ -837,7 +837,7 @@ export default function SaleInvoicePage() {
   </div>
 
   <div class="footer">
-    <span>Tax Invoice — ${escapeHtml(c?.name || 'Aerospace ERP')}</span>
+    <span>Tax Invoice — ${escapeHtml(c?.name || 'ERP')}</span>
     <span>${escapeHtml(inv.invoiceNumber)}</span>
   </div>
 </body></html>`

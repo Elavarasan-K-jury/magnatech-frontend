@@ -208,7 +208,7 @@ export default function CustomerSegmentPage() {
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <div className="col-span-2">
-            <Input id="csName" label="Name *" placeholder="e.g. Commercial Aerospace" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} />
+            <Input id="csName" label="Name *" placeholder="e.g. Enterprise" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} />
           </div>
           <div className="col-span-2">
             <Input id="csDescription" label="Description" placeholder="Short description..." value={form.description} onChange={(e) => setVal('description', e.target.value)} />

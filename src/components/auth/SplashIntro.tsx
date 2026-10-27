@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { CompanyLogo } from '@/components/Branding'
 
 const WORDS = ['PRODUCTION', 'QUALITY', 'INVENTORY', 'DELIVERY']
 
@@ -8,11 +9,11 @@ export function SplashIntro() {
       <div className="splash-content">
         <div className="splash-logo-wrap">
           <span className="splash-halo" />
-          <img
-            src="/logo-dark-theme.png"
+          <CompanyLogo
+            fallback="/logo-dark-theme.png"
             alt=""
-            className="relative h-24 sm:h-28 w-auto max-w-[80vw] object-contain select-none"
             draggable={false}
+            className="relative h-24 sm:h-28 w-auto max-w-[80vw] object-contain select-none"
           />
           <span className="splash-shine" />
         </div>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { useAuthStore } from '@/store/authStore'
 import { isLicenseCode } from '@/store/licenseStore'
 import { login, otpLogin, otpSend } from '@/lib/api'
+import { CompanyLogo, Copyright } from '@/components/Branding'
 import { LogIn, KeyRound, Mail, Lock, Shield, Send, Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
@@ -72,7 +73,7 @@ export default function LoginPage() {
   return (
     <div className="w-full">
       <div className="text-center mb-6 lg:hidden auth-entrance" style={{ animationDelay: '1.55s' }}>
-        <img src="/logo-dark-theme.png" alt="Drishtam" className="mx-auto h-20 w-auto max-w-full object-contain" />
+        <CompanyLogo fallback="/logo-dark-theme.png" className="mx-auto h-20 w-auto max-w-full object-contain" />
       </div>
 
       <div
@@ -190,9 +191,11 @@ export default function LoginPage() {
         </form>
       </div>
 
-      <p className="text-center text-xs text-text-muted mt-6 lg:hidden auth-entrance" style={{ animationDelay: '2.1s' }}>
-        &copy; 2026 Drishtam. All rights reserved.
-      </p>
+      <Copyright
+        className="text-center text-xs text-text-muted mt-6 lg:hidden auth-entrance"
+        style={{ animationDelay: '2.1s' }}
+        fallback="Drishtam"
+      />
     </div>
   )
 }

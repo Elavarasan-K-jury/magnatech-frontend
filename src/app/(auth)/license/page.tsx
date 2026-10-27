@@ -140,7 +140,7 @@ export default function LicensePage() {
   }, [checkLicense])
 
   const backHref = mounted && isAuthenticated ? '/dashboard' : '/login'
-  const brandName = company?.name || 'Aerospace ERP'
+  const brandName = company?.name || 'ERP'
   const brandLogo = company?.logo || '/logo-dark-theme.png'
 
   /* ── derive the variant ─────────────────────────────────────────────── */

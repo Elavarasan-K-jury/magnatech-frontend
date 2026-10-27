@@ -154,7 +154,7 @@ export default function CompanyPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Company Name"
-              placeholder="e.g. Aerospace Corp"
+              placeholder="e.g. Acme Corp"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />

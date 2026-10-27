@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import { Providers } from '@/components/Providers'
 import { AutofillGuard } from '@/components/AutofillGuard'
+import { BrandingHead } from '@/components/Branding'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Aerospace',
-  description: 'Aerospace Operations Management',
+  title: 'ERP',
+  description: 'ERP Operations Management',
   other: {
     'autocomplete': 'off',
   },
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="h-full bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <AutofillGuard />
+        <BrandingHead />
         <Providers>{children}</Providers>
       </body>
     </html>

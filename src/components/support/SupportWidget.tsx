@@ -6,56 +6,58 @@ import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { toast } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
-import { getCompany, uploadFile } from '@/lib/api'
+import {
+  getCompany,
+  uploadFile,
+  getSupportTickets,
+  getSupportTicket,
+  createSupportTicket,
+  replySupportTicket,
+  markSupportTicketSeen,
+} from '@/lib/api'
 import { resolveFileUrl } from '@/lib/utils'
-import { X, AlertTriangle, FileText, Clock, Upload, Loader2, CheckCircle2, ArrowLeft, Send } from 'lucide-react'
-import type { Company } from '@/types'
-
-const SUPPORT_NUMBER = '918477888877'
+import { X, AlertTriangle, FileText, Clock, Upload, Loader2, CheckCircle2, ArrowLeft, Send, MessageSquare, ChevronRight, HelpCircle } from 'lucide-react'
+import type { Company, SupportAttachment, SupportTicket } from '@/types'
 
 const MODULE_OPTIONS = [
   'Sales', 'Engineering', 'Material Management', 'Production',
   'Maintenance', 'Quality', 'Training', 'Settings', 'Administration',
 ]
 
-type View = 'menu' | 'urgent' | 'ticket' | 'callback' | 'done'
+type View = 'menu' | 'urgent' | 'ticket' | 'callback' | 'done' | 'tickets' | 'thread'
 
-function SupportMascot() {
+const STATUS_PILL: Record<string, string> = {
+  open: 'bg-sky-100 text-sky-700',
+  in_progress: 'bg-indigo-100 text-indigo-700',
+  waiting: 'bg-amber-100 text-amber-700',
+  resolved: 'bg-emerald-100 text-emerald-700',
+  closed: 'bg-slate-200 text-slate-600',
+}
+
+function StatusPill({ status }: { status: string }) {
   return (
-    <svg viewBox="0 0 44 44" className="w-9 h-9 shrink-0" aria-hidden="true">
-      <circle cx="22" cy="23" r="16" fill="#25D366" />
-      <circle cx="22" cy="23" r="16" fill="none" stroke="rgba(0,0,0,0.15)" strokeWidth="1" />
-      <path d="M8.5 23 a13.5 13.5 0 0 1 27 0" stroke="#0B0F14" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <rect x="5" y="21" width="6" height="9" rx="3" fill="#0B0F14" />
-      <rect x="33" y="21" width="6" height="9" rx="3" fill="#0B0F14" />
-      <path d="M36 28 q0 6.5 -7 7.5" stroke="#0B0F14" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="28.4" cy="35.6" r="2" fill="#0B0F14" />
-      <g
-        className="auth-anim"
-        style={{ transformBox: 'fill-box', transformOrigin: 'center', animation: 'nudgeBlink 3.4s ease-in-out 0.8s infinite' }}
-      >
-        <circle cx="16.5" cy="21.5" r="2.4" fill="#0B0F14" />
-        <circle cx="27.5" cy="21.5" r="2.4" fill="#0B0F14" />
-        <circle cx="17.3" cy="20.7" r="0.8" fill="#fff" />
-        <circle cx="28.3" cy="20.7" r="0.8" fill="#fff" />
-      </g>
-      <path d="M17 28.5 q5 4.5 10 0" stroke="#0B0F14" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="12.5" cy="27" r="2.2" fill="rgba(255,255,255,0.35)" />
-      <circle cx="31.5" cy="27" r="2.2" fill="rgba(255,255,255,0.35)" />
-    </svg>
+    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_PILL[status] || STATUS_PILL.open}`}>
+      {(status || 'open').replace('_', ' ')}
+    </span>
+  )
+}
+
+function errMsg(err: unknown): string {
+  return (
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+    'Something went wrong — please retry'
   )
 }
 
 const inputCls = 'text-xs py-1.5'
 const textareaCls = 'text-xs min-h-[72px]'
 
-function WhatsAppGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347M12.05 21.785h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413" />
-    </svg>
-  )
-}
+/** The MC serialises timestamps as `created_at`/`updated_at`, the ERP types as
+ *  `createdAt`/`updatedAt` — accept either so nothing renders as "Invalid Date". */
+const createdAtOf = (row?: { createdAt?: string; created_at?: string } | null) =>
+  row?.createdAt || row?.created_at || ''
+const updatedAtOf = (row?: { updatedAt?: string; updated_at?: string } | null) =>
+  row?.updatedAt || row?.updated_at || ''
 
 export function SupportWidget() {
   const user = useAuthStore((s) => s.user)
@@ -73,36 +75,111 @@ export function SupportWidget() {
   const [urgentDesc, setUrgentDesc] = useState('')
   const [ticket, setTicket] = useState({ headline: '', module: '', description: '', screenshotUrl: '' })
   const [screenshotName, setScreenshotName] = useState('')
+  const [shotAttachment, setShotAttachment] = useState<SupportAttachment | null>(null)
   const [uploading, setUploading] = useState(false)
   const [callback, setCallback] = useState({ description: '', urgentIssue: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [nudge, setNudge] = useState<'hidden' | 'in' | 'out'>('hidden')
-  const openedOnce = useRef(false)
 
-  useEffect(() => {
-    if (!visible || open || openedOnce.current) return
-    const timers: number[] = []
-    const cycle = () => {
-      const ae = document.activeElement as HTMLElement | null
-      const typing =
-        !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)
-      const overlay = document.querySelector('.fixed.inset-0.z-50')
-      if (openedOnce.current || typing || overlay || document.hidden) return
-      setNudge('in')
-      timers.push(window.setTimeout(() => setNudge((p) => (p === 'in' ? 'out' : p)), 6000))
-      timers.push(window.setTimeout(() => setNudge('hidden'), 6550))
+  // Support tickets (hosted in our Master Controller — see My tickets)
+  const [tickets, setTickets] = useState<SupportTicket[]>([])
+  const [ticketsLoading, setTicketsLoading] = useState(false)
+  const [activeTicket, setActiveTicket] = useState<SupportTicket | null>(null)
+  const [threadLoading, setThreadLoading] = useState(false)
+  const [replyText, setReplyText] = useState('')
+  const [replying, setReplying] = useState(false)
+  const [lastCreated, setLastCreated] = useState<SupportTicket | null>(null)
+  /** When this thread was last marked read — drives the unread badge. */
+  const seenAtRef = useRef(0)
+  /** One in-flight mark-seen call at a time — the open + first poll both fire
+   *  immediately, and the second must wait for the server timestamp. */
+  const markingRef = useRef(false)
+
+  /* ─── Ticket data loading (the 15 s polls below keep views fresh) ─── */
+
+  async function loadTickets() {
+    // Only ever settles state *after* the await — effects may call this
+    // directly (the loading flag is flipped by the view's own handler).
+    try {
+      const { items } = await getSupportTickets({ page: 1, pageSize: 20 })
+      setTickets(items)
+    } catch (err) {
+      if (!tickets.length) toast.error(errMsg(err))
+    } finally {
+      setTicketsLoading(false)
     }
-    timers.push(window.setTimeout(cycle, 2600))
-    const interval = window.setInterval(cycle, 48000)
-    return () => {
-      timers.forEach((t) => clearTimeout(t))
-      clearInterval(interval)
+  }
+
+  /** Clears the unread badge — called whenever the customer opens a thread. */
+  async function markSeen(id: number) {
+    if (markingRef.current) return
+    markingRef.current = true
+    try {
+      const updated = await markSupportTicketSeen(id)
+      const parsed = updated?.requesterSeenAt ? Date.parse(updated.requesterSeenAt) : NaN
+      if (!Number.isNaN(parsed)) seenAtRef.current = parsed
+      setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, unreadCount: 0 } : t)))
+    } catch {
+      /* non-fatal — the badge just stays until the next successful mark */
+    } finally {
+      markingRef.current = false
     }
-  }, [visible, open])
+  }
+
+  async function refreshThread(id: number) {
+    try {
+      const full = await getSupportTicket(id)
+      setActiveTicket(full)
+      // A support reply landed while the thread was open → read it right away.
+      const hasUnreadAgent = (full.messages || []).some(
+        (m) => m.authorType === 'agent' && Date.parse(createdAtOf(m)) > seenAtRef.current
+      )
+      if (hasUnreadAgent) markSeen(id)
+    } catch {
+      /* keep the last known thread on a transient poll failure */
+    }
+  }
+
+  async function openThread(id: number) {
+    setThreadLoading(true)
+    setReplyText('')
+    setView('thread')
+    try {
+      setActiveTicket(await getSupportTicket(id))
+      markSeen(id)
+    } catch (err) {
+      toast.error(errMsg(err))
+      setActiveTicket(null)
+      setView('tickets')
+    } finally {
+      setThreadLoading(false)
+    }
+  }
 
   useEffect(() => {
     if (open && !company) getCompany().then(setCompany).catch(() => setCompany(null))
   }, [open, company])
+
+  useEffect(() => {
+    if (!open || view !== 'tickets') return
+    // First fetch lands on the next tick (the loading flag is set by `goto`);
+    // the interval keeps the list fresh from then on.
+    const first = window.setTimeout(loadTickets, 0)
+    const timer = window.setInterval(loadTickets, 15000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [open, view])
+
+  useEffect(() => {
+    if (!open || view !== 'thread' || !activeTicket) return
+    const first = window.setTimeout(() => refreshThread(activeTicket.id), 0)
+    const timer = window.setInterval(() => refreshThread(activeTicket!.id), 15000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [open, view, activeTicket?.id])
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
@@ -114,13 +191,31 @@ export function SupportWidget() {
     setUrgentDesc('')
     setTicket({ headline: '', module: '', description: '', screenshotUrl: '' })
     setScreenshotName('')
+    setShotAttachment(null)
     setCallback({ description: '', urgentIssue: '' })
     setErrors({})
   }
 
   function goto(next: View) {
     setErrors({})
+    // Entering the list: show the spinner until the (async) fetch settles.
+    if (next === 'tickets') setTicketsLoading(true)
     setView(next)
+  }
+
+  async function sendReply() {
+    if (!replyText.trim() || !activeTicket) return
+    setReplying(true)
+    try {
+      await replySupportTicket(activeTicket.id, { body: replyText.trim() })
+      setReplyText('')
+      await refreshThread(activeTicket.id)
+      toast.success('Reply sent to support')
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setReplying(false)
+    }
   }
 
   function requesterBlock() {
@@ -148,33 +243,37 @@ export function SupportWidget() {
     return lines.join('\n')
   }
 
-  function dispatchWhatsApp(message: string) {
-    const url = `https://wa.me/${SUPPORT_NUMBER}?text=${encodeURIComponent(message)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
-    resetForms()
-    setView('done')
-  }
-
   async function submitUrgent() {
     if (urgentDesc.trim().length < 10) {
       setErrors({ urgentDesc: 'Please describe the urgent issue (min 10 characters)' })
       return
     }
     setBusy(true)
-    const parts = [
-      '*URGENT SUPPORT REQUEST*',
-      '',
-      companyBlock(),
-      '',
-      requesterBlock(),
-      '',
-      '*Urgent issue*',
-      urgentDesc.trim(),
-      '',
-      '_Response promised within 60 minutes._',
-    ]
-    dispatchWhatsApp(parts.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'))
-    setBusy(false)
+    try {
+      const body = [
+        urgentDesc.trim(),
+        '',
+        companyBlock(),
+        '',
+        requesterBlock(),
+        '',
+        '_Response promised within 60 minutes._',
+      ]
+        .filter((l, i, a) => !(l === '' && a[i - 1] === ''))
+        .join('\n')
+      const created = await createSupportTicket({
+        subject: `Urgent: ${urgentDesc.trim().slice(0, 90)}`,
+        priority: 'urgent',
+        body,
+      })
+      setLastCreated(created)
+      resetForms()
+      setView('done')
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function submitTicket() {
@@ -188,22 +287,29 @@ export function SupportWidget() {
     }
     setBusy(true)
     try {
-      const parts = [
-        '*NEW SUPPORT TICKET*',
+      const body = [
+        ticket.description.trim(),
         '',
         companyBlock(),
         '',
         requesterBlock(),
         '',
-        '*Issue details*',
-        `Headline: ${ticket.headline.trim()}`,
-        `Module: ${ticket.module}`,
-        `Description: ${ticket.description.trim()}`,
+        '_Sent from the ERP support widget._',
       ]
-      if (ticket.screenshotUrl) parts.push(`Screenshot: ${ticket.screenshotUrl}`)
-      parts.push('')
-      parts.push('_Sent from the Aerospace ERP support widget._')
-      dispatchWhatsApp(parts.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'))
+        .filter((l, i, a) => !(l === '' && a[i - 1] === ''))
+        .join('\n')
+      const created = await createSupportTicket({
+        subject: ticket.headline.trim(),
+        module: ticket.module,
+        priority: 'normal',
+        body,
+        attachments: shotAttachment ? [shotAttachment] : [],
+      })
+      setLastCreated(created)
+      resetForms()
+      setView('done')
+    } catch (err) {
+      toast.error(errMsg(err))
     } finally {
       setBusy(false)
     }
@@ -217,22 +323,32 @@ export function SupportWidget() {
       return
     }
     setBusy(true)
-    const parts = [
-      '*CALL BACK REQUEST*',
-      '',
-      companyBlock(),
-      '',
-      requesterBlock(),
-      '',
-      '*Description*',
-      callback.description.trim(),
-    ]
-    if (callback.urgentIssue.trim()) {
-      parts.push('', '*Urgent issue*', callback.urgentIssue.trim())
+    try {
+      const parts = [
+        callback.description.trim(),
+        '',
+        companyBlock(),
+        '',
+        requesterBlock(),
+        '',
+        '_Please call back within 60 minutes._',
+      ]
+      if (callback.urgentIssue.trim()) {
+        parts.splice(4, 0, '', '*Urgent issue*', callback.urgentIssue.trim())
+      }
+      const created = await createSupportTicket({
+        subject: 'Call back request',
+        priority: 'high',
+        body: parts.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'),
+      })
+      setLastCreated(created)
+      resetForms()
+      setView('done')
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setBusy(false)
     }
-    parts.push('', '_Please call back within 60 minutes._')
-    dispatchWhatsApp(parts.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'))
-    setBusy(false)
   }
 
   async function handleScreenshot(e: React.ChangeEvent<HTMLInputElement>) {
@@ -245,8 +361,22 @@ export function SupportWidget() {
     }
     setUploading(true)
     try {
-      const res = await uploadFile(file)
-      setTicket((t) => ({ ...t, screenshotUrl: resolveFileUrl(res.url) || res.url }))
+      if (file.size <= 500 * 1024) {
+        // Small enough to travel inline — our support team must see it even
+        // without access to this customer's file storage.
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result))
+          reader.onerror = () => reject(new Error('Could not read the file'))
+          reader.readAsDataURL(file)
+        })
+        setShotAttachment({ name: file.name, dataUrl, size: file.size })
+        setTicket((t) => ({ ...t, screenshotUrl: dataUrl }))
+      } else {
+        const res = await uploadFile(file)
+        setShotAttachment({ name: file.name, url: resolveFileUrl(res.url) || res.url, size: file.size })
+        setTicket((t) => ({ ...t, screenshotUrl: resolveFileUrl(res.url) || res.url }))
+      }
       setScreenshotName(file.name)
       toast.success('Screenshot attached')
     } catch (err: unknown) {
@@ -262,33 +392,43 @@ export function SupportWidget() {
     { key: 'urgent', label: 'Urgent support', hint: 'We respond within 60 minutes', icon: AlertTriangle },
     { key: 'ticket', label: 'Create ticket', hint: 'Headline, module, description & screenshot', icon: FileText },
     { key: 'callback', label: 'Request a call back', hint: 'We call you within 60 minutes', icon: Clock },
+    { key: 'tickets', label: 'My tickets', hint: 'Track open requests & our replies', icon: MessageSquare },
   ]
+
+  const unreadTotal = tickets.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
 
   return (
     <div className="relative flex items-center">
       {open && (
         <div
-          className="fixed top-[52px] right-4 z-[70] w-[22rem] max-w-[calc(100vw-2rem)] h-[32rem] max-h-[calc(100vh-4.5rem)] flex flex-col rounded-2xl border border-border overflow-hidden"
+          className="fixed top-[52px] right-4 z-[70] w-[24rem] max-w-[calc(100vw-2rem)] h-[36rem] max-h-[calc(100vh-4.5rem)] flex flex-col rounded-2xl border border-border overflow-hidden"
           style={{
             boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
             animation: 'authPanelPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both',
           }}
           role="dialog"
-          aria-label="WhatsApp support"
+          aria-label="Support"
         >
           {/* header — brand color */}
           <div className="bg-primary text-background px-4 py-3 flex items-center gap-3 shrink-0">
             {view !== 'menu' && view !== 'done' ? (
-              <button onClick={() => goto('menu')} aria-label="Back" className="p-1 -ml-1 rounded hover:bg-black/10">
+              <button
+                onClick={() => goto(view === 'thread' ? 'tickets' : 'menu')}
+                aria-label="Back"
+                className="p-1 -ml-1 rounded hover:bg-black/10"
+              >
                 <ArrowLeft className="w-4 h-4" />
               </button>
             ) : (
-              <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#25D366' }}>
-                <WhatsAppGlyph className="w-5 h-5 text-white" />
+              <span
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}
+              >
+                <HelpCircle className="w-5 h-5 text-background" />
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold leading-tight truncate">Aerospace Support</p>
+              <p className="text-sm font-semibold leading-tight truncate">ERP Support</p>
               <p className="text-[11px] opacity-80 leading-tight">Online · replies within 60 minutes</p>
             </div>
             <button onClick={() => setOpen(false)} aria-label="Close support" className="p-1 rounded hover:bg-black/10">
@@ -301,14 +441,18 @@ export function SupportWidget() {
             {view === 'menu' && (
               <>
                 <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-surface border border-border px-3 py-2 text-xs text-text-primary">
-                  Hello{user ? `, ${user.firstName}` : ''}! Welcome to Aerospace Support. How can we help you today?
+                  Hello{user ? `, ${user.firstName}` : ''}! Welcome to ERP Support. How can we help you today?
                 </div>
                 <div className="flex flex-col gap-2 pt-1">
                   {options.map((opt) => (
                     <button
                       key={opt.key}
                       onClick={() => goto(opt.key)}
-                      className="flex items-center gap-3 w-full text-left rounded-xl border border-border bg-surface px-3 py-2.5 hover:border-primary hover:bg-primary/5 transition-colors group"
+                      className={`flex items-center gap-3 w-full text-left rounded-xl border px-3 py-2.5 transition-colors group ${
+                        opt.key === 'tickets' && unreadTotal > 0
+                          ? 'border-primary bg-primary/5 hover:border-primary hover:bg-primary/10'
+                          : 'border-border bg-surface hover:border-primary hover:bg-primary/5'
+                      }`}
                     >
                       <span className="w-8 h-8 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary/20">
                         <opt.icon className="w-4 h-4" />
@@ -317,6 +461,11 @@ export function SupportWidget() {
                         <span className="block text-xs font-semibold text-text-primary">{opt.label}</span>
                         <span className="block text-[11px] text-text-muted truncate">{opt.hint}</span>
                       </span>
+                      {opt.key === 'tickets' && unreadTotal > 0 && (
+                        <span className="ml-auto shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-background">
+                          {unreadTotal}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -338,7 +487,7 @@ export function SupportWidget() {
                     error={errors.urgentDesc}
                   />
                   <Button className="w-full" onClick={submitUrgent} loading={busy} disabled={busy}>
-                    <Send className="w-3.5 h-3.5 mr-2" /> Send via WhatsApp
+                    <Send className="w-3.5 h-3.5 mr-2" /> Send request
                   </Button>
                 </div>
               </>
@@ -437,15 +586,172 @@ export function SupportWidget() {
               </>
             )}
 
+            {view === 'tickets' && (
+              <>
+                <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-surface border border-border px-3 py-2 text-xs text-text-primary">
+                  Your tickets — tap one to read our replies. This list refreshes automatically.
+                </div>
+                {ticketsLoading && !tickets.length && (
+                  <div className="flex justify-center py-6">
+                    <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  </div>
+                )}
+                {!ticketsLoading && tickets.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center">
+                    <FileText className="w-6 h-6 mx-auto text-text-muted mb-1.5" />
+                    <p className="text-xs text-text-muted">No tickets yet — raise one from the menu.</p>
+                    <Button size="sm" variant="secondary" className="mt-2" onClick={() => goto('ticket')}>
+                      Create ticket
+                    </Button>
+                  </div>
+                )}
+                <div className="flex flex-col gap-2">
+                  {tickets.map((t) => {
+                    const unread = t.unreadCount || 0
+                    return (
+                    <button
+                      key={t.id}
+                      onClick={() => openThread(t.id)}
+                      className={`flex items-start gap-2.5 w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${
+                        unread > 0
+                          ? 'border-primary/50 bg-primary/5 hover:border-primary hover:bg-primary/10'
+                          : 'border-border bg-surface hover:border-primary hover:bg-primary/5'
+                      }`}
+                    >
+                      <FileText className="w-4 h-4 shrink-0 text-primary mt-0.5" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-text-primary">{t.ticketNo}</span>
+                          <StatusPill status={t.status} />
+                          {unread > 0 && (
+                            <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-black text-background">
+                              {unread} new
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-xs text-text-primary truncate mt-0.5">{t.subject}</span>
+                        <span className="block text-[11px] text-text-muted mt-0.5">
+                          Updated {new Date(t.lastActivityAt || updatedAtOf(t)).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-text-muted shrink-0 mt-1" />
+                    </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+
+            {view === 'thread' && (
+              <>
+                {threadLoading && !activeTicket && (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  </div>
+                )}
+                {activeTicket && (
+                  <>
+                    <div className="rounded-xl border border-border bg-surface px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-text-primary">{activeTicket.ticketNo}</span>
+                        <StatusPill status={activeTicket.status} />
+                      </div>
+                      <p className="text-xs text-text-primary mt-1">{activeTicket.subject}</p>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        {createdAtOf(activeTicket) && (
+                          <span>Raised {new Date(createdAtOf(activeTicket)).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                        )}
+                      </p>
+                    </div>
+
+                    {(activeTicket.messages || []).map((message) => {
+                      const isAgent = message.authorType === 'agent'
+                      return (
+                        <div key={message.id} className={`flex ${isAgent ? 'justify-start' : 'justify-end'}`}>
+                          <div
+                            className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                              isAgent
+                                ? 'rounded-tl-sm bg-primary text-background'
+                                : 'rounded-tr-sm bg-surface border border-border text-text-primary'
+                            }`}
+                          >
+                            <p className={`text-[10px] font-semibold uppercase tracking-wide mb-1 ${isAgent ? 'opacity-80' : 'text-text-muted'}`}>
+                              {isAgent ? `${message.authorName || 'Support'} · support` : 'You'}
+                              {' · '}
+                              {new Date(createdAtOf(message)).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}
+                            </p>
+                            <p className="whitespace-pre-wrap text-xs leading-relaxed">{message.body}</p>
+                            {Array.isArray(message.attachments) && message.attachments.length > 0 && (
+                              <div className="mt-2 space-y-1.5">
+                                {message.attachments.map((att, index) =>
+                                  typeof att.dataUrl === 'string' && att.dataUrl.startsWith('data:image') ? (
+                                    <a key={index} href={att.dataUrl} target="_blank" rel="noreferrer" className="block">
+                                      <img src={att.dataUrl} alt={att.name} className="max-h-36 rounded-lg border border-border" />
+                                    </a>
+                                  ) : att.url ? (
+                                    <a
+                                      key={index}
+                                      href={att.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="block rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[11px] font-medium text-primary"
+                                    >
+                                      {att.name}
+                                    </a>
+                                  ) : (
+                                    <span key={index} className="block text-[11px] opacity-70">{att.name}</span>
+                                  )
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                    {(activeTicket.messages || []).length === 0 && (
+                      <p className="py-4 text-center text-xs text-text-muted">No messages yet.</p>
+                    )}
+
+                    {activeTicket.status !== 'closed' ? (
+                      <div className="space-y-2 pt-1">
+                        <Textarea
+                          label="Add a reply"
+                          placeholder="Type your message to the support team…"
+                          className={textareaCls}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                        />
+                        <Button className="w-full" onClick={sendReply} loading={replying} disabled={replying || !replyText.trim()}>
+                          <Send className="w-3.5 h-3.5 mr-2" /> Send reply
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-center text-[11px] text-text-muted">This ticket is closed.</p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
             {view === 'done' && (
               <div className="flex flex-col items-center justify-center h-full text-center px-4 gap-2">
                 <CheckCircle2 className="w-10 h-10 text-success" />
-                <p className="text-sm font-semibold text-text-primary">WhatsApp opened</p>
+                <p className="text-sm font-semibold text-text-primary">Ticket {lastCreated?.ticketNo || 'created'} opened</p>
                 <p className="text-xs text-text-muted">
-                  Your message is ready with all details — press <span className="text-success font-medium">Send</span> in WhatsApp to deliver it to our support team.
+                  Your request is with our support team. Replies appear inside this widget under{' '}
+                  <span className="font-medium text-text-primary">My tickets</span> — we keep the thread in one place.
                 </p>
-                <div className="flex gap-2 pt-2">
-                  <Button size="sm" variant="secondary" onClick={() => goto('menu')}>New request</Button>
+                <div className="flex flex-col gap-2 pt-2 w-full">
+                  {lastCreated && (
+                    <Button size="sm" onClick={() => openThread(lastCreated.id)}>
+                      View ticket
+                    </Button>
+                  )}
+                  <div className="flex gap-2 justify-center">
+                    <Button size="sm" variant="secondary" onClick={() => goto('menu')}>
+                      New request
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
@@ -454,51 +760,23 @@ export function SupportWidget() {
           {/* footer */}
           <div className="shrink-0 px-3 py-2 border-t border-border bg-surface-muted text-center">
             <p className="text-[10px] text-text-muted">
-              Messages go to WhatsApp +91 84778 88877 · your name &amp; company details are attached automatically
+              Replies arrive in My tickets · your details are attached automatically
             </p>
           </div>
-        </div>
-      )}
-
-      {nudge !== 'hidden' && !open && (
-        <div
-          className="absolute top-full right-0 mt-2.5 z-50 auth-anim"
-          style={{
-            animation: nudge === 'in'
-              ? 'nudgePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both'
-              : 'nudgeOut 0.45s ease-in forwards',
-          }}
-        >
-          <span className="absolute -top-1.5 right-5 w-3 h-3 bg-surface rotate-45 border-l border-t border-border" />
-          <button
-            onClick={() => {
-              openedOnce.current = true
-              setNudge('hidden')
-              setOpen(true)
-            }}
-            className="relative flex items-center gap-2.5 pl-1.5 pr-3.5 py-2 rounded-2xl border border-border bg-surface text-left"
-            style={{ boxShadow: '0 18px 40px -14px rgba(0,0,0,0.55)' }}
-            aria-label="Open WhatsApp support"
-          >
-            <span className="auth-anim" style={{ animation: 'nudgeWiggle 1.6s ease-in-out infinite' }}>
-              <SupportMascot />
-            </span>
-            <span className="pr-1">
-              <span className="block text-xs font-bold text-text-primary leading-tight">Need help?</span>
-              <span className="block text-[11px] text-text-muted leading-tight mt-0.5">Chat with support — I&apos;m here</span>
-            </span>
-          </button>
         </div>
       )}
 
       {/* inline header trigger */}
       <button
         onClick={() => {
-          openedOnce.current = true
-          setOpen((o) => !o)
+          const next = !open
+          setOpen(next)
+          // Opening the panel refreshes My tickets so the unread badge is live
+          // on the menu (the view itself keeps polling once it is on screen).
+          if (next) loadTickets()
         }}
-        aria-label="WhatsApp support"
-        title="WhatsApp support · online"
+        aria-label="Support"
+        title="Support · online"
         className="relative w-7 h-7 flex items-center justify-center rounded-lg hover:bg-sidebar-hover transition-all hover:scale-110 active:scale-95"
       >
         {!open && (
@@ -511,10 +789,15 @@ export function SupportWidget() {
           <X className="w-3.5 h-3.5 text-text-muted" />
         ) : (
           <span
-            className="relative auth-anim"
-            style={{ color: '#25D366', animation: 'supportBounce 2.8s ease-in-out 1.6s 3 both' }}
+            className="relative auth-anim text-primary"
+            style={{ animation: 'supportBounce 2.8s ease-in-out 1.6s 3 both' }}
           >
-            <WhatsAppGlyph className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5" />
+            {unreadTotal > 0 && (
+              <span className="absolute -right-2 -top-2 min-w-[15px] rounded-full bg-primary px-1 text-center text-[9px] font-black leading-[15px] text-background ring-2 ring-background">
+                {unreadTotal > 99 ? '99+' : unreadTotal}
+              </span>
+            )}
           </span>
         )}
       </button>
