@@ -11,9 +11,10 @@ import {
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
   PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
-  ClipboardCheck,
+  ClipboardCheck, CreditCard,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+import { useLicenseStore } from '@/store/licenseStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -153,34 +154,44 @@ export function Sidebar() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   const sa = isSuperAdmin()
-  const visibleSales = salesItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  // Plan entitlements (licence.md #21): features === null → gating OFF
+  // (plan does not use erp.* codes) → everything stays visible.
+  const features = useLicenseStore((s) => s.status?.features ?? null)
+  const entitled = (code: string) => !Array.isArray(features) || features.includes(code)
+  const visibleSales = salesItems.filter(
+    (item) => entitled('erp.sales') && (sa || hasModuleAccess(item.modulePrefix))
   )
   const visibleAdmin = adminItems.filter((item) =>
     hasRBAC || hasModuleAccess(item.modulePrefix)
   )
-  const visibleEngineering = engineeringItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix) ||
-    ((item.featureKey === 'ecn' || item.featureKey === 'ecn_review') && (user?.permissions?.includes('ECN_APPROVE') ?? false))
+  const visibleEngineering = engineeringItems.filter(
+    (item) =>
+      entitled('erp.engineering') &&
+      (sa ||
+        hasModuleAccess(item.modulePrefix) ||
+        ((item.featureKey === 'ecn' || item.featureKey === 'ecn_review') &&
+          (user?.permissions?.includes('ECN_APPROVE') ?? false)))
   )
-  const visibleMaterial = materialItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  const visibleMaterial = materialItems.filter(
+    (item) => entitled('erp.materials') && (sa || hasModuleAccess(item.modulePrefix))
   )
-  const visibleProduction = productionItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  const visibleProduction = productionItems.filter(
+    (item) => entitled('erp.production') && (sa || hasModuleAccess(item.modulePrefix))
   )
-  const visibleMaintenance = maintenanceItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  const visibleMaintenance = maintenanceItems.filter(
+    (item) => entitled('erp.maintenance') && (sa || hasModuleAccess(item.modulePrefix))
   )
-  const visibleQuality = qualityItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  const visibleQuality = qualityItems.filter(
+    (item) => entitled('erp.quality') && (sa || hasModuleAccess(item.modulePrefix))
   )
-  const visibleTraining = trainingItems.filter((item) =>
-    (sa || hasModuleAccess(item.modulePrefix)) &&
-    (!item.requireCreate || sa || can('TRAINING_ASSIGNMENT_CREATE'))
+  const visibleTraining = trainingItems.filter(
+    (item) =>
+      entitled('erp.training') &&
+      (sa || hasModuleAccess(item.modulePrefix)) &&
+      (!item.requireCreate || sa || can('TRAINING_ASSIGNMENT_CREATE'))
   )
-  const visibleSettings = settingsItems.filter((item) =>
-    sa || hasModuleAccess(item.modulePrefix)
+  const visibleSettings = settingsItems.filter(
+    (item) => entitled('erp.settings') && (sa || hasModuleAccess(item.modulePrefix))
   )
   const inSales = visibleSales.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
@@ -249,6 +260,14 @@ export function Sidebar() {
         >
           <LayoutDashboard className="w-4 h-4" />
           Dashboard
+        </Link>
+
+        <Link
+          href="/dashboard/billing"
+          className={sectionCls(pathname === '/dashboard/billing' || pathname.startsWith('/dashboard/billing/'))}
+        >
+          <CreditCard className="w-4 h-4" />
+          Billing
         </Link>
 
         {visibleSales.length > 0 && (

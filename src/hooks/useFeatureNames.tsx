@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, createContext, useContext } from 'react'
 import type { NameConfiguration } from '@/types'
 import { getNameConfigurations } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
 
 const DEFAULT_NAMES: Record<string, string> = {
   quality_plan: 'Quality Plan',
@@ -88,8 +89,17 @@ const FeatureNamesContext = createContext<FeatureNamesContextValue>({
 export function FeatureNamesProvider({ children }: { children: React.ReactNode }) {
   const [names, setNames] = useState<Record<string, string>>(DEFAULT_NAMES)
   const [loaded, setLoaded] = useState(false)
+  // The endpoint is authed — fetching pre-login (e.g. on /login) only produced
+  // a 401 in the console. Gating on the token means the fetch fires as soon as
+  // setAuth() lands (login) and after a reload with an existing session.
+  const accessToken = useAuthStore((s) => s.accessToken)
 
   useEffect(() => {
+    if (!accessToken) {
+      setNames(DEFAULT_NAMES)
+      setLoaded(true)
+      return
+    }
     getNameConfigurations()
       .then((res) => {
         const items = res.data || []
@@ -101,7 +111,7 @@ export function FeatureNamesProvider({ children }: { children: React.ReactNode }
         setLoaded(true)
       })
       .catch(() => setLoaded(true))
-  }, [])
+  }, [accessToken])
 
   const getName = useCallback((key: string) => names[key] || key, [names])
 

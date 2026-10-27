@@ -16,6 +16,7 @@ import { getFGCredits, updateFGCredit, getCompany } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle, Printer, Minus } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
+import { invoiceableQtyForOrder, unlinkedCreditsForOrder } from '@/lib/fg-invoice'
 import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { SaleInvoice, SaleInvoiceLine, FGCredit, SalesCustomer, Company } from '@/types'
@@ -378,6 +379,7 @@ export default function SaleInvoicePage() {
   const [saving, setSaving] = useState(false)
   const [fgCredits, setFgCredits] = useState<FGCredit[]>([])
   const [pendingFgId, setPendingFgId] = useState<string | null>(null)
+  const [pickedFgIds, setPickedFgIds] = useState<string[]>([])
   const [company, setCompany] = useState<Company | null>(null)
 
   useEffect(() => {
@@ -448,6 +450,8 @@ export default function SaleInvoicePage() {
     if (!form.date) e.date = 'Invoice Date is required'
     const hasLine = form.lines.some((l) => l.description.trim())
     if (!hasLine) e.lines = 'At least one line item with description is required'
+    const badQty = form.lines.some((l) => l.description.trim() && (l.quantity == null || l.quantity <= 0))
+    if (badQty) e.lines = 'Quantity is required for each line item'
     return e
   }
 
@@ -456,6 +460,7 @@ export default function SaleInvoicePage() {
     setErrors({})
     setEditId(null)
     setPendingFgId(null)
+    setPickedFgIds([])
     setMode('create')
     setShowForm(true)
   }
@@ -465,6 +470,7 @@ export default function SaleInvoicePage() {
     setErrors({})
     setEditId(item.id)
     setPendingFgId(null)
+    setPickedFgIds([])
     setMode('edit')
     setShowForm(true)
   }
@@ -474,6 +480,7 @@ export default function SaleInvoicePage() {
     setErrors({})
     setEditId(item.id)
     setPendingFgId(null)
+    setPickedFgIds([])
     setMode('view')
     setShowForm(true)
   }
@@ -495,15 +502,17 @@ export default function SaleInvoicePage() {
         savedId = saved.id
         toast.success('Invoice created')
       }
-      if (pendingFgId && savedId) {
-        await updateFGCredit(pendingFgId, { invoiceId: savedId, status: 'Invoiced' })
+      const toLink = [...new Set([pendingFgId, ...pickedFgIds].filter(Boolean))] as string[]
+      if (savedId && toLink.length > 0) {
+        await Promise.all(toLink.map((id) => updateFGCredit(id, { invoiceId: savedId, status: 'Invoiced' })))
         const r = await getFGCredits({ limit: '500' })
         setFgCredits(r.data || [])
-        toast.success('FG Credit linked to invoice')
+        toast.success(toLink.length === 1 ? 'FG Credit linked to invoice' : `${toLink.length} FG Credits linked to invoice`)
       }
       await fetchSaleInvoices()
       setShowForm(false)
       setPendingFgId(null)
+      setPickedFgIds([])
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save invoice')
     } finally {
@@ -572,13 +581,18 @@ export default function SaleInvoicePage() {
     const co = customerOrders.find((o) => o.orderNumber === orderNo)
     if (!co) {
       setVal('poReference', orderNo)
+      setPickedFgIds([])
       return
     }
     const cust = (co.customerName || '').trim()
     const desc = (co.partNumberName || '').trim()
-    const qty = co.quantity ?? co.orderQuantity ?? null
+    // Invoice the quantity actually FG-credited (and not yet invoiced) for this
+    // order — NEVER the ordered quantity. null = nothing credited yet → don't prefill.
+    const credits = unlinkedCreditsForOrder(fgCredits, co.orderNumber)
+    const qty = invoiceableQtyForOrder(fgCredits, co.orderNumber)
     const linePrice = co.lines?.[0]?.price
     const price = linePrice != null ? Number(linePrice) : co.price != null ? Number(co.price) : null
+    setPickedFgIds(credits.map((c) => c.id))
     setForm((prev) => {
       let next: FormData = { ...prev, poReference: co.orderNumber }
       if (desc) next.partNumberName = desc
@@ -854,6 +868,8 @@ export default function SaleInvoicePage() {
     setForm({
       ...emptyForm,
       date: todayStr(),
+      poReference: credit.orderNumber || '',
+      workOrderBatchNumber: credit.workOrderBatchNumber || '',
       customerName: credit.customerName || '',
       partNumberName: credit.partNumberName || credit.partNumber || '',
       lines: [line],
@@ -864,6 +880,7 @@ export default function SaleInvoicePage() {
     setErrors({})
     setEditId(null)
     setPendingFgId(credit.id)
+    setPickedFgIds([])
     setMode('create')
     setShowForm(true)
   }
@@ -1129,8 +1146,8 @@ export default function SaleInvoicePage() {
             />
           </div>
 
-          {pendingFgId && (
-            <p className="text-[11px] text-success bg-success/10 rounded-md px-2 py-1.5">This invoice will be linked to the selected FG Credit on save.</p>
+          {(pendingFgId || pickedFgIds.length > 0) && (
+            <p className="text-[11px] text-success bg-success/10 rounded-md px-2 py-1.5">This invoice will be linked to the selected FG Credit{pickedFgIds.length > 1 ? 's' : ''} on save.</p>
           )}
         </div>
       </SlidePanel>

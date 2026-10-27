@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { useAuthStore } from '@/store/authStore'
+import { isLicenseCode } from '@/store/licenseStore'
 import { login, otpLogin, otpSend } from '@/lib/api'
 import { LogIn, KeyRound, Mail, Lock, Shield, Send, Eye, EyeOff } from 'lucide-react'
 
@@ -32,8 +33,13 @@ export default function LoginPage() {
       await otpSend(form.email)
       setOtpSent(true)
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to send OTP'
-      setError(msg)
+      const e = err as { response?: { data?: { code?: string; message?: string } } }
+      // Licence blocks are not a form error — they own the whole screen.
+      if (isLicenseCode(e?.response?.data?.code)) {
+        router.push('/license')
+        return
+      }
+      setError(e?.response?.data?.message || 'Failed to send OTP')
     } finally {
       setSendingOtp(false)
     }
@@ -50,8 +56,14 @@ export default function LoginPage() {
       setAuth(result)
       router.push('/dashboard')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Login failed'
-      setError(msg)
+      const e = err as { response?: { data?: { code?: string; message?: string } } }
+      // Expired/revoked/suspended/unavailable/seat/feature → status page,
+      // never "Login failed" (licence.md #19).
+      if (isLicenseCode(e?.response?.data?.code)) {
+        router.push('/license')
+        return
+      }
+      setError(e?.response?.data?.message || 'Login failed')
     } finally {
       setLoading(false)
     }

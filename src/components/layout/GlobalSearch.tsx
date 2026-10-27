@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap } from 'lucide-react'
+import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap, CreditCard } from 'lucide-react'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaterialStore } from '@/store/materialStore'
@@ -31,6 +31,7 @@ interface ModuleDef {
 }
 
 const MODULES: ModuleDef[] = [
+  { key: 'billing', label: 'Billing', href: '/dashboard/billing', icon: CreditCard, section: 'Account', keywords: ['billing', 'renew', 'renewal', 'invoice', 'payment', 'subscription', 'plan', 'pay'] },
   { key: 'customer-detail', label: 'Customer Detail', href: '/dashboard/sales/customer-detail', icon: Users, section: 'Sales / Marketing', keywords: ['customer', 'customers', 'client', 'clients'] },
   { key: 'quotation', label: 'Quotation', href: '/dashboard/sales/quotation', icon: Search, section: 'Sales / Marketing', keywords: ['quotation', 'quote', 'quotes', 'quota'] },
   { key: 'customer-order', label: 'Customer Order', href: '/dashboard/sales/customer-order', icon: Package, section: 'Sales / Marketing', keywords: ['customer order', 'orders', 'sales order'] },

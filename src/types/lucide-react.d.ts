@@ -17,6 +17,7 @@ declare module 'lucide-react' {
   export const ArrowUpRight: Icon
   export const Award: Icon
   export const BarChart3: Icon
+  export const Ban: Icon
   export const Bell: Icon
   export const BellOff: Icon
   export const Box: Icon
@@ -40,8 +41,10 @@ declare module 'lucide-react' {
   export const ClipboardList: Icon
   export const Circle: Icon
   export const Clock: Icon
+  export const Clock3: Icon
   export const Cog: Icon
   export const Copy: Icon
+  export const CreditCard: Icon
   export const Cpu: Icon
   export const Database: Icon
   export const ExternalLink: Icon
@@ -75,6 +78,7 @@ declare module 'lucide-react' {
   export const Moon: Icon
   export const Package: Icon
   export const PackageSearch: Icon
+  export const PackageX: Icon
   export const Paperclip: Icon
   export const Pencil: Icon
   export const Play: Icon
@@ -82,6 +86,7 @@ declare module 'lucide-react' {
   export const Power: Icon
   export const PowerOff: Icon
   export const Printer: Icon
+  export const ReceiptText: Icon
   export const RefreshCw: Icon
   export const Repeat2: Icon
   export const RotateCcw: Icon
@@ -109,6 +114,7 @@ declare module 'lucide-react' {
   export const Users: Icon
   export const Users2: Icon
   export const Warehouse: Icon
+  export const WifiOff: Icon
   export const Wrench: Icon
   export const X: Icon
   export const XCircle: Icon

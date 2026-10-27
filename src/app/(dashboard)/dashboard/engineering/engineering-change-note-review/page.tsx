@@ -20,13 +20,20 @@ const actionStatusStyles: Record<string, string> = {
   'Pending': 'bg-text-muted/10 text-text-muted',
 }
 
-type ActionStatus = 'Overdue' | 'Due Today' | 'Pending'
+type ActionStatus = 'Overdue' | 'Due Today' | 'Pending' | 'On Time' | 'Completed Late'
 
-function getActionStatus(targetDate: string | null): ActionStatus {
+function getActionStatus(action: { targetDate: string | null; status?: string | null; completedAt?: string | null }): ActionStatus {
+  const { targetDate } = action
   if (!targetDate) return 'Pending'
+  const target = new Date(targetDate + 'T00:00:00')
+  if (action.status === 'Completed') {
+    if (!action.completedAt) return 'On Time'
+    const done = new Date(action.completedAt)
+    const doneDay = new Date(done.getFullYear(), done.getMonth(), done.getDate())
+    return doneDay <= target ? 'On Time' : 'Completed Late'
+  }
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const target = new Date(targetDate + 'T00:00:00')
   if (target < today) return 'Overdue'
   if (target.getTime() === today.getTime()) return 'Due Today'
   return 'Pending'
@@ -36,14 +43,18 @@ const statusStyles: Record<ActionStatus, string> = {
   'Overdue': 'bg-error/10 text-error',
   'Due Today': 'bg-amber-500/10 text-amber-600',
   'Pending': 'bg-primary/10 text-primary',
+  'On Time': 'bg-success/10 text-success',
+  'Completed Late': 'bg-error/10 text-error',
 }
 
-type EcnStatus = 'Overdue' | 'Due Today' | 'Pending' | 'No Actions'
+type EcnStatus = 'Overdue' | 'Due Today' | 'Pending' | 'No Actions' | 'Completed'
 
-function getEcnStatus(actions: { targetDate: string | null }[]): EcnStatus {
+function getEcnStatus(actions: { targetDate: string | null; status?: string | null; completedAt?: string | null }[]): EcnStatus {
   if (!actions || actions.length === 0) return 'No Actions'
-  if (actions.some((a) => getActionStatus(a.targetDate) === 'Overdue')) return 'Overdue'
-  if (actions.some((a) => getActionStatus(a.targetDate) === 'Due Today')) return 'Due Today'
+  if (actions.every((a) => a.status === 'Completed')) return 'Completed'
+  const open = actions.filter((a) => a.status !== 'Completed')
+  if (open.some((a) => getActionStatus(a) === 'Overdue')) return 'Overdue'
+  if (open.some((a) => getActionStatus(a) === 'Due Today')) return 'Due Today'
   return 'Pending'
 }
 
@@ -52,6 +63,7 @@ const ecnStatusStyles: Record<EcnStatus, string> = {
   'Due Today': 'bg-amber-500/10 text-amber-600',
   'Pending': 'bg-primary/10 text-primary',
   'No Actions': 'bg-text-muted/10 text-text-muted',
+  'Completed': 'bg-success/10 text-success',
 }
 
 const approvalStyles: Record<string, string> = {
@@ -220,7 +232,7 @@ export default function EngineeringChangeNoteReviewPage() {
                                   </tr></thead>
                                   <tbody className="divide-y divide-border">
                                     {actions.map((a) => {
-                                      const s = getActionStatus(a.targetDate)
+                                      const s = getActionStatus(a)
                                       const isAssigned = user ? a.employeeId === user.id : false
                                       const { previousIncomplete } = getActionSequence(actions, a.id)
                                       const canComplete = (isAssigned || isAdmin) && a.status !== 'Completed' && (!previousIncomplete || isAdmin)
@@ -361,7 +373,7 @@ export default function EngineeringChangeNoteReviewPage() {
               ) : (
                 <div className="space-y-2">
                   {liveReviewItem.actions.map((a, i) => {
-                    const s = getActionStatus(a.targetDate)
+                    const s = getActionStatus(a)
                     const isAssigned = user ? a.employeeId === user.id : false
                     const { previousIncomplete } = getActionSequence(liveReviewItem.actions, a.id)
                     const canComplete = (isAssigned || isAdmin) && a.status !== 'Completed' && (!previousIncomplete || isAdmin)

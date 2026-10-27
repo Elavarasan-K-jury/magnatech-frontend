@@ -30,6 +30,33 @@ api.interceptors.response.use(
         if (!data.message) data.message = error.message
       }
     }
+    // Licence enforcement (licence.md #18): 403/503 with a licence code →
+    // record the reason + land on /license. Dynamic import keeps the store
+    // cycle-free (licenseStore imports this module).
+    if ((status === 403 || status === 503) && typeof window !== 'undefined') {
+      const errBody = error.response?.data as
+        | { code?: string; message?: string; requiredFeature?: string }
+        | undefined
+      if (errBody?.code) {
+        const licenseMod = await import('@/store/licenseStore')
+        if (licenseMod.isLicenseCode(errBody.code)) {
+          const store = licenseMod.useLicenseStore.getState()
+          store.setBlock(errBody.code, errBody.message || null, errBody.requiredFeature || null)
+          // Hard redirect only for licence-validity / seat blocks. A feature
+          // 403 (module not in plan) must never hijack the SPA — it fires on
+          // ambient calls too (dashboard stats, notifications poll, images);
+          // the Sidebar already hides un-entitled modules.
+          const alreadyThere = window.location.pathname.startsWith('/license')
+          if (
+            licenseMod.isRedirectCode(errBody.code) &&
+            !alreadyThere &&
+            store.status?.enforced !== false
+          ) {
+            window.location.assign('/license')
+          }
+        }
+      }
+    }
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     if (error.response?.status === 401 && !originalRequest._retry && typeof window !== 'undefined') {
       originalRequest._retry = true

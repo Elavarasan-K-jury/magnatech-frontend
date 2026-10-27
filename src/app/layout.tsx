@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Providers } from '@/components/Providers'
+import { AutofillGuard } from '@/components/AutofillGuard'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -26,42 +27,12 @@ const themeScript = `
 })()
 `
 
-const disableAutofill = `
-(function() {
-  function disable(el) {
-    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-      el.setAttribute('autocomplete', 'off');
-      el.setAttribute('data-lpignore', 'true');
-      el.setAttribute('data-form-type', 'other');
-    }
-    if (el.tagName === 'FORM') {
-      el.setAttribute('autocomplete', 'off');
-    }
-  }
-  document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('input, textarea, form').forEach(disable);
-  });
-  new MutationObserver(function(mutations) {
-    mutations.forEach(function(m) {
-      m.addedNodes.forEach(function(n) {
-        if (n.nodeType === 1) {
-          disable(n);
-          if (n.querySelectorAll) {
-            n.querySelectorAll('input, textarea, form').forEach(disable);
-          }
-        }
-      });
-    });
-  }).observe(document.body, { childList: true, subtree: true });
-})()
-`
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="h-full bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <script dangerouslySetInnerHTML={{ __html: disableAutofill }} />
+        <AutofillGuard />
         <Providers>{children}</Providers>
       </body>
     </html>

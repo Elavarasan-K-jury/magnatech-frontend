@@ -13,6 +13,29 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  async rewrites() {
+    // Master Controller billing portal (licence.md Milestone N): same-origin
+    // proxy so the mc_rt refresh cookie (SameSite=Strict) and credentialed
+    // requests work without per-origin CORS on the gateway.
+    const target = process.env.MC_PROXY_TARGET || "http://localhost:4000";
+    // Licence direct-check (frontend ↔ MC): independent of the gateway so a
+    // stripped/disabled guard can't hide a dead licence. Same-origin proxy to
+    // MC's public /api/license/* endpoints (no CORS needed on this path).
+    const licenseCheck =
+      process.env.NEXT_PUBLIC_LICENSE_CHECK_URL ||
+      process.env.LICENSE_CHECK_TARGET ||
+      "http://localhost:8001";
+    return [
+      {
+        source: "/api/v1/mc/:path*",
+        destination: `${target}/api/v1/mc/:path*`,
+      },
+      {
+        source: "/api/v1/lic/:path*",
+        destination: `${licenseCheck}/api/license/:path*`,
+      },
+    ];
+  },
   async headers() {
     return [
       {

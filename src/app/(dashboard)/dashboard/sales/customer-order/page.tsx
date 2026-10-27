@@ -14,7 +14,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { Eye, Plus, Pencil, Trash2, Repeat2 } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Repeat2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { cn, inDateRange } from '@/lib/utils'
 import { useFY } from '@/store/fyStore'
@@ -238,6 +238,7 @@ export default function CustomerOrderPage() {
     const e: Errors = {}
     if (!form.customerName.trim()) e.customerName = 'Customer Name is required'
     if (form.isRepeatOrder && !form.quotationReference) e.quotationReference = 'Select a quotation for a repeat order'
+    if (form.lines.length === 0) e.lines = 'Add at least one product before saving'
     if (form.lines.length > 0) {
       const missingOrder = form.lines.some((l) => !l.orderNumber.trim())
       if (missingOrder) e.lines = 'Order Number is required for each product'
@@ -536,17 +537,20 @@ export default function CustomerOrderPage() {
             </div>
           </div>
 
+          {errors.lines && <p className="text-xs text-error mb-2">{errors.lines}</p>}
           {form.lines.length > 0 ? (
             <div>
               <div className="mb-2">
                 <label className="text-[11px] font-medium text-text-muted">Products</label>
               </div>
-              {errors.lines && <p className="text-xs text-error mb-2">{errors.lines}</p>}
               <div className="space-y-3">
                 {form.lines.map((line, idx) => (
                   <div key={line._key} className="rounded-lg border border-border p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold text-text-muted">Product {idx + 1}</span>
+                      {mode !== 'view' && (
+                        <button type="button" onClick={() => removeLine(line._key)} className="p-1 text-text-muted hover:text-error rounded"><X className="w-3.5 h-3.5" /></button>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                       <Input
@@ -596,7 +600,7 @@ export default function CustomerOrderPage() {
             </div>
           ) : form.quotationReference ? (
             <div className="p-4 rounded-lg border border-border bg-surface-muted text-center">
-              <p className="text-xs text-text-muted">{form.isRepeatOrder ? 'This quotation has no product lines.' : 'All products from this quotation have already been ordered.'}</p>
+              <p className="text-xs text-text-muted">{form.isRepeatOrder ? 'This quotation has no product lines.' : 'No products to show — they may already be ordered or were removed. Re-select the quotation to reload available products.'}</p>
             </div>
           ) : null}
 
