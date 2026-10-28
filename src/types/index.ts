@@ -51,10 +51,35 @@ export interface Permission {
   name: string
   slug: string
   module: string
+  feature?: string | null
+  scope?: 'headline' | 'feature' | 'hidden' | string
+  parentId?: string | null
   description: string | null
   isActive: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface PermissionHeadline {
+  id: string
+  slug: string
+  name: string
+  module: string
+  description?: string | null
+  isActive: boolean
+  scope: 'headline'
+}
+
+export interface PermissionFeatureGroup {
+  feature: string
+  module: string
+  permissions: Permission[]
+}
+
+export interface PermissionGroup {
+  headline: PermissionHeadline | null
+  module: string
+  features: PermissionFeatureGroup[]
 }
 
 export interface PermissionAction {
@@ -72,6 +97,9 @@ export interface UserPermissionActions {
     slug: string
     name: string
     module: string
+    feature?: string | null
+    scope?: string
+    parentId?: string | null
     actions: { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }
   }[]
 }
@@ -1449,9 +1477,10 @@ export interface FAILine {
 export interface FAIReport {
   id: string
   faiNo: string
-  status: string
+  status: string | null
   productNumber: string | null
   productName: string | null
+  batchNumber: string | null
   serialNumber: string | null
   fairIdentifier: string | null
   productRevision: string | null
@@ -2239,4 +2268,11 @@ export interface SupportTicket {
   assignee?: { id: number; name: string; email: string } | null
   installation?: { id: number; hostname: string | null } | null
   messages?: SupportMessage[]
+}
+
+/** GET /support/status — whether the MC-backed ticket channel is wired up. */
+export interface SupportStatus {
+  available: boolean
+  /** WhatsApp fallback line (SUPPORT_WHATSAPP_NUMBER) shown when unavailable. */
+  whatsappNumber: string | null
 }

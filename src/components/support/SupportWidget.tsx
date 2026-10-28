@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/authStore'
 import {
   getCompany,
   uploadFile,
+  getSupportStatus,
   getSupportTickets,
   getSupportTicket,
   createSupportTicket,
@@ -16,8 +17,8 @@ import {
   markSupportTicketSeen,
 } from '@/lib/api'
 import { resolveFileUrl } from '@/lib/utils'
-import { X, AlertTriangle, FileText, Clock, Upload, Loader2, CheckCircle2, ArrowLeft, Send, MessageSquare, ChevronRight, HelpCircle } from 'lucide-react'
-import type { Company, SupportAttachment, SupportTicket } from '@/types'
+import { X, AlertTriangle, FileText, Clock, Upload, Loader2, CheckCircle2, ArrowLeft, Send, MessageSquare, ChevronRight, HelpCircle, MessageCircle } from 'lucide-react'
+import type { Company, SupportAttachment, SupportStatus, SupportTicket } from '@/types'
 
 const MODULE_OPTIONS = [
   'Sales', 'Engineering', 'Material Management', 'Production',
@@ -94,9 +95,18 @@ export function SupportWidget() {
    *  immediately, and the second must wait for the server timestamp. */
   const markingRef = useRef(false)
 
+  // Channel status — `available:false` = no Master Controller behind this ERP,
+  // so every MC-backed form is swapped for the WhatsApp fallback line.
+  const [channel, setChannel] = useState<SupportStatus | null>(null)
+
   /* ─── Ticket data loading (the 15 s polls below keep views fresh) ─── */
 
   async function loadTickets() {
+    // No MC behind this ERP — the call would only 503 (open-then-status race).
+    if (channel?.available === false) {
+      setTicketsLoading(false)
+      return
+    }
     // Only ever settles state *after* the await — effects may call this
     // directly (the loading flag is flipped by the view's own handler).
     try {
@@ -125,10 +135,26 @@ export function SupportWidget() {
     }
   }
 
+  /** Scrolls the thread to the newest message — runs after React commits so
+   *  the just-rendered messages are included in scrollHeight. */
+  function scrollThreadToEnd() {
+    const run = () => {
+      const el = scrollRef.current
+      if (el) el.scrollTop = el.scrollHeight
+    }
+    run()
+    requestAnimationFrame(run)
+  }
+
   async function refreshThread(id: number) {
     try {
       const full = await getSupportTicket(id)
+      // Follow the bottom only if the reader is already there — never yank
+      // someone who scrolled up to re-read the thread.
+      const el = scrollRef.current
+      const nearEnd = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80
       setActiveTicket(full)
+      if (nearEnd) scrollThreadToEnd()
       // A support reply landed while the thread was open → read it right away.
       const hasUnreadAgent = (full.messages || []).some(
         (m) => m.authorType === 'agent' && Date.parse(createdAtOf(m)) > seenAtRef.current
@@ -142,10 +168,12 @@ export function SupportWidget() {
   async function openThread(id: number) {
     setThreadLoading(true)
     setReplyText('')
+    setActiveTicket(null) // never flash the previously opened thread
     setView('thread')
     try {
       setActiveTicket(await getSupportTicket(id))
       markSeen(id)
+      scrollThreadToEnd()
     } catch (err) {
       toast.error(errMsg(err))
       setActiveTicket(null)
@@ -184,6 +212,17 @@ export function SupportWidget() {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [view, open])
+
+  // One lightweight status call per mount: decides between the ticket forms
+  // and the WhatsApp fallback (no MC configured → tickets would 503 anyway).
+  useEffect(() => {
+    if (!visible) return
+    let cancelled = false
+    getSupportStatus()
+      .then((s) => { if (!cancelled) setChannel(s) })
+      .catch(() => { /* status unknown — keep the normal ticket menu */ })
+    return () => { cancelled = true }
+  }, [visible])
 
   if (!visible) return null
 
@@ -397,6 +436,11 @@ export function SupportWidget() {
 
   const unreadTotal = tickets.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
 
+  // No MC behind this ERP → offer the configured WhatsApp line instead.
+  const mcUnavailable = channel?.available === false
+  const whatsappNumber = mcUnavailable ? channel?.whatsappNumber : null
+  const waHref = whatsappNumber ? `https://wa.me/${whatsappNumber.replace(/[^\d]/g, '')}` : ''
+
   return (
     <div className="relative flex items-center">
       {open && (
@@ -429,7 +473,9 @@ export function SupportWidget() {
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold leading-tight truncate">ERP Support</p>
-              <p className="text-[11px] opacity-80 leading-tight">Online · replies within 60 minutes</p>
+              <p className="text-[11px] opacity-80 leading-tight">
+                {mcUnavailable ? 'WhatsApp · replies within 60 minutes' : 'Online · replies within 60 minutes'}
+              </p>
             </div>
             <button onClick={() => setOpen(false)} aria-label="Close support" className="p-1 rounded hover:bg-black/10">
               <X className="w-4 h-4" />
@@ -443,32 +489,60 @@ export function SupportWidget() {
                 <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-surface border border-border px-3 py-2 text-xs text-text-primary">
                   Hello{user ? `, ${user.firstName}` : ''}! Welcome to ERP Support. How can we help you today?
                 </div>
-                <div className="flex flex-col gap-2 pt-1">
-                  {options.map((opt) => (
-                    <button
-                      key={opt.key}
-                      onClick={() => goto(opt.key)}
-                      className={`flex items-center gap-3 w-full text-left rounded-xl border px-3 py-2.5 transition-colors group ${
-                        opt.key === 'tickets' && unreadTotal > 0
-                          ? 'border-primary bg-primary/5 hover:border-primary hover:bg-primary/10'
-                          : 'border-border bg-surface hover:border-primary hover:bg-primary/5'
-                      }`}
+                {mcUnavailable && (
+                  <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-surface border border-border px-3 py-2 text-xs text-text-primary">
+                    Live tickets are not enabled for this installation — message us on WhatsApp and we will take it from there.
+                  </div>
+                )}
+                {mcUnavailable && !whatsappNumber && (
+                  <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center">
+                    <AlertTriangle className="w-6 h-6 mx-auto text-text-muted mb-1.5" />
+                    <p className="text-xs text-text-muted">
+                      Support is not configured for this installation — please contact your administrator.
+                    </p>
+                  </div>
+                )}
+                {mcUnavailable && whatsappNumber && (
+                  <div className="space-y-1.5 pt-1">
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-center gap-2 w-full rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#1ebe5b]"
                     >
-                      <span className="w-8 h-8 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary/20">
-                        <opt.icon className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-text-primary">{opt.label}</span>
-                        <span className="block text-[11px] text-text-muted truncate">{opt.hint}</span>
-                      </span>
-                      {opt.key === 'tickets' && unreadTotal > 0 && (
-                        <span className="ml-auto shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-background">
-                          {unreadTotal}
+                      <MessageCircle className="w-4 h-4" /> Chat on WhatsApp
+                    </a>
+                    <p className="text-center text-[11px] text-text-muted">{whatsappNumber}</p>
+                  </div>
+                )}
+                {!mcUnavailable && (
+                  <div className="flex flex-col gap-2 pt-1">
+                    {options.map((opt) => (
+                      <button
+                        key={opt.key}
+                        onClick={() => goto(opt.key)}
+                        className={`flex items-center gap-3 w-full text-left rounded-xl border px-3 py-2.5 transition-colors group ${
+                          opt.key === 'tickets' && unreadTotal > 0
+                            ? 'border-primary bg-primary/5 hover:border-primary hover:bg-primary/10'
+                            : 'border-border bg-surface hover:border-primary hover:bg-primary/5'
+                        }`}
+                      >
+                        <span className="w-8 h-8 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary/20">
+                          <opt.icon className="w-4 h-4" />
                         </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-text-primary">{opt.label}</span>
+                          <span className="block text-[11px] text-text-muted truncate">{opt.hint}</span>
+                        </span>
+                        {opt.key === 'tickets' && unreadTotal > 0 && (
+                          <span className="ml-auto shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-background">
+                            {unreadTotal}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             )}
 
@@ -669,7 +743,7 @@ export function SupportWidget() {
                       return (
                         <div key={message.id} className={`flex ${isAgent ? 'justify-start' : 'justify-end'}`}>
                           <div
-                            className={`max-w-[85%] rounded-xl px-3 py-2 ${
+                            className={`max-w-[72%] rounded-xl px-3 py-2 ${
                               isAgent
                                 ? 'rounded-tl-sm bg-primary text-background'
                                 : 'rounded-tr-sm bg-surface border border-border text-text-primary'
@@ -760,7 +834,11 @@ export function SupportWidget() {
           {/* footer */}
           <div className="shrink-0 px-3 py-2 border-t border-border bg-surface-muted text-center">
             <p className="text-[10px] text-text-muted">
-              Replies arrive in My tickets · your details are attached automatically
+              {mcUnavailable
+                ? whatsappNumber
+                  ? 'Prefer chat? WhatsApp us — same team, same 60-minute reply'
+                  : 'Contact your administrator to enable ticket support'
+                : 'Replies arrive in My tickets · your details are attached automatically'}
             </p>
           </div>
         </div>
@@ -773,7 +851,8 @@ export function SupportWidget() {
           setOpen(next)
           // Opening the panel refreshes My tickets so the unread badge is live
           // on the menu (the view itself keeps polling once it is on screen).
-          if (next) loadTickets()
+          // Skipped without an MC behind the ERP — that call would only 503.
+          if (next && !mcUnavailable) loadTickets()
         }}
         aria-label="Support"
         title="Support · online"

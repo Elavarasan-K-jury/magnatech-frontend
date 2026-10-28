@@ -11,6 +11,7 @@ import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useQualityStore } from '@/store/qualityStore'
 import { useTrainingStore } from '@/store/trainingStore'
 import { getMaterialRequirements, getFGCredits } from '@/lib/api'
+import { useAuthStore } from '@/store/authStore'
 import type { MaterialRequirement, FGCredit } from '@/types'
 
 interface SearchHit {
@@ -28,10 +29,11 @@ interface ModuleDef {
   icon: typeof Search
   section: string
   keywords: string[]
+  perm?: string
 }
 
 const MODULES: ModuleDef[] = [
-  { key: 'billing', label: 'Billing', href: '/dashboard/billing', icon: CreditCard, section: 'Account', keywords: ['billing', 'renew', 'renewal', 'invoice', 'payment', 'subscription', 'plan', 'pay'] },
+  { key: 'billing', label: 'Billing', href: '/dashboard/billing', icon: CreditCard, section: 'Account', keywords: ['billing', 'renew', 'renewal', 'invoice', 'payment', 'subscription', 'plan', 'pay'], perm: 'BILLING_VIEW' },
   { key: 'customer-detail', label: 'Customer Detail', href: '/dashboard/sales/customer-detail', icon: Users, section: 'Sales / Marketing', keywords: ['customer', 'customers', 'client', 'clients'] },
   { key: 'quotation', label: 'Quotation', href: '/dashboard/sales/quotation', icon: Search, section: 'Sales / Marketing', keywords: ['quotation', 'quote', 'quotes', 'quota'] },
   { key: 'customer-order', label: 'Customer Order', href: '/dashboard/sales/customer-order', icon: Package, section: 'Sales / Marketing', keywords: ['customer order', 'orders', 'sales order'] },
@@ -127,6 +129,7 @@ function fmtNum(n: number | string | null | undefined): string {
 
 export function GlobalSearch() {
   const router = useRouter()
+  const can = useAuthStore((s) => s.can)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [focusedIdx, setFocusedIdx] = useState(0)
@@ -156,6 +159,7 @@ export function GlobalSearch() {
     const matchKeywords = (keywords: string[]) => keywords.some((kw) => kw.includes(q) || q.includes(kw))
 
     MATCH_MODULE: for (const mod of MODULES) {
+      if (mod.perm && !can(mod.perm)) continue MATCH_MODULE
       if (
         mod.label.toLowerCase().includes(q) ||
         mod.section.toLowerCase().includes(q) ||

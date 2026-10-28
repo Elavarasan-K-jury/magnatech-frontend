@@ -17,10 +17,11 @@ import { toast } from '@/components/ui/Toast'
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
 const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
 
-function groupPerms(perms: { slug: string; name: string; module: string }[]) {
-  const groups: Record<string, { module: string; crud: Record<string, { slug: string; name: string }[]>; others: { slug: string; name: string }[] }> = {}
+function groupPerms(perms: { slug: string; name: string; module: string; feature?: string | null; scope?: string }[]) {
+  const groups: Record<string, { module: string; crud: Record<string, { slug: string; name: string; feature?: string | null }[]>; others: { slug: string; name: string; feature?: string | null }[] }> = {}
   if (!Array.isArray(perms)) return []
   for (const p of perms) {
+    if (p.scope === 'hidden') continue
     if (!groups[p.module]) groups[p.module] = { module: p.module, crud: {}, others: [] }
     const action = ACTIONS.find((a) => p.slug.endsWith(`_${a}`))
     if (action) {
@@ -40,7 +41,7 @@ export default function EditUserPage() {
   const id = params.id as string
   const canEdit = useAuthStore((s) => s.can)('USERS_EDIT')
   const [user, setUser] = useState<User | null>(null)
-  const [permData, setPermData] = useState<{ allAccess: boolean; permissions: { permissionId: string; slug: string; name: string; module: string; actions: { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean } }[] } | null>(null)
+  const [permData, setPermData] = useState<{ allAccess: boolean; permissions: { permissionId: string; slug: string; name: string; module: string; feature?: string | null; scope?: string; actions: { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean } }[] } | null>(null)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
   const [savingPerms, setSavingPerms] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -159,6 +160,7 @@ export default function EditUserPage() {
       await updateUserPermissions(id, { permissionActions } as never)
       const updated = await getUser(id)
       setUser(updated)
+      toast.success('Permissions saved. This user must sign out and back in to pick up the change.')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to update permissions'
       setError(msg)
@@ -317,7 +319,7 @@ export default function EditUserPage() {
                                 <tbody className="divide-y divide-border">
                                   {Object.keys(g.crud).sort().map((base) => (
                                     <tr key={base} className="hover:bg-sidebar-hover/50">
-                                      <td className="py-1.5 pr-3 font-medium text-text-primary text-xs">{base}</td>
+                                      <td className="py-1.5 pr-3 font-medium text-text-primary text-xs">{g.crud[base][0]?.feature || base.replace(/_/g, ' ')}</td>
                                       {ACTIONS.map((action) => {
                                         const p = g.crud[base].find((x) => x.slug.endsWith(`_${action}`))
                                         if (!p) return <td key={action} className="text-center py-1.5 px-2" />

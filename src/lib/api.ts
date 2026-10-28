@@ -265,10 +265,10 @@ export async function getPermissionModules() {
 
 export async function getModulesWithActions() {
   const { data } = await api.get('/auth/permissions/modules-with-actions')
-  return data.data as { module: string; permissions: import('@/types').Permission[] }[]
+  return data.data as import('@/types').PermissionGroup[]
 }
 
-export async function createPermissionModule(payload: { module: string; actions: string[]; description?: string | null }) {
+export async function createPermissionModule(payload: { module: string; headline?: string | null; actions: string[]; description?: string | null }) {
   const { data } = await api.post('/auth/permissions/module', payload)
   return data.data as import('@/types').Permission[]
 }
@@ -278,7 +278,7 @@ export async function getPermission(id: string) {
   return data.data as import('@/types').Permission
 }
 
-export async function createPermission(payload: { name: string; slug: string; module: string; description?: string | null }) {
+export async function createPermission(payload: { name: string; slug: string; module: string; feature?: string | null; headline?: string | null; description?: string | null }) {
   const { data } = await api.post('/auth/permissions', payload)
   return data.data as import('@/types').Permission
 }
@@ -1648,8 +1648,8 @@ export interface FaiTestedSerial {
   }[]
 }
 
-export async function getFaiTestedSerials(productNumber: string) {
-  const { data } = await api.get('/quality/fai-reports/tested-serials', { params: { productNumber } })
+export async function getFaiTestedSerials(productNumber: string, batchNumber?: string) {
+  const { data } = await api.get('/quality/fai-reports/tested-serials', { params: { productNumber, ...(batchNumber ? { batchNumber } : {}) } })
   return data.data as FaiTestedSerial[]
 }
 
@@ -2432,7 +2432,7 @@ export async function getQuotationOptions() {
   const { data } = await api.get('/sales/quotations/options')
   return data.data as {
     id: string; quotationReference: string; customerName: string
-    lines?: { id: string; productNoName?: string; revision?: string }[]
+    lines?: { id: string; productNoName?: string; revision?: string; orderReceived?: boolean; productId?: string | null }[]
   }[]
 }
 
@@ -2638,6 +2638,12 @@ export async function getSkillMatrixFieldOptions() {
 }
 
 /* Support tickets — gateway /api/v1/support → notification-service → MC (device auth) */
+/** Is the ticket channel wired up? `available:false` → widget offers WhatsApp. */
+export async function getSupportStatus() {
+  const { data } = await api.get('/support/status')
+  return data.data as import('@/types').SupportStatus
+}
+
 export async function getSupportTickets(params?: Record<string, string | number>) {
   const { data } = await api.get('/support/tickets', { params })
   return {

@@ -9,6 +9,7 @@ import { McPortalGate } from '@/components/billing/McPortalGate'
 import { InvoicePanel } from '@/components/billing/InvoicePanel'
 import { useMcPortalStore } from '@/store/mcPortalStore'
 import { useLicenseStore } from '@/store/licenseStore'
+import { useAuthStore } from '@/store/authStore'
 import mc, { unwrapMc, McApiError } from '@/lib/mcClient'
 import type {
   McCheckoutOrder,
@@ -95,6 +96,8 @@ const loadRazorpay = () =>
  * Super-admin reminders/bells stay in MC; renewal happens here only.
  */
 export default function BillingPage() {
+  const canPerm = useAuthStore((state) => state.can)
+  const allowed = canPerm('BILLING_VIEW')
   const token = useMcPortalStore((state) => state.token)
   const user = useMcPortalStore((state) => state.user)
   const me = useMcPortalStore((state) => state.me)
@@ -119,11 +122,11 @@ export default function BillingPage() {
   const contactEmail = renewalGuide?.contactEmail || customer?.contactEmail || null
 
   useEffect(() => {
-    if (token) {
+    if (token && allowed) {
       void loadBilling()
       void me()
     }
-  }, [token, loadBilling, me])
+  }, [token, allowed, loadBilling, me])
 
   // Synchronous double-click lock: renewingId state alone loses the race
   // against a fast second click (state only applies after the re-render).
@@ -235,6 +238,20 @@ export default function BillingPage() {
       renewLock.current = false
       setRenewingId(null)
     }
+  }
+
+  if (!allowed) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardContent className="py-12 text-center">
+            <CreditCard className="mx-auto h-8 w-8 text-text-muted" />
+            <p className="mt-3 text-sm font-medium text-text-primary">You don&apos;t have access to Billing</p>
+            <p className="mt-1 text-xs text-text-muted">Ask your administrator to grant the Billing permission.</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   if (!token) {

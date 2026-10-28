@@ -62,7 +62,7 @@ const DEFAULT_NAMES: Record<string, string> = {
   section_training: 'Training & Competency',
   section_engineering: 'Engineering / Planning',
   section_admin: 'Administration',
-  section_settings: 'Setting',
+  section_settings: 'Settings',
   wip: 'Work In Progress',
   '8d_report': '8D Report',
   fg_credit: 'FG Credit',

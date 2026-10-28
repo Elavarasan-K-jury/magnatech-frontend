@@ -55,11 +55,11 @@ export default function WIPPage() {
       withPickerFallback(getRouteCards({ limit: '500' }), getRouteCardOptions as unknown as () => Promise<RouteCard[]>).then((rows) => setRouteCards(rows)),
       withPickerFallback(getProductionBatches({ limit: '500' }), getProductionBatchOptions as unknown as () => Promise<ProductionBatch[]>).then((rows) => setBatches(rows)),
       withPickerFallback(getMaterialRequirements({ limit: '500' }), getMaterialRequirementOptions as unknown as () => Promise<MaterialRequirement[]>).then((rows) => setMaterialReqs(rows)),
-      getMaterialIssues({ limit: '1000' }).then((r) => setMaterialIssues(r.data)),
-      getMaterialReturns({ limit: '1000' }).then((r) => setMaterialReturns(r.data)),
+      getMaterialIssues({ limit: '1000' }).then((r) => setMaterialIssues(r.data)).catch(() => {}),
+      getMaterialReturns({ limit: '1000' }).then((r) => setMaterialReturns(r.data)).catch(() => {}),
       withPickerFallback(getStockRegister({ limit: '1000' }), getStockRegisterOptions as unknown as () => Promise<StockRegister[]>).then((rows) => setStockRegister(rows)),
       fetchLogEntries(),
-    ]).finally(() => setLoading(false))
+    ]).catch(() => {}).finally(() => setLoading(false))
   }, [])
 
   const stockMap = useMemo(() => {

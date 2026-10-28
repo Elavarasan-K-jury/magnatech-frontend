@@ -12,6 +12,7 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
+import { useProductionStore } from '@/store/productionStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType, Send, CheckCircle } from 'lucide-react'
 import { exportFaiReportExcel, exportFaiReportPdf, getFaiTestedSerials, type FaiTestedSerial } from '@/lib/api'
@@ -21,6 +22,7 @@ import type { FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine } from '@/typ
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
+  { value: '__none', label: 'No Status' },
   { value: 'draft', label: 'Draft' },
   { value: 'step1_complete', label: 'Step 1 Complete' },
   { value: 'step2_complete', label: 'Step 2 Complete' },
@@ -29,7 +31,10 @@ const STATUS_OPTIONS = [
   { value: 'approved', label: 'Approved' },
 ]
 
-const FORM_STATUS_OPTIONS = STATUS_OPTIONS.filter((o) => o.value)
+const FORM_STATUS_OPTIONS = [
+  { value: '', label: '— No status —' },
+  ...STATUS_OPTIONS.filter((o) => o.value && !o.value.startsWith('__')),
+]
 
 const DETAIL_ASSY_OPTIONS = [
   { value: 'detail', label: 'Detail' },
@@ -68,8 +73,9 @@ function SectionBox({ title, children }: { title: string; children: React.ReactN
   )
 }
 
-function statusBadge(status: string) {
+function statusBadge(status: string | null) {
   const map: Record<string, string> = {
+    '': 'bg-surface-muted text-text-muted border border-border',
     draft: 'bg-surface-muted text-text-muted border border-border',
     step1_complete: 'bg-secondary/20 text-secondary',
     step2_complete: 'bg-secondary/20 text-secondary',
@@ -77,7 +83,7 @@ function statusBadge(status: string) {
     submitted: 'bg-warning/20 text-warning',
     approved: 'bg-success/20 text-success',
   }
-  return map[status] || 'bg-surface-muted text-text-muted'
+  return map[status || ''] || 'bg-surface-muted text-text-muted'
 }
 
 export default function FAIReportPage() {
@@ -85,6 +91,7 @@ export default function FAIReportPage() {
   const { faiReports, fetchFaiReports, addFAIReport, updateFAIReport, deleteFAIReport } = useQualityStore()
   const { products, fetchProducts, boms, fetchBoms } = useEngineeringStore()
   const { customers, fetchCustomers } = useSalesStore()
+  const { batches, fetchBatches } = useProductionStore()
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -95,8 +102,8 @@ export default function FAIReportPage() {
   const [saving, setSaving] = useState(false)
 
   const [form, setForm] = useState({
-    status: 'draft',
-    productNumber: '', productName: '', serialNumber: '', fairIdentifier: '',
+    status: '',
+    productNumber: '', productName: '', batchNumber: '', serialNumber: '', fairIdentifier: '',
     productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '',
     manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '',
     customerName: '', reasonForFai: '', programProject: '',
@@ -108,7 +115,7 @@ export default function FAIReportPage() {
   const [characteristics, setCharacteristics] = useState<FAILine[]>([])
   const [testedSerials, setTestedSerials] = useState<FaiTestedSerial[]>([])
 
-  useEffect(() => { fetchFaiReports(); fetchProducts(); fetchCustomers() }, [])
+  useEffect(() => { fetchFaiReports(); fetchProducts(); fetchCustomers(); fetchBatches({ limit: '500' }) }, [])
 
   // Auto-populate index parts from BOM when boms change and we're in create mode
   useEffect(() => {
@@ -141,9 +148,10 @@ export default function FAIReportPage() {
     let list = faiReports
     if (search) {
       const q = search.toLowerCase()
-      list = list.filter((r) => r.faiNo?.toLowerCase().includes(q) || r.productNumber?.toLowerCase().includes(q) || r.serialNumber?.toLowerCase().includes(q))
+      list = list.filter((r) => r.faiNo?.toLowerCase().includes(q) || r.productNumber?.toLowerCase().includes(q) || r.serialNumber?.toLowerCase().includes(q) || r.batchNumber?.toLowerCase().includes(q))
     }
-    if (statusFilter) list = list.filter((r) => r.status === statusFilter)
+    if (statusFilter === '__none') list = list.filter((r) => !r.status)
+    else if (statusFilter) list = list.filter((r) => r.status === statusFilter)
     return list
   }, [faiReports, search, statusFilter])
 
@@ -158,6 +166,8 @@ export default function FAIReportPage() {
       ...f,
       productNumber,
       productName: p?.productName || '',
+      batchNumber: '',
+      serialNumber: '',
       customerName: p?.customerName || f.customerName,
       productRevision: p?.revision || '',
       drawingNumber: p?.drawingNo || '',
@@ -172,15 +182,24 @@ export default function FAIReportPage() {
 
   // Load tested serials (Final + In-process) for the selected product
   useEffect(() => {
-    if (!openPanel || !form.productNumber) return
+    if (!openPanel || !form.productNumber || !form.batchNumber) { setTestedSerials([]); return }
     let cancelled = false
-    getFaiTestedSerials(form.productNumber)
+    getFaiTestedSerials(form.productNumber, form.batchNumber)
       .then((s) => { if (!cancelled) setTestedSerials(s) })
       .catch(() => { if (!cancelled) setTestedSerials([]) })
     return () => { cancelled = true }
-  }, [form.productNumber, openPanel])
+  }, [form.productNumber, form.batchNumber, openPanel])
 
   const serialOptions = testedSerials.map((s) => ({ value: s.serialNumber, label: `${s.serialNumber} (${s.sources.join(', ')})` }))
+
+  const batchOptions = batches
+    .filter((b) => b.productNo === form.productNumber || b.productId === form.productNumber)
+    .map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.batchQuantity ? ` — Qty ${b.batchQuantity}` : ''}` }))
+
+  function handleBatchSelect(batchNumber: string) {
+    setForm((f) => ({ ...f, batchNumber, serialNumber: '' }))
+    setTestedSerials([])
+  }
 
   function handleSerialSelect(serial: string) {
     const entry = testedSerials.find((s) => s.serialNumber === serial)
@@ -205,7 +224,7 @@ export default function FAIReportPage() {
   }
 
   function openCreate() {
-    setForm({ status: 'draft', productNumber: '', productName: '', serialNumber: '', fairIdentifier: '', productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '', manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '', customerName: '', reasonForFai: '', programProject: '', preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '', customerApprovedName: '', customerApprovedDate: '' })
+    setForm({ status: '', productNumber: '', productName: '', batchNumber: '', serialNumber: '', fairIdentifier: '', productRevision: '', drawingNumber: '', drawingRev: '', crossRefEco: '', manufacturingOrg: '', poNumber: '', detailAssyFai: '', materialType: '', customerName: '', reasonForFai: '', programProject: '', preparedByName: '', preparedByDate: '', reviewedByName: '', reviewedByDate: '', customerApprovedName: '', customerApprovedDate: '' })
     setIndexParts([])
     setMaterialProcesses([])
     setCharacteristics([])
@@ -217,8 +236,8 @@ export default function FAIReportPage() {
 
   function openEdit(r: FAIReport) {
     setForm({
-      status: r.status || 'draft',
-      productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
+      status: r.status || '',
+      productNumber: r.productNumber || '', productName: r.productName || '', batchNumber: r.batchNumber || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
     setIndexParts(r.indexParts || [])
     setMaterialProcesses(r.materialProcesses || [])
@@ -231,8 +250,8 @@ export default function FAIReportPage() {
 
   function openView(r: FAIReport) {
     setForm({
-      status: r.status || 'draft',
-      productNumber: r.productNumber || '', productName: r.productName || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
+      status: r.status || '',
+      productNumber: r.productNumber || '', productName: r.productName || '', batchNumber: r.batchNumber || '', serialNumber: r.serialNumber || '', fairIdentifier: r.fairIdentifier || '', productRevision: r.productRevision || '', drawingNumber: r.drawingNumber || '', drawingRev: r.drawingRev || '', crossRefEco: r.crossRefEco || '', manufacturingOrg: r.manufacturingOrg || '', poNumber: r.poNumber || '', detailAssyFai: r.detailAssyFai || '', materialType: r.materialType || '', customerName: r.customerName || '', reasonForFai: r.reasonForFai || '', programProject: r.programProject || '', preparedByName: r.preparedByName || '', preparedByDate: r.preparedByDate || '', reviewedByName: r.reviewedByName || '', reviewedByDate: r.reviewedByDate || '', customerApprovedName: r.customerApprovedName || '', customerApprovedDate: r.customerApprovedDate || '',
     })
     setIndexParts(r.indexParts || [])
     setMaterialProcesses(r.materialProcesses || [])
@@ -243,17 +262,22 @@ export default function FAIReportPage() {
     setOpenPanel('view')
   }
 
-  async function handleSave() {
+  async function saveReport(forceStatus?: string) {
     setSaving(true)
     try {
-      const payload = { ...form, indexParts, materialProcesses, characteristics }
+      const payload = { ...form, status: forceStatus ?? (form.status || null), detailAssyFai: form.detailAssyFai || null, indexParts, materialProcesses, characteristics }
       if (openPanel === 'create') await addFAIReport(payload)
       else if (openPanel === 'edit' && editingReport) await updateFAIReport(editingReport.id, payload)
       setOpenPanel(null)
-      toast.success(openPanel === 'create' ? 'FAI report created' : 'FAI report updated')
+      const msg = forceStatus === 'draft' ? 'Saved as draft' : openPanel === 'create' ? 'FAI report created' : 'FAI report updated'
+      toast.success(msg)
     } catch (e: any) { toast.error(e?.response?.data?.message || 'Error saving FAI report') }
     finally { setSaving(false) }
   }
+
+  function handleSave() { return saveReport() }
+
+  function handleSaveDraft() { return saveReport('draft') }
 
   async function handleDelete(id: string) {
     const ok = await confirmDialog.ask({
@@ -298,10 +322,14 @@ export default function FAIReportPage() {
     customerOptions.push({ value: form.customerName, label: form.customerName })
   }
   const isView = openPanel === 'view'
+  const canSaveDraft = !isView && (!editingReport || !editingReport.status || editingReport.status === 'draft')
 
   const panelFooter = (
     <div className="flex justify-end gap-3">
       <Button variant="secondary" onClick={() => setOpenPanel(null)}>Cancel</Button>
+      {canSaveDraft && (
+        <Button variant="secondary" onClick={handleSaveDraft} disabled={saving}>Save as Draft</Button>
+      )}
       {!isView && (
         <Button onClick={step < 2 ? () => setStep(step + 1) : handleSave} disabled={saving}>
           {saving ? 'Saving...' : step < 2 ? 'Next Step' : editingReport ? 'Update' : 'Create'}
@@ -338,6 +366,7 @@ export default function FAIReportPage() {
                 <tr className="text-left text-text-muted border-b border-border">
                   <th className="pb-2 pr-3 pl-4 font-medium">FAI No</th>
                   <th className="pb-2 pr-3 font-medium">Product</th>
+                  <th className="pb-2 pr-3 font-medium">Batch</th>
                   <th className="pb-2 pr-3 font-medium">Customer</th>
                   <th className="pb-2 pr-3 font-medium">Status</th>
                   <th className="pb-2 pr-3 font-medium">Created</th>
@@ -349,17 +378,18 @@ export default function FAIReportPage() {
                   <tr key={r.id} className="border-b border-border/50 hover:bg-sidebar-hover/50">
                     <td className="py-2 pr-3 pl-4 font-mono text-text-primary">{r.faiNo}</td>
                     <td className="py-2 pr-3 text-text-primary">{r.productNumber}{r.productName ? ` — ${r.productName}` : ''}</td>
+                    <td className="py-2 pr-3 font-mono text-text-muted">{r.batchNumber || '—'}</td>
                     <td className="py-2 pr-3 text-text-muted">{r.customerName || '—'}</td>
                     <td className="py-2 pr-3">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusBadge(r.status)}`}>
-                        {r.status?.replace(/_/g, ' ')}
+                        {r.status ? r.status.replace(/_/g, ' ') : '—'}
                       </span>
                     </td>
                     <td className="py-2 pr-3 text-text-muted">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—'}</td>
                     <td className="py-2 pr-3 pl-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openView(r)} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-text-primary transition-colors" title="View"><Eye size={14} /></button>
-                        {can('QUALITY_FAI_REPORT_EDIT') && (r.status === 'draft' || r.status?.startsWith('step')) && (
+                        {can('QUALITY_FAI_REPORT_EDIT') && (!r.status || r.status === 'draft' || r.status?.startsWith('step')) && (
                         <button onClick={() => handleQuickStatus(r, 'submitted')} className="p-1.5 rounded hover:bg-sidebar-hover text-text-muted hover:text-primary transition-colors" title="Submit for approval"><Send size={14} /></button>
                         )}
                         {can('QUALITY_FAI_REPORT_EDIT') && r.status === 'submitted' && (
@@ -378,7 +408,7 @@ export default function FAIReportPage() {
                   </tr>
                 ))}
                 {paged.length === 0 && (
-                  <tr><td colSpan={6} className="text-center py-8 text-text-muted">No FAI reports found</td></tr>
+                  <tr><td colSpan={7} className="text-center py-8 text-text-muted">No FAI reports found</td></tr>
                 )}
               </tbody>
             </table>
@@ -436,12 +466,16 @@ export default function FAIReportPage() {
                   <Input value={form.productName} onChange={(e) => setForm((f) => ({ ...f, productName: e.target.value }))} disabled={isView} placeholder="Auto-filled from product" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-text-secondary mb-1">Serial Number</label>
-                  {serialOptions.length > 0 ? (
-                    <SearchableSelect options={serialOptions} value={form.serialNumber || ''} onChange={(v) => setForm((f) => ({ ...f, serialNumber: v }))} placeholder="Search tested serial..." disabled={isView} entity="serial" />
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Batch</label>
+                  {batchOptions.length > 0 ? (
+                    <SearchableSelect options={batchOptions} value={form.batchNumber || ''} onChange={handleBatchSelect} placeholder={form.productNumber ? 'Search batch...' : 'Select product first'} disabled={isView} entity="batch" />
                   ) : (
-                    <Input value={form.serialNumber} onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} disabled={isView} placeholder={form.productNumber ? 'No tested serials found' : 'Select product first'} />
+                    <Input value={form.batchNumber} onChange={(e) => setForm((f) => ({ ...f, batchNumber: e.target.value }))} disabled={isView} placeholder={form.productNumber ? 'No batches for this product' : 'Select product first'} />
                   )}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary mb-1">Serial Number</label>
+                  <Input value={form.serialNumber} onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} disabled={isView} placeholder={!form.productNumber ? 'Select product first' : !form.batchNumber ? 'Select batch first' : 'Enter serial number'} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">FAI Identifier</label>
@@ -646,7 +680,7 @@ export default function FAIReportPage() {
                         <SearchableSelect options={serialOptions} value="" onChange={handleSerialSelect} placeholder="Select tested serial to fetch characteristics..." entity="serial" />
                       </div>
                     ) : (
-                      <span className="text-xs text-text-muted">{form.productNumber ? 'No tested serials found for this product' : 'Select a product in Form 1 to load tested serials'}</span>
+                      <span className="text-xs text-text-muted">{!form.productNumber ? 'Select a product in Form 1 to load tested serials' : !form.batchNumber ? 'Select a batch in Form 1 to load tested serials' : 'No tested serials found for this batch'}</span>
                     )}
                     <Button variant="secondary" onClick={() => setCharacteristics([...characteristics, makeCharacteristic(characteristics.length + 1)])} className="text-xs">
                       + Add Row

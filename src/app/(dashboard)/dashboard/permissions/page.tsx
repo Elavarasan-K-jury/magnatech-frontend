@@ -58,10 +58,15 @@ export default function PermissionsPage() {
 
   const moduleNames = useMemo(() => [...new Set(permissions.map(p => p.module))].sort(), [permissions])
 
+  const headlineNames = useMemo(
+    () => permissions.filter(p => p.scope === 'headline').map(p => p.module).sort(),
+    [permissions]
+  )
+
   const [showCreate, setShowCreate] = useState(false)
-  const [createForm, setCreateForm] = useState({ name: '', slug: '', module: '', description: '' })
+  const [createForm, setCreateForm] = useState({ name: '', slug: '', module: '', feature: '', description: '' })
   const [showCreateModule, setShowCreateModule] = useState(false)
-  const [moduleForm, setModuleForm] = useState({ module: '', description: '' })
+  const [moduleForm, setModuleForm] = useState({ headline: '', module: '', description: '' })
   const [moduleActions, setModuleActions] = useState<string[]>(['VIEW', 'CREATE', 'EDIT', 'DELETE'])
   const [editGroup, setEditGroup] = useState<Permission[] | null>(null)
   const [editForms, setEditForms] = useState<{ id: string; name: string; description: string }[]>([])
@@ -82,10 +87,11 @@ export default function PermissionsPage() {
         name: createForm.name,
         slug: createForm.slug || autoSlug(createForm.name),
         module: createForm.module,
+        feature: createForm.feature || null,
         description: createForm.description || null,
       })
       setShowCreate(false)
-      setCreateForm({ name: '', slug: '', module: '', description: '' })
+      setCreateForm({ name: '', slug: '', module: '', feature: '', description: '' })
       load()
       toast.success('Permission created')
     } catch (err: any) {
@@ -105,11 +111,12 @@ export default function PermissionsPage() {
     try {
       await createPermissionModule({
         module: moduleForm.module,
+        headline: moduleForm.headline || null,
         actions: moduleActions,
         description: moduleForm.description || null,
       })
       setShowCreateModule(false)
-      setModuleForm({ module: '', description: '' })
+      setModuleForm({ headline: '', module: '', description: '' })
       setModuleActions(['VIEW', 'CREATE', 'EDIT', 'DELETE'])
       load()
       toast.success('Module created')
@@ -179,11 +186,11 @@ export default function PermissionsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold text-text-primary">Permissions</h2>
-          <p className="text-xs text-text-muted mt-0.5">{permissions.length} permissions across {moduleNames.length} modules</p>
+          <p className="text-xs text-text-muted mt-0.5">{permissions.length} permissions across {moduleNames.length} sections</p>
         </div>
         <div className="flex items-center gap-3">
           <Select
-            placeholder="All Modules"
+            placeholder="All Sections"
             options={moduleNames.map(m => ({ value: m, label: m }))}
             value={filterModule}
             onChange={e => setFilterModule(e.target.value)}
@@ -251,7 +258,7 @@ export default function PermissionsPage() {
                           return (
                             <tr key={base} className="hover:bg-sidebar-hover/50">
                               <td className="px-4 py-2">
-                                <span className="font-medium text-text-primary">{base.replace(/_/g, ' ')}</span>
+                                <span className="font-medium text-text-primary">{actionMap.get('VIEW')?.feature || actionMap.get('CREATE')?.feature || actionMap.get('EDIT')?.feature || actionMap.get('DELETE')?.feature || base.replace(/_/g, ' ')}</span>
                               </td>
                               {CRUD.map(action => {
                                 const perm = actionMap.get(action)
@@ -303,7 +310,7 @@ export default function PermissionsPage() {
 
                 {others.length > 0 && (
                   <div className="px-4 py-2 border-t border-border">
-                    <p className="text-[10px] text-text-muted uppercase tracking-wider mb-1">Other</p>
+                    <p className="text-[10px] text-text-muted uppercase tracking-wider mb-1">Sections & other permissions</p>
                     <div className="divide-y divide-border">
                       {others.map(p => (
                         <div key={p.id} className="flex items-center justify-between py-1.5">
@@ -355,14 +362,16 @@ export default function PermissionsPage() {
             <Input label="Slug" placeholder="Auto-generated if empty" value={createForm.slug}
               onChange={e => setCreateForm({ ...createForm, slug: e.target.value })} />
             <SearchableSelect
-              label="Module"
-              placeholder="Type to search modules..."
+              label="Section"
+              placeholder="Type to search sections..."
               options={moduleNames.map(m => ({ value: m, label: m }))}
               value={createForm.module}
               onChange={v => setCreateForm({ ...createForm, module: v })}
               maxResults={30}
               entity="module"
             />
+            <Input label="Feature" placeholder="e.g. Tool Crib" value={createForm.feature}
+              onChange={e => setCreateForm({ ...createForm, feature: e.target.value })} />
             <Input label="Description" value={createForm.description}
               onChange={e => setCreateForm({ ...createForm, description: e.target.value })} />
             <div className="flex justify-end gap-3">
@@ -376,7 +385,11 @@ export default function PermissionsPage() {
       {can('PERMISSIONS_CREATE') && (
         <Modal open={showCreateModule} onClose={() => setShowCreateModule(false)} title="Create Module">
           <form onSubmit={handleCreateModule} className="space-y-4">
-            <Input label="Module name" required placeholder="e.g. Tool Crib" value={moduleForm.module}
+            <Select label="Section" required placeholder="Select section"
+              options={headlineNames.map(m => ({ value: m, label: m }))}
+              value={moduleForm.headline}
+              onChange={e => setModuleForm({ ...moduleForm, headline: e.target.value })} />
+            <Input label="Feature name" required placeholder="e.g. Tool Crib" value={moduleForm.module}
               onChange={e => setModuleForm({ ...moduleForm, module: e.target.value })} />
             <Input label="Description" value={moduleForm.description}
               onChange={e => setModuleForm({ ...moduleForm, description: e.target.value })} />

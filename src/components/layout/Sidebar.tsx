@@ -158,6 +158,7 @@ export function Sidebar() {
   // (plan does not use erp.* codes) → everything stays visible.
   const features = useLicenseStore((s) => s.status?.features ?? null)
   const entitled = (code: string) => !Array.isArray(features) || features.includes(code)
+  const visibleBilling = sa || hasModuleAccess('BILLING')
   const visibleSales = salesItems.filter(
     (item) => entitled('erp.sales') && (sa || hasModuleAccess(item.modulePrefix))
   )
@@ -262,13 +263,15 @@ export function Sidebar() {
           Dashboard
         </Link>
 
-        <Link
-          href="/dashboard/billing"
-          className={sectionCls(pathname === '/dashboard/billing' || pathname.startsWith('/dashboard/billing/'))}
-        >
-          <CreditCard className="w-4 h-4" />
-          Billing
-        </Link>
+        {visibleBilling && (
+          <Link
+            href="/dashboard/billing"
+            className={sectionCls(pathname === '/dashboard/billing' || pathname.startsWith('/dashboard/billing/'))}
+          >
+            <CreditCard className="w-4 h-4" />
+            Billing
+          </Link>
+        )}
 
         {visibleSales.length > 0 && (
           <>
