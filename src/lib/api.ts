@@ -70,6 +70,20 @@ api.interceptors.response.use(
           const newAccessToken = data.data.accessToken
           localStorage.setItem('accessToken', newAccessToken)
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+          // Refresh the cached user (permissions can change while the session
+          // lives) so sidebar/page gating picks up new grants without re-login.
+          try {
+            const me = await axios.get(`${api.defaults.baseURL}/auth/me`, {
+              headers: { Authorization: `Bearer ${newAccessToken}` },
+            })
+            const fresh = me.data?.data
+            if (fresh?.permissions) {
+              const prev = JSON.parse(localStorage.getItem('user') || 'null') || {}
+              const merged = { ...prev, ...fresh }
+              localStorage.setItem('user', JSON.stringify(merged))
+              window.dispatchEvent(new CustomEvent('auth:user-updated', { detail: merged }))
+            }
+          } catch { /* keep the cached user */ }
           return api(originalRequest)
         } catch {
           localStorage.removeItem('accessToken')

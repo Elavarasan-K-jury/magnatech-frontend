@@ -70,6 +70,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasModuleAccess: (modulePrefix: string) => {
     const state = get()
     const perms = state.user?.permissions ?? []
+    if (perms.includes('ALL_ACCESS') || perms.includes('SYSTEM_ADMIN')) return true
     return perms.some((p) => p.startsWith(modulePrefix + '_'))
   },
 
@@ -78,3 +79,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return state.user?.roleSlug === SUPER_ADMIN_SLUG
   },
 }))
+
+// Fired by the api refresh interceptor with a fresh /auth/me profile so a
+// role/permission change reaches an open session without a re-login.
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth:user-updated', ((e: Event) => {
+    const detail = (e as CustomEvent).detail
+    if (detail) useAuthStore.setState({ user: detail })
+  }) as EventListener)
+}

@@ -101,7 +101,7 @@ function PermSection({ groups, selected, onChange }: {
           <div key={headlineId || group.module}>
             <div
               data-section={group.headline?.slug || group.module}
-              className="flex items-center justify-between gap-3 px-3 py-2 bg-background border-b border-border sticky top-0 z-10"
+              className="flex items-center justify-between gap-3 px-3 py-2 bg-background border-b-2 border-border sticky top-0 z-10"
             >
               {group.headline ? (
                 <label
@@ -125,7 +125,7 @@ function PermSection({ groups, selected, onChange }: {
               </span>
             </div>
 
-            <div className="px-3 py-1.5 space-y-0.5">
+            <div className="px-3 py-1.5 divide-y divide-border/60">
               {group.features.map((feature) => {
                 const ids = featureIds(feature)
                 if (ids.length === 0) return null
@@ -133,7 +133,7 @@ function PermSection({ groups, selected, onChange }: {
                 const some = ids.some((id) => selected.has(id))
 
                 return (
-                  <div key={feature.feature} className="grid grid-cols-[190px_1fr] items-center gap-2 py-0.5">
+                  <div key={feature.feature} className="grid grid-cols-[190px_1fr] items-center gap-2 py-1">
                     <label
                       className={`flex items-center gap-1.5 min-w-0 ${covered ? 'opacity-70' : 'cursor-pointer rounded px-1 -mx-1 hover:bg-sidebar-hover'}`}
                       onClick={(e) => { if (covered) { e.preventDefault(); return } e.preventDefault(); setMany(ids, !(covered || all)) }}
@@ -151,6 +151,7 @@ function PermSection({ groups, selected, onChange }: {
                         return (
                           <label
                             key={p.id}
+                            title={p.slug}
                             className={`flex items-center justify-center gap-1 min-w-[76px] px-2 py-0.5 rounded text-xs transition-colors ${
                               covered ? 'border border-primary/25 bg-primary/10 text-primary font-medium opacity-70 cursor-default'
                                 : checked ? 'border border-primary/40 bg-primary/10 text-primary font-medium cursor-pointer'

@@ -20,6 +20,21 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Logo } from '@/components/ui/Logo'
 
+interface NavItem {
+  href: string
+  label: string
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>
+  modulePrefix: string
+  featureKey: string
+  requireCreate?: boolean
+  /** Visible when ANY of these exact slugs is granted (bypasses prefix match). */
+  anyOf?: string[]
+  /** Visible only via these exact slugs (prefix would over-match). */
+  exactPerms?: string[]
+  /** Prefixes that must NOT match even though modulePrefix does. */
+  excludePrefixes?: string[]
+}
+
 const sectionCls = (active: boolean) =>
   cn(
     'flex items-center gap-2.5 justify-between w-full px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors',
@@ -44,8 +59,8 @@ const adminItems = [
   { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
 ]
 
-const salesItems = [
-  { href: '/dashboard/sales/customer-detail', label: 'Customer Detail', icon: Users, modulePrefix: 'SALES_CUSTOMER', featureKey: 'customer_detail' },
+const salesItems: NavItem[] = [
+  { href: '/dashboard/sales/customer-detail', label: 'Customer Detail', icon: Users, modulePrefix: 'SALES_CUSTOMER', featureKey: 'customer_detail', excludePrefixes: ['SALES_CUSTOMER_ORDER'] },
   { href: '/dashboard/sales/quotation', label: 'Quotation', icon: FileText, modulePrefix: 'SALES_QUOTATION', featureKey: 'quotation' },
   { href: '/dashboard/sales/customer-order', label: 'Customer Order', icon: ShoppingCart, modulePrefix: 'SALES_CUSTOMER_ORDER', featureKey: 'customer_order' },
   { href: '/dashboard/sales/work-order', label: 'Work Order / Sale Order', icon: ClipboardList, modulePrefix: 'SALES_WORK_ORDER', featureKey: 'work_order' },
@@ -73,8 +88,8 @@ const materialItems = [
   { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'REJECTION_RETURNS', featureKey: 'rejection_return' },
 ]
 
-const productionItems = [
-  { href: '/dashboard/production/wip', label: 'Work In Progress', icon: PackageSearch, modulePrefix: 'PRODUCTION', featureKey: 'wip' },
+const productionItems: NavItem[] = [
+  { href: '/dashboard/production/wip', label: 'Work In Progress', icon: PackageSearch, modulePrefix: 'PRODUCTION', featureKey: 'wip', anyOf: ['PRODUCTION_ROUTE_CARD_VIEW'] },
   { href: '/dashboard/production/batches', label: 'Batches', icon: Layers, modulePrefix: 'BATCHMANAGEMENT', featureKey: 'batches' },
   { href: '/dashboard/production/route-card', label: 'Route Card', icon: ClipboardList, modulePrefix: 'PRODUCTION_ROUTE_CARD', featureKey: 'route_card' },
   { href: '/dashboard/production/material-requisition', label: 'Material Requisition', icon: PackageSearch, modulePrefix: 'MATERIAL_REQUIREMENTS', featureKey: 'material_requisition' },
@@ -92,12 +107,12 @@ const maintenanceItems = [
   { href: '/dashboard/maintenance/spares-management', label: 'Spares Management', icon: Box, modulePrefix: 'MAINTENANCE_SPARE', featureKey: 'spares_management' },
 ]
 
-const qualityItems = [
+const qualityItems: NavItem[] = [
   { href: '/dashboard/quality/quality-plan', label: 'Quality Plan', icon: ClipboardList, modulePrefix: 'QUALITY_PLAN', featureKey: 'quality_plan' },
   { href: '/dashboard/quality/incoming-inspection', label: 'Incoming Inspection', icon: Search, modulePrefix: 'QUALITY_INCOMING_INSPECTION', featureKey: 'incoming_inspection' },
   { href: '/dashboard/quality/inprocess-inspection', label: 'In-process Inspection', icon: FileText, modulePrefix: 'QUALITY_INPROCESS_INSPECTION', featureKey: 'inprocess_inspection' },
-  { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL', featureKey: 'final_inspection' },
-  { href: '/dashboard/quality/fg-credit', label: 'FG Credit', icon: CheckCircle2, modulePrefix: 'QUALITY_FINAL', featureKey: 'fg_credit' },
+  { href: '/dashboard/quality/final-inspection', label: 'Final Inspection', icon: Eye, modulePrefix: 'QUALITY_FINAL_INSPECTION', featureKey: 'final_inspection' },
+  { href: '/dashboard/quality/fg-credit', label: 'FG Credit', icon: CheckCircle2, modulePrefix: 'QUALITY_FINAL', featureKey: 'fg_credit', exactPerms: ['QUALITY_FINAL_VIEW', 'QUALITY_FINAL_CREATE'] },
   { href: '/dashboard/quality/non-conformance', label: 'Non-Conformance', icon: AlertTriangle, modulePrefix: 'QUALITY_NCR', featureKey: 'non_conformance' },
   { href: '/dashboard/quality/eight-d-report', label: '8D Report', icon: FileSpreadsheet, modulePrefix: 'QUALITY_NCR', featureKey: '8d_report' },
   { href: '/dashboard/quality/customer-complaint', label: 'Customer Complaint', icon: MessageSquare, modulePrefix: 'QUALITY_CUSTOMER_COMPLAINT', featureKey: 'customer_complaint' },
@@ -154,45 +169,57 @@ export function Sidebar() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   const sa = isSuperAdmin()
+  const perms = user?.permissions ?? []
+  const allPerms = perms.includes('ALL_ACCESS') || perms.includes('SYSTEM_ADMIN')
+  // Precise menu gating: prefix match with per-item exact/any/exclude rules so
+  // overlapping slugs (SALES_CUSTOMER vs SALES_CUSTOMER_ORDER, QUALITY_FINAL
+  // vs QUALITY_FINAL_INSPECTION) never grant a menu the user did not get.
+  const canSee = (item: NavItem): boolean => {
+    if (sa || allPerms) return true
+    if (item.anyOf) return item.anyOf.some((p) => perms.includes(p))
+    if (item.exactPerms) return item.exactPerms.some((p) => perms.includes(p))
+    if (!hasModuleAccess(item.modulePrefix)) return false
+    if (item.excludePrefixes?.some((pre) => perms.some((p) => p.startsWith(`${pre}_`)))) return false
+    return true
+  }
   // Plan entitlements (licence.md #21): features === null → gating OFF
   // (plan does not use erp.* codes) → everything stays visible.
   const features = useLicenseStore((s) => s.status?.features ?? null)
   const entitled = (code: string) => !Array.isArray(features) || features.includes(code)
   const visibleBilling = sa || hasModuleAccess('BILLING')
   const visibleSales = salesItems.filter(
-    (item) => entitled('erp.sales') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.sales') && canSee(item)
   )
   const visibleAdmin = adminItems.filter((item) =>
-    hasRBAC || hasModuleAccess(item.modulePrefix)
+    hasRBAC || canSee(item)
   )
   const visibleEngineering = engineeringItems.filter(
     (item) =>
       entitled('erp.engineering') &&
-      (sa ||
-        hasModuleAccess(item.modulePrefix) ||
+      (canSee(item) ||
         ((item.featureKey === 'ecn' || item.featureKey === 'ecn_review') &&
           (user?.permissions?.includes('ECN_APPROVE') ?? false)))
   )
   const visibleMaterial = materialItems.filter(
-    (item) => entitled('erp.materials') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.materials') && canSee(item)
   )
   const visibleProduction = productionItems.filter(
-    (item) => entitled('erp.production') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.production') && canSee(item)
   )
   const visibleMaintenance = maintenanceItems.filter(
-    (item) => entitled('erp.maintenance') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.maintenance') && canSee(item)
   )
   const visibleQuality = qualityItems.filter(
-    (item) => entitled('erp.quality') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.quality') && canSee(item)
   )
   const visibleTraining = trainingItems.filter(
     (item) =>
       entitled('erp.training') &&
-      (sa || hasModuleAccess(item.modulePrefix)) &&
+      canSee(item) &&
       (!item.requireCreate || sa || can('TRAINING_ASSIGNMENT_CREATE'))
   )
   const visibleSettings = settingsItems.filter(
-    (item) => entitled('erp.settings') && (sa || hasModuleAccess(item.modulePrefix))
+    (item) => entitled('erp.settings') && canSee(item)
   )
   const inSales = visibleSales.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
