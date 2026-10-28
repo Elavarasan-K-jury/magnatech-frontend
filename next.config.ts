@@ -21,20 +21,24 @@ const nextConfig: NextConfig = {
     // Licence direct-check (frontend ↔ MC): independent of the gateway so a
     // stripped/disabled guard can't hide a dead licence. Same-origin proxy to
     // MC's public /api/license/* endpoints (no CORS needed on this path).
+    // No MC configured (no-MC installs) → rule omitted, the path 404s locally.
     const licenseCheck =
       process.env.NEXT_PUBLIC_LICENSE_CHECK_URL ||
       process.env.LICENSE_CHECK_TARGET ||
-      "http://localhost:8001";
-    return [
+      ""
+    const rules = [
       {
         source: "/api/v1/mc/:path*",
         destination: `${target}/api/v1/mc/:path*`,
       },
-      {
+    ];
+    if (licenseCheck) {
+      rules.push({
         source: "/api/v1/lic/:path*",
         destination: `${licenseCheck}/api/license/:path*`,
-      },
-    ];
+      });
+    }
+    return rules;
   },
   async headers() {
     return [

@@ -55,6 +55,7 @@ const stubFetch = (mc: McDirectStatus | null, statusOk = true) => {
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_INSTALL_UID = UID
+  process.env.NEXT_PUBLIC_LICENSE_CHECK_URL = 'https://mc.test'
   process.env.NEXT_PUBLIC_LICENSE_OFFLINE_DAYS = '7'
   localStorage.clear()
   useLicenseStore.setState({ status: null, statusMissing: false, mcBlock: null, blockCode: null, checked: true })
@@ -63,9 +64,20 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.NEXT_PUBLIC_INSTALL_UID
+  delete process.env.NEXT_PUBLIC_LICENSE_CHECK_URL
 })
 
 describe('checkMc — MC direct is the source of truth', () => {
+  it('no direct-check config (no-MC build) → check disabled, not blocked', async () => {
+    delete process.env.NEXT_PUBLIC_INSTALL_UID
+    delete process.env.NEXT_PUBLIC_LICENSE_CHECK_URL
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    expect(await useLicenseStore.getState().checkMc()).toEqual({ blocked: false })
+    expect(useLicenseStore.getState().mcBlock).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('no install uid configured → fail-closed block (GAP-3, never silent)', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     delete process.env.NEXT_PUBLIC_INSTALL_UID

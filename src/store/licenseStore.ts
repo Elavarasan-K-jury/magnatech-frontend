@@ -245,8 +245,15 @@ export const useLicenseStore = create<LicenseStore>((set, get) => ({
   checkMc: async () => {
     if (typeof window === 'undefined') return null
     const uid = installUid()
+    const checkUrl = process.env.NEXT_PUBLIC_LICENSE_CHECK_URL || ''
+    if (!uid && !checkUrl) {
+      // No-MC build: neither the install uid nor the direct-check URL is
+      // configured → the direct check is not part of this installation
+      // (.env.example: "leave UID empty to disable the direct check").
+      return { blocked: false }
+    }
     if (!uid) {
-      // GAP-3: without an installation id this build can never talk to MC —
+      // GAP-3: direct check IS configured but the uid was stripped —
       // fail closed loudly instead of silently disabling the tamper guard.
       if (!uidWarned) {
         console.error(
