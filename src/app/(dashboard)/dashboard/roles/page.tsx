@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Table } from '@/components/ui/Table'
@@ -11,11 +11,11 @@ import { Select } from '@/components/ui/Select'
 import { getRoles, createRole, updateRole, deleteRole, toggleRoleStatus, getDepartmentOptions, getModulesWithActions } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import type { Role, Permission, PermissionGroup } from '@/types'
-import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 
-const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE'] as const
-const ACTION_LABELS: Record<string, string> = { VIEW: 'View', CREATE: 'Add', EDIT: 'Edit', DELETE: 'Delete' }
+const ACTIONS = ['VIEW', 'DELETE', 'EDIT', 'CREATE'] as const
+const ACTION_LABELS: Record<string, string> = { VIEW: 'View', DELETE: 'Delete', EDIT: 'Edit', CREATE: 'Create' }
 
 function actionOf(slug: string): string | null {
   const last = slug.split('_').pop() || ''
@@ -51,6 +51,29 @@ function PermSection({ groups, selected, onChange }: {
   selected: Set<string>
   onChange: (next: Set<string>) => void
 }) {
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const inited = useRef(false)
+
+  useEffect(() => {
+    if (inited.current || groups.length === 0) return
+    inited.current = true
+    const next = new Set<string>()
+    for (const g of groups) {
+      const covered = !!g.headline && selected.has(g.headline.id)
+      if (covered || descendantIds(g).some((id) => selected.has(id))) next.add(g.headline?.slug || g.module)
+    }
+    if (next.size > 0) setOpen(next)
+  }, [groups, selected])
+
+  function toggleOpen(key: string) {
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
   function toggleId(id: string) {
     const next = new Set(selected)
     if (next.has(id)) next.delete(id)
@@ -79,99 +102,108 @@ function PermSection({ groups, selected, onChange }: {
     onChange(next)
   }
 
-  function Box({ checked, partial, disabled = false }: { checked: boolean; partial?: boolean; disabled?: boolean }) {
+  function Box({ checked, partial = false, disabled = false, small = false }: { checked: boolean; partial?: boolean; disabled?: boolean; small?: boolean }) {
+    const cls = small ? 'w-3.5 h-3.5' : 'w-4 h-4'
     return (
-      <span className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+      <span className={`${cls} rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
         checked ? 'border-primary bg-primary' : partial ? 'border-primary border-dashed' : 'border-border'
       } ${disabled ? 'opacity-70' : ''}`}>
-        {(checked || partial) && <Check className="w-2.5 h-2.5 text-white" />}
+        {(checked || partial) && <Check className={small ? 'w-2 h-2 text-white' : 'w-2.5 h-2.5 text-white'} />}
       </span>
     )
   }
 
   return (
-    <div className="max-h-[24rem] overflow-y-auto border border-border rounded-lg divide-y divide-border">
+    <div className="max-h-[24rem] overflow-y-auto border border-border rounded-lg">
       {groups.map((group) => {
+        const key = group.headline?.slug || group.module
+        const isOpen = open.has(key)
         const headlineId = group.headline?.id
         const covered = !!headlineId && selected.has(headlineId)
         const descendants = descendantIds(group)
-        const someDescendant = descendants.some((id) => selected.has(id))
+        const featureRows = group.features.filter((f) => featureIds(f).length > 0)
+        const grantedFeatures = featureRows.filter((f) => featureIds(f).every((id) => selected.has(id))).length
+        const countLabel = covered
+          ? 'All granted'
+          : grantedFeatures > 0
+            ? `${grantedFeatures}/${featureRows.length} features`
+            : `${featureRows.length} features`
 
         return (
-          <div key={headlineId || group.module}>
-            <div
-              data-section={group.headline?.slug || group.module}
-              className="flex items-center justify-between gap-3 px-3 py-2 bg-background border-b-2 border-border sticky top-0 z-10"
-            >
+          <div key={key} className="border-b border-border last:border-b-0">
+            <div data-section={key} className="flex items-center gap-2 px-3 py-2 bg-background">
               {group.headline ? (
                 <label
-                  className="flex items-center gap-2 min-w-0 cursor-pointer"
+                  className="flex items-center cursor-pointer"
+                  title={`Grant every permission under ${group.headline.name}`}
                   onClick={(e) => { e.preventDefault(); setHeadline(group, !covered) }}
                 >
                   <input type="checkbox" className="sr-only" checked={covered} readOnly />
-                  <Box checked={covered} partial={!covered && someDescendant} />
-                  <span className={`text-xs font-semibold truncate ${covered ? 'text-primary' : 'text-text-primary'}`}>
-                    {group.headline.name}
-                  </span>
+                  <Box checked={covered} partial={!covered && descendants.some((id) => selected.has(id))} />
                 </label>
               ) : (
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-4 h-4 flex-shrink-0" />
-                  <span className="text-xs font-semibold text-text-primary truncate">{group.module}</span>
-                </span>
+                <span className="w-4 h-4 flex-shrink-0" />
               )}
-              <span className={`text-[10px] uppercase tracking-wide flex-shrink-0 ${covered ? 'text-primary font-semibold' : 'text-text-muted'}`}>
-                {descendants.length} permissions{covered ? ' · granted' : ''}
-              </span>
+              <button
+                type="button"
+                onClick={() => toggleOpen(key)}
+                className="flex flex-1 items-center justify-between gap-2 min-w-0 text-left rounded px-1 -mx-1 py-0.5 hover:bg-sidebar-hover transition-colors"
+              >
+                <span className={`text-xs font-semibold truncate ${covered ? 'text-primary' : 'text-text-primary'}`}>
+                  {group.headline?.name || group.module}
+                </span>
+                <span className="flex items-center gap-1.5 flex-shrink-0">
+                  <span className={`text-[10px] tracking-wide ${covered ? 'text-primary font-semibold' : grantedFeatures > 0 ? 'text-text-primary' : 'text-text-muted'}`}>
+                    {countLabel}
+                  </span>
+                  {isOpen ? <ChevronDown className="w-3.5 h-3.5 text-text-muted" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
+                </span>
+              </button>
             </div>
 
-            <div className="px-3 py-1.5 divide-y divide-border/60">
-              {group.features.map((feature) => {
-                const ids = featureIds(feature)
-                if (ids.length === 0) return null
-                const all = ids.every((id) => selected.has(id))
-                const some = ids.some((id) => selected.has(id))
-
-                return (
-                  <div key={feature.feature} className="grid grid-cols-[190px_1fr] items-center gap-2 py-1">
-                    <label
-                      className={`flex items-center gap-1.5 min-w-0 ${covered ? 'opacity-70' : 'cursor-pointer rounded px-1 -mx-1 hover:bg-sidebar-hover'}`}
-                      onClick={(e) => { if (covered) { e.preventDefault(); return } e.preventDefault(); setMany(ids, !(covered || all)) }}
-                      title={feature.feature}
-                    >
-                      <input type="checkbox" className="sr-only" checked={covered || all} readOnly />
-                      <Box checked={covered || all} partial={!covered && some && !all} disabled={covered} />
-                      <span className="text-xs text-text-primary truncate">{feature.feature}</span>
-                    </label>
-                    <div className="flex gap-1">
-                      {visiblePerms(feature).map((p) => {
-                        const action = actionOf(p.slug)
-                        const label = action ? ACTION_LABELS[action] : extraLabel(p.slug)
-                        const checked = covered || selected.has(p.id)
-                        return (
-                          <label
-                            key={p.id}
-                            title={p.slug}
-                            className={`flex items-center justify-center gap-1 min-w-[76px] px-2 py-0.5 rounded text-xs transition-colors ${
-                              covered ? 'border border-primary/25 bg-primary/10 text-primary font-medium opacity-70 cursor-default'
-                                : checked ? 'border border-primary/40 bg-primary/10 text-primary font-medium cursor-pointer'
-                                : 'border border-border text-text-muted hover:bg-sidebar-hover cursor-pointer'
-                            }`}
-                            onClick={(e) => { if (covered) { e.preventDefault(); return } e.preventDefault(); toggleId(p.id) }}
-                          >
-                            <input type="checkbox" className="sr-only" checked={checked} readOnly />
-                            <span className={`w-3 h-3 rounded border-2 flex items-center justify-center flex-shrink-0 ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
-                              {checked && <Check className="w-2 h-2 text-white" />}
-                            </span>
-                            {label}
-                          </label>
-                        )
-                      })}
+            {isOpen && (
+              <div className="py-1">
+                {featureRows.map((feature) => {
+                  const ids = featureIds(feature)
+                  const all = ids.every((id) => selected.has(id))
+                  return (
+                    <div key={feature.feature} className="flex items-center justify-between gap-2 px-3 py-1 pl-6 rounded hover:bg-sidebar-hover">
+                      <button
+                        type="button"
+                        onClick={() => { if (covered) return; setMany(ids, !all) }}
+                        title={covered ? feature.feature : `Toggle all actions for ${feature.feature}`}
+                        className={`text-left text-xs truncate min-w-0 flex-1 py-0.5 ${covered ? 'opacity-70 cursor-default text-text-primary' : 'text-text-primary'}`}
+                      >
+                        {feature.feature}
+                      </button>
+                      <div className="flex items-center gap-0.5 flex-shrink-0">
+                        {visiblePerms(feature).map((p) => {
+                          const action = actionOf(p.slug)
+                          const label = action ? ACTION_LABELS[action] : extraLabel(p.slug)
+                          const checked = covered || selected.has(p.id)
+                          return (
+                            <label
+                              key={p.id}
+                              title={p.slug}
+                              className={`flex items-center gap-1 px-1.5 py-1 rounded text-xs transition-colors ${
+                                covered ? 'cursor-default opacity-70 text-primary'
+                                  : checked ? 'text-primary font-medium cursor-pointer'
+                                  : 'text-text-muted hover:text-text-primary cursor-pointer'
+                              }`}
+                              onClick={(e) => { if (covered) { e.preventDefault(); return } e.preventDefault(); toggleId(p.id) }}
+                            >
+                              <input type="checkbox" className="sr-only" checked={checked} readOnly />
+                              <Box checked={checked} disabled={covered} small />
+                              {label}
+                            </label>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )
       })}
