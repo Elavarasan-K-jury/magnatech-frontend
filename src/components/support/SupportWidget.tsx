@@ -99,7 +99,7 @@ export function SupportWidget() {
   // so every MC-backed form is swapped for the WhatsApp fallback line.
   const [channel, setChannel] = useState<SupportStatus | null>(null)
 
-  /* ─── Ticket data loading (the 15 s polls below keep views fresh) ─── */
+  /* ─── Ticket data loading (the polls below — list 10s, thread 5s — keep views fresh) ─── */
 
   async function loadTickets() {
     // No MC behind this ERP — the call would only 503 (open-then-status race).
@@ -192,7 +192,7 @@ export function SupportWidget() {
     // First fetch lands on the next tick (the loading flag is set by `goto`);
     // the interval keeps the list fresh from then on.
     const first = window.setTimeout(loadTickets, 0)
-    const timer = window.setInterval(loadTickets, 15000)
+    const timer = window.setInterval(loadTickets, 10000)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(timer)
@@ -202,7 +202,7 @@ export function SupportWidget() {
   useEffect(() => {
     if (!open || view !== 'thread' || !activeTicket) return
     const first = window.setTimeout(() => refreshThread(activeTicket.id), 0)
-    const timer = window.setInterval(() => refreshThread(activeTicket!.id), 15000)
+    const timer = window.setInterval(() => refreshThread(activeTicket!.id), 5000)
     return () => {
       window.clearTimeout(first)
       window.clearInterval(timer)
