@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { toast } from '@/components/ui/Toast'
 import { Button } from '@/components/ui/Button'
@@ -103,6 +103,14 @@ function SupportTicketsPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [sending, setSending] = useState(false)
+  const threadRef = useRef<HTMLDivElement>(null)
+
+  // Keep the open thread at the newest message — on open and after a reply.
+  useEffect(() => {
+    const el = threadRef.current
+    if (!el || !expandedId || !details[expandedId]) return
+    el.scrollTop = el.scrollHeight
+  }, [expandedId, details])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -303,7 +311,7 @@ function SupportTicketsPage() {
               </button>
 
               {expanded && (
-                <div className="space-y-2.5 border-t border-border bg-background/50 px-3.5 py-3">
+                <div className="space-y-2.5 border-t border-border px-3.5 py-3">
                   {detailLoading && !detail && (
                     <div className="flex justify-center py-6">
                       <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -311,73 +319,82 @@ function SupportTicketsPage() {
                   )}
                   {detail && (
                     <>
-                      {(detail.messages || []).length === 0 && (
-                        <p className="py-3 text-center text-xs text-text-muted">No messages yet.</p>
-                      )}
-                      {(detail.messages || []).map((message) => {
-                        const isAgent = message.authorType === 'agent'
-                        const isSystem = message.authorType === 'system'
-                        const author = isSystem
-                          ? 'System'
-                          : isAgent
-                            ? `${message.authorName || 'Support'} · support`
-                            : 'You'
-                        if (isSystem) {
+                      <div
+                        ref={threadRef}
+                        className="max-h-[26rem] space-y-2.5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background px-3 py-3"
+                      >
+                        {(detail.messages || []).length === 0 && (
+                          <p className="py-3 text-center text-xs text-text-muted">No messages yet.</p>
+                        )}
+                        {(detail.messages || []).map((message) => {
+                          const isAgent = message.authorType === 'agent'
+                          const isSystem = message.authorType === 'system'
+                          const author = isSystem
+                            ? 'System'
+                            : isAgent
+                              ? `${message.authorName || 'Support'} · support`
+                              : 'You'
+                          if (isSystem) {
+                            return (
+                              <div key={message.id} className="flex justify-center">
+                                <p className="max-w-[85%] break-words rounded-lg border border-border bg-surface px-3 py-1 text-center text-[11px] text-text-muted">
+                                  {message.body} · {when(createdAtOf(message))}
+                                </p>
+                              </div>
+                            )
+                          }
                           return (
-                            <div key={message.id} className="flex justify-center">
-                              <p className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] text-text-muted">
-                                {message.body} · {when(createdAtOf(message))}
-                              </p>
-                            </div>
-                          )
-                        }
-                        return (
-                          <div key={message.id} className={`flex ${isAgent ? 'justify-start' : 'justify-end'}`}>
-                            <div
-                              className={`max-w-[85%] rounded-xl px-3 py-2 ${
-                                isAgent
-                                  ? 'rounded-tl-sm bg-primary text-background'
-                                  : 'rounded-tr-sm border border-border bg-surface text-text-primary'
-                              }`}
-                            >
-                              <p
-                                className={`mb-1 text-[10px] font-semibold uppercase tracking-wide ${
-                                  isAgent ? 'opacity-80' : 'text-text-muted'
+                            <div key={message.id} className={`flex ${isAgent ? 'justify-start' : 'justify-end'}`}>
+                              <div
+                                className={`max-w-[70%] rounded-xl px-3 py-2 ${
+                                  isAgent
+                                    ? 'rounded-tl-sm bg-primary text-background'
+                                    : 'rounded-tr-sm border border-border bg-surface text-text-primary'
                                 }`}
                               >
-                                {author}
-                                {' · '}
-                                {when(createdAtOf(message))}
-                              </p>
-                              <p className="whitespace-pre-wrap text-xs leading-relaxed">{message.body}</p>
-                              <MessageAttachments message={message} />
+                                <p
+                                  className={`mb-1 text-[10px] font-semibold uppercase tracking-wide ${
+                                    isAgent ? 'opacity-80' : 'text-text-muted'
+                                  }`}
+                                >
+                                  {author}
+                                  {' · '}
+                                  {when(createdAtOf(message))}
+                                </p>
+                                <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                                  {message.body}
+                                </p>
+                                <MessageAttachments message={message} />
+                              </div>
                             </div>
-                          </div>
-                        )
-                      })}
+                          )
+                        })}
+                      </div>
                       {detail.status !== 'closed' ? (
-                        <div className="flex gap-2 pt-1">
-                          <Textarea
-                            value={replyText}
-                            onChange={(e) => setReplyText(e.target.value)}
-                            onKeyDown={(e) => {
-                              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendReply()
-                            }}
-                            placeholder="Write a reply…  (⌘/Ctrl + Enter to send)"
-                            rows={2}
-                            className="min-w-0 flex-1 text-xs"
-                          />
+                        <div className="flex items-end gap-2">
+                          <div className="min-w-0 flex-1">
+                            <Textarea
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendReply()
+                              }}
+                              placeholder="Write a reply…  (⌘/Ctrl + Enter to send)"
+                              rows={2}
+                              className="text-xs"
+                            />
+                          </div>
                           <Button
                             onClick={sendReply}
                             loading={sending}
                             disabled={sending || !replyText.trim()}
-                            className="self-end"
+                            className="shrink-0 self-end"
                           >
                             <Send className="mr-1.5 h-4 w-4" /> Send
                           </Button>
                         </div>
                       ) : (
-                        <p className="pt-1 text-center text-xs text-text-muted">
+                        <p className="text-center text-xs text-text-muted">
                           This ticket is closed — raise a new one from the support bubble if you need us again.
                         </p>
                       )}
