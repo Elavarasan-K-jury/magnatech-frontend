@@ -4,11 +4,11 @@ import { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Search, Loader2, AlertTriangle, PackageSearch, Boxes, Factory, Database } from 'lucide-react'
+import { Search, Loader2, AlertTriangle, PackageSearch, Boxes, Factory, Database, FileDown } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
-import { fmtQty } from '@/lib/utils'
-import { getBatchTraceabilityReport, searchTraceabilityBatches } from '@/lib/api'
+import { fmtQty, resolveFileUrl } from '@/lib/utils'
+import { getBatchTraceabilityReport, searchTraceabilityBatches, getCompany } from '@/lib/api'
 import type { TraceabilityReport } from '@/types'
 
 function SectionCard({
@@ -101,6 +101,209 @@ export default function TraceabilityPage() {
     handleSearch(value)
   }
 
+  function escapeHtml(v: unknown): string {
+    if (v == null) return ''
+    return String(v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+  }
+
+  async function exportPdf() {
+    if (!report || !ident) return
+    const esc = escapeHtml
+    const q = (v: unknown) => {
+      const s = fmtQty(v as number)
+      return s || '—'
+    }
+    try {
+      const c = await getCompany().catch(() => null)
+      const logoTag = c?.logoUrl
+        ? `<img src="${esc(resolveFileUrl(c.logoUrl))}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />`
+        : ''
+
+      const rawRows = report.rawMaterials.length
+        ? report.rawMaterials
+            .map(
+              (rm) => `<tr>
+              <td><b>${esc(rm.componentPartNo)}</b><br><span class="dim">${esc(rm.componentPartName)}</span></td>
+              <td>${esc(rm.supplierName)}</td>
+              <td>${esc(rm.poNumber)}</td>
+              <td>${esc(rm.inwardNumber)}</td>
+              <td>${esc(rm.supplierLot)}</td>
+              <td class="num">${esc(q(rm.qtyConsumed))}</td>
+              <td>${esc(rm.unit)}</td>
+            </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="7" class="empty">No material requirement records linked to this batch</td></tr>'
+
+      const procRows = report.processes.length
+        ? report.processes
+            .map(
+              (p) => `<tr>
+              <td>${esc(p.routeCardNo)}</td>
+              <td class="num">${esc(p.sequenceNo)}</td>
+              <td>${esc(p.operation)}</td>
+              <td>${esc(p.machine)}</td>
+              <td>${esc(p.tooling)}</td>
+              <td>${esc(p.operator)}</td>
+              <td>${esc(p.operatorEmpId)}</td>
+              <td>${esc(p.startTime)}</td>
+              <td>${esc(p.endTime)}</td>
+              <td class="num">${esc(q(p.approvedQty))}</td>
+              <td class="num rej">${esc(q(p.rejectedQty))}</td>
+              <td>${esc(p.inspectedBy)}</td>
+            </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="12" class="empty">No route card / process records found for this batch</td></tr>'
+
+      const logRows = report.productionLog.length
+        ? report.productionLog
+            .map(
+              (l) => `<tr>
+              <td>${esc(l.productionDate)}</td>
+              <td>${esc(l.shift)}</td>
+              <td>${esc(l.workOrderNumber)}</td>
+              <td>${esc(l.batchNumber)}</td>
+              <td>${esc(l.productCode)}</td>
+              <td class="num">${esc(l.sequenceNo)}</td>
+              <td>${esc(l.operation)}</td>
+              <td>${esc(l.machine)}</td>
+              <td>${esc(l.tooling)}</td>
+              <td>${esc(l.operator)}</td>
+              <td>${esc(l.operatorEmpId)}</td>
+              <td class="num">${esc(q(l.qtyProcessed))}</td>
+              <td class="num rej">${esc(q(l.scrap))}</td>
+            </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="13" class="empty">No log entry records found for this batch</td></tr>'
+
+      const printHtml = `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Batch Traceability Report — ${esc(report.searchedBatch)}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #ffffff !important; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #333333; padding: 24px; }
+  @page { size: A4 landscape; margin: 10mm; }
+  .title-bar { background: #1B2A4A; color: #ffffff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .title-bar h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .title-bar .t-meta { font-size: 10px; text-align: right; line-height: 1.5; }
+  .gold-rule { height: 2px; background: #D4AF37; margin-bottom: 12px; }
+  .company { font-size: 18px; font-weight: 700; color: #1B2A4A; }
+  .company-sub { font-size: 10px; color: #666666; margin-top: 2px; }
+  .header { margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 700; color: #1B2A4A; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 1.5px solid #D4AF37; display: flex; justify-content: space-between; }
+  .section-title .cnt { font-size: 10px; font-weight: 600; color: #666666; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; padding: 10px 12px; background: #F5F5F5; border: 1px solid #e5e5e5; }
+  .meta .cell { display: flex; flex-direction: column; gap: 2px; }
+  .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; color: #666666; font-weight: 600; }
+  .val { font-size: 11px; color: #222222; font-weight: 600; word-break: break-word; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 9px; border: 1px solid #ddd; background: #fafafa; padding: 3px 8px; color: #444; }
+  .chip b { color: #222; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th { background: #F5F5F5; color: #666666; padding: 6px 8px; text-align: left; font-weight: 700; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid #ddd; }
+  td { padding: 5px 8px; font-size: 10px; color: #333; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafafa; }
+  td.num, th.num { text-align: right; }
+  td.rej { color: #b91c1c; }
+  td.empty { text-align: center; color: #94a3b8; padding: 14px; }
+  .dim { color: #777; font-size: 9px; }
+  .page-break { break-before: page; page-break-before: always; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; }
+  .sign div { border-top: 1px solid #999; padding-top: 6px; font-size: 10px; color: #666666; text-align: center; }
+  .footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid #D4AF37; display: flex; justify-content: space-between; font-size: 9px; color: #666666; }
+  @media print {
+    body { padding: 0; background: #fff !important; }
+    .no-print { display: none !important; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  }
+</style>
+</head><body>
+  <div class="no-print" style="text-align:right;margin-bottom:12px">
+    <button onclick="window.print()" style="background:#1B2A4A;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Print / Save PDF</button>
+    <button onclick="window.close()" style="background:#F5F5F5;color:#1B2A4A;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
+  </div>
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      ${logoTag}
+      <h1>Batch Traceability Report</h1>
+    </div>
+    <div class="t-meta">
+      <div>Batch / Lot #: <b>${esc(report.searchedBatch)}</b></div>
+      <div>Generated: ${esc(new Date(report.generatedAt).toLocaleString())}</div>
+    </div>
+  </div>
+  <div class="gold-rule"></div>
+  <div class="header">
+    <div class="company">${esc(c?.name) || 'ERP'}</div>
+    <div class="company-sub">${esc(c?.address) || ''}${c?.pincode ? ' - ' + esc(c.pincode) : ''}</div>
+  </div>
+
+  <div class="section-title">1. Finished Good &amp; Production Batch Identification</div>
+  <div class="meta">
+    <div class="cell"><span class="lbl">FG Product Code</span><span class="val">${esc(ident.productCode)}</span></div>
+    <div class="cell"><span class="lbl">Product Name / Description</span><span class="val">${esc(ident.productName)}</span></div>
+    <div class="cell"><span class="lbl">Production Batch / Lot #</span><span class="val">${esc(ident.batchNumber)}</span></div>
+    <div class="cell"><span class="lbl">Total Batch Quantity</span><span class="val">${esc(q(ident.batchQuantity))}</span></div>
+  </div>
+  <div class="chips">
+    <span class="chip">Work Order: <b>${esc(ident.workOrderNumber)}</b></span>
+    <span class="chip">Customer Order: <b>${esc(ident.customerOrderNumber)}</b></span>
+    <span class="chip">Revision: <b>${esc(ident.revision)}</b></span>
+    <span class="chip">WO Date: <b>${esc(ident.workOrderDate)}</b></span>
+    <span class="chip">Route Cards: <b>${report.counts.routeCards}</b></span>
+  </div>
+
+  <div class="section-title">2. Raw Material &amp; Supplier Inbound Traceability <span class="cnt">${report.rawMaterials.length} record${report.rawMaterials.length === 1 ? '' : 's'}</span></div>
+  <table>
+    <thead><tr><th>Component (Material)</th><th>Supplier Name</th><th>Supplier Invoice/PO</th><th>Inward Number</th><th>Supplier Lot #</th><th class="num">Qty Consumed</th><th>UOM</th></tr></thead>
+    <tbody>${rawRows}</tbody>
+  </table>
+
+  <div class="section-title">3. Process-wise Routing Shop Floor Traceability <span class="cnt">${report.processes.length} record${report.processes.length === 1 ? '' : 's'}</span></div>
+  <table>
+    <thead><tr><th>Route Card</th><th class="num">Seq #</th><th>Operation</th><th>Machine</th><th>Tooling</th><th>Operator</th><th>Emp ID</th><th>Start</th><th>End</th><th class="num">Approved</th><th class="num">Rejected</th><th>Inspected by</th></tr></thead>
+    <tbody>${procRows}</tbody>
+  </table>
+
+  <div class="section-title">4. Continuous Master Production &amp; Routing Database <span class="cnt">${report.productionLog.length} record${report.productionLog.length === 1 ? '' : 's'}</span></div>
+  <table>
+    <thead><tr><th>Production Date</th><th>Shift</th><th>WO#</th><th>Batch</th><th>Product Code</th><th class="num">Seq</th><th>Operation</th><th>Machine</th><th>Tool</th><th>Operator</th><th>Emp ID</th><th class="num">Qty Processed</th><th class="num">Scrap</th></tr></thead>
+    <tbody>${logRows}</tbody>
+  </table>
+
+  <div class="sign">
+    <div>Prepared By</div>
+    <div>Quality / Verified By</div>
+    <div>Approved By</div>
+  </div>
+
+  <div class="footer">
+    <span>Batch Traceability Report — ${esc(c?.name) || 'ERP'}</span>
+    <span>${esc(report.searchedBatch)} | Read-only genealogy export</span>
+  </div>
+</body></html>`
+
+      const w = window.open('', '_blank')
+      if (w) {
+        w.document.write(printHtml)
+        w.document.close()
+      } else {
+        toast.error('Popup blocked. Please allow popups to export PDF.')
+      }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to export PDF')
+    }
+  }
+
   useEffect(() => {
     const term = query.trim()
     if (!term) return
@@ -135,6 +338,12 @@ export default function TraceabilityPage() {
               Search a production batch / work order number for its full end-to-end genealogy (read-only)
             </p>
           </div>
+          {report && (
+            <Button type="button" variant="secondary" onClick={exportPdf}>
+              <FileDown className="w-4 h-4 mr-2" />
+              Export PDF
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           <form
