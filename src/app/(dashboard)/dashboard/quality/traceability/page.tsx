@@ -232,7 +232,6 @@ export default function TraceabilityPage() {
   </div>
   <div class="title-bar">
     <div style="display:flex;align-items:center;gap:12px">
-      ${logoTag}
       <h1>Batch Traceability Report</h1>
     </div>
     <div class="t-meta">
@@ -241,9 +240,12 @@ export default function TraceabilityPage() {
     </div>
   </div>
   <div class="gold-rule"></div>
-  <div class="header">
-    <div class="company">${esc(c?.name) || 'ERP'}</div>
-    <div class="company-sub">${esc(c?.address) || ''}${c?.pincode ? ' - ' + esc(c.pincode) : ''}</div>
+  <div class="header" style="display:flex;align-items:center;gap:14px">
+    ${logoTag}
+    <div>
+      <div class="company">${esc(c?.name) || 'ERP'}</div>
+      <div class="company-sub">${esc(c?.address) || ''}${c?.pincode ? ' - ' + esc(c.pincode) : ''}</div>
+    </div>
   </div>
 
   <div class="section-title">1. Finished Good &amp; Production Batch Identification</div>
