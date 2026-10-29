@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
@@ -61,7 +62,13 @@ const createdAtOf = (row?: { createdAt?: string; created_at?: string } | null) =
 const updatedAtOf = (row?: { updatedAt?: string; updated_at?: string } | null) =>
   row?.updatedAt || row?.updated_at || ''
 
+/** Latest activity first — the widget and the full-page list share the order. */
+const byActivityDesc = (a: SupportTicket, b: SupportTicket) =>
+  Date.parse(b.lastActivityAt || updatedAtOf(b) || createdAtOf(b) || '') -
+  Date.parse(a.lastActivityAt || updatedAtOf(a) || createdAtOf(a) || '')
+
 export function SupportWidget() {
+  const router = useRouter()
   const user = useAuthStore((s) => s.user)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const perms = user?.permissions ?? []
@@ -116,7 +123,7 @@ export function SupportWidget() {
     // Only ever settles state *after* the await — effects may call this
     // directly (the loading flag is flipped by the view's own handler).
     try {
-      const { items } = await getSupportTickets({ page: 1, pageSize: 20 })
+      const { items } = await getSupportTickets({ page: 1, pageSize: 100 })
       setTickets(items)
     } catch (err) {
       if (!tickets.length) toast.error(errMsg(err))
@@ -469,6 +476,8 @@ export function SupportWidget() {
   const visibleTickets = tickets.filter((t) =>
     ticketTab === 'closed' ? t.status === 'closed' : t.status !== 'closed'
   )
+  /** Latest 10 in the active tab — the full list lives behind View all. */
+  const shownTickets = [...visibleTickets].sort(byActivityDesc).slice(0, 10)
 
   // No MC behind this ERP → offer the configured WhatsApp line instead.
   const mcUnavailable = channel?.available === false
@@ -738,7 +747,7 @@ export function SupportWidget() {
                   </div>
                 )}
                 <div className="flex flex-col gap-2">
-                  {visibleTickets.map((t) => {
+                  {shownTickets.map((t) => {
                     const unread = t.unreadCount || 0
                     return (
                     <button
@@ -771,6 +780,19 @@ export function SupportWidget() {
                     )
                   })}
                 </div>
+                {shownTickets.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false)
+                      router.push(`/dashboard/support?tab=${ticketTab}`)
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border px-3 py-2 text-xs font-bold text-text-muted transition-colors hover:border-primary hover:text-primary"
+                  >
+                    View all {visibleTickets.length} {visibleTickets.length === 1 ? 'ticket' : 'tickets'}
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </>
             )}
 
