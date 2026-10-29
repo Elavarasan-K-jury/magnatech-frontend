@@ -15,6 +15,7 @@ import {
   createSupportTicket,
   replySupportTicket,
   markSupportTicketSeen,
+  closeSupportTicket,
 } from '@/lib/api'
 import { resolveFileUrl } from '@/lib/utils'
 import { X, AlertTriangle, FileText, Clock, Upload, Loader2, CheckCircle2, ArrowLeft, Send, MessageSquare, ChevronRight, HelpCircle, MessageCircle } from 'lucide-react'
@@ -88,6 +89,11 @@ export function SupportWidget() {
   const [threadLoading, setThreadLoading] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [replying, setReplying] = useState(false)
+  /** My tickets split: active vs finished. */
+  const [ticketTab, setTicketTab] = useState<'open' | 'closed'>('open')
+  const [closing, setClosing] = useState(false)
+  /** Closing is one-way (support can reopen, the widget cannot) — two-step. */
+  const [closeConfirm, setCloseConfirm] = useState(false)
   const [lastCreated, setLastCreated] = useState<SupportTicket | null>(null)
   /** When this thread was last marked read — drives the unread badge. */
   const seenAtRef = useRef(0)
@@ -213,6 +219,10 @@ export function SupportWidget() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [view, open])
 
+  useEffect(() => {
+    setCloseConfirm(false)
+  }, [activeTicket?.id, activeTicket?.status])
+
   // One lightweight status call per mount: decides between the ticket forms
   // and the WhatsApp fallback (no MC configured → tickets would 503 anyway).
   useEffect(() => {
@@ -254,6 +264,27 @@ export function SupportWidget() {
       toast.error(errMsg(err))
     } finally {
       setReplying(false)
+    }
+  }
+
+  /** Close my own ticket — it was not an issue after all. Two-step confirm. */
+  async function closeTicket() {
+    if (!activeTicket || activeTicket.status === 'closed' || closing) return
+    if (!closeConfirm) {
+      setCloseConfirm(true)
+      return
+    }
+    setClosing(true)
+    try {
+      const updated = await closeSupportTicket(activeTicket.id)
+      setActiveTicket(updated)
+      setTickets((prev) => prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)))
+      toast.success(`Ticket ${updated.ticketNo} closed`)
+    } catch (err) {
+      toast.error(errMsg(err))
+    } finally {
+      setCloseConfirm(false)
+      setClosing(false)
     }
   }
 
@@ -435,6 +466,9 @@ export function SupportWidget() {
   ]
 
   const unreadTotal = tickets.reduce((sum, t) => sum + (t.unreadCount || 0), 0)
+  const visibleTickets = tickets.filter((t) =>
+    ticketTab === 'closed' ? t.status === 'closed' : t.status !== 'closed'
+  )
 
   // No MC behind this ERP → offer the configured WhatsApp line instead.
   const mcUnavailable = channel?.available === false
@@ -665,22 +699,46 @@ export function SupportWidget() {
                 <div className="max-w-[85%] rounded-xl rounded-tl-sm bg-surface border border-border px-3 py-2 text-xs text-text-primary">
                   Your tickets — tap one to read our replies. This list refreshes automatically.
                 </div>
+                <div className="flex gap-1.5">
+                  {(['open', 'closed'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setTicketTab(tab)}
+                      className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold capitalize transition-colors ${
+                        ticketTab === tab
+                          ? 'border-primary bg-primary text-background'
+                          : 'border-border bg-surface text-text-muted hover:border-primary hover:text-primary'
+                      }`}
+                    >
+                      {tab} ({tickets.filter((t) => (tab === 'closed' ? t.status === 'closed' : t.status !== 'closed')).length})
+                    </button>
+                  ))}
+                </div>
                 {ticketsLoading && !tickets.length && (
                   <div className="flex justify-center py-6">
                     <Loader2 className="w-5 h-5 animate-spin text-primary" />
                   </div>
                 )}
-                {!ticketsLoading && tickets.length === 0 && (
+                {!ticketsLoading && visibleTickets.length === 0 && (
                   <div className="rounded-xl border border-dashed border-border px-3 py-6 text-center">
                     <FileText className="w-6 h-6 mx-auto text-text-muted mb-1.5" />
-                    <p className="text-xs text-text-muted">No tickets yet — raise one from the menu.</p>
-                    <Button size="sm" variant="secondary" className="mt-2" onClick={() => goto('ticket')}>
-                      Create ticket
-                    </Button>
+                    <p className="text-xs text-text-muted">
+                      {tickets.length === 0
+                        ? 'No tickets yet — raise one from the menu.'
+                        : ticketTab === 'open'
+                          ? 'No open tickets — everything sits in Closed.'
+                          : 'No closed tickets yet.'}
+                    </p>
+                    {tickets.length === 0 && ticketTab === 'open' && (
+                      <Button size="sm" variant="secondary" className="mt-2" onClick={() => goto('ticket')}>
+                        Create ticket
+                      </Button>
+                    )}
                   </div>
                 )}
                 <div className="flex flex-col gap-2">
-                  {tickets.map((t) => {
+                  {visibleTickets.map((t) => {
                     const unread = t.unreadCount || 0
                     return (
                     <button
@@ -729,6 +787,20 @@ export function SupportWidget() {
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-text-primary">{activeTicket.ticketNo}</span>
                         <StatusPill status={activeTicket.status} />
+                        {activeTicket.status !== 'closed' && (
+                          <button
+                            type="button"
+                            onClick={closeTicket}
+                            disabled={closing || replying}
+                            className={`ml-auto shrink-0 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors disabled:opacity-50 ${
+                              closeConfirm
+                                ? 'border-rose-300 bg-rose-50 text-rose-600'
+                                : 'border-border text-text-muted hover:border-primary hover:text-primary'
+                            }`}
+                          >
+                            {closing ? 'Closing…' : closeConfirm ? 'Confirm close?' : 'Close ticket'}
+                          </button>
+                        )}
                       </div>
                       <p className="text-xs text-text-primary mt-1">{activeTicket.subject}</p>
                       <p className="text-[11px] text-text-muted mt-0.5">

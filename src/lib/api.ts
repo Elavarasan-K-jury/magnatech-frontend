@@ -2699,4 +2699,10 @@ export async function markSupportTicketSeen(id: number | string) {
   return data.data as import('@/types').SupportTicket
 }
 
+/** The customer closed their own ticket — it was not an issue after all. */
+export async function closeSupportTicket(id: number | string) {
+  const { data } = await api.post(`/support/tickets/${id}/close`, {})
+  return data.data as import('@/types').SupportTicket
+}
+
 export default api
