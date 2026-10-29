@@ -2,9 +2,8 @@
 
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
-import { useFYStore, useFY } from '@/store/fyStore'
 import { useNotificationStore } from '@/store/notificationStore'
-import { LogOut, Sun, Moon, ChevronDown, Bell, X } from 'lucide-react'
+import { LogOut, Sun, Moon, Bell, X } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useState, useRef, useEffect } from 'react'
@@ -12,7 +11,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
 import { SupportWidget } from '@/components/support/SupportWidget'
-import { getFinancialYear, resolveFileUrl, timeAgo } from '@/lib/utils'
+import { resolveFileUrl, timeAgo } from '@/lib/utils'
 import type { ThemeMode } from '@/types'
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -24,9 +23,6 @@ export function Header() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const { mode: themeMode, previewMode, save } = useThemeStore()
-  const fyStartYear = useFYStore((s) => s.startYear)
-  const setFY = useFYStore((s) => s.setFY)
-  const fy = useFY()
   const router = useRouter()
   const notifEnabled = useNotificationStore((s) => s.enabled)
   const unreadCount = useNotificationStore((s) => s.unreadCount)
@@ -35,31 +31,22 @@ export function Header() {
   const markAllRead = useNotificationStore((s) => s.markAllRead)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [showThemeMenu, setShowThemeMenu] = useState(false)
-  const [showFYMenu, setShowFYMenu] = useState(false)
   const [showBellMenu, setShowBellMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const fyMenuRef = useRef<HTMLDivElement>(null)
   const bellMenuRef = useRef<HTMLDivElement>(null)
-
-  const fyOptions: number[] = []
-  const currentFY = getFinancialYear().startYear
-  for (let y = currentFY - 5; y <= currentFY + 1; y++) fyOptions.push(y)
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setShowThemeMenu(false)
       }
-      if (fyMenuRef.current && !fyMenuRef.current.contains(e.target as Node)) {
-        setShowFYMenu(false)
-      }
       if (bellMenuRef.current && !bellMenuRef.current.contains(e.target as Node)) {
         setShowBellMenu(false)
       }
     }
-    if (showThemeMenu || showFYMenu || showBellMenu) document.addEventListener('mousedown', handleClick)
+    if (showThemeMenu || showBellMenu) document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
-  }, [showThemeMenu, showFYMenu, showBellMenu])
+  }, [showThemeMenu, showBellMenu])
 
   function openNotification(n: { id: string; link: string | null }) {
     markRead(n.id)
@@ -71,33 +58,6 @@ export function Header() {
     <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40 shadow-[0_1px_2px_rgba(0,0,0,0.12),0_10px_28px_-24px_rgba(0,0,0,0.5)]">
       <GlobalSearch />
       <div className="flex items-center gap-3">
-        <div className="relative" ref={fyMenuRef}>
-          <button
-            onClick={() => setShowFYMenu(!showFYMenu)}
-            className="hidden sm:flex items-center gap-1 px-2.5 h-7 bg-primary/10 text-primary rounded-md text-[11px] font-semibold hover:bg-primary/20 transition-colors"
-            title="Select Financial Year (applies to date filters across the ERP)"
-          >
-            FY {fy.label} <ChevronDown className="w-3 h-3" />
-          </button>
-          {showFYMenu && (
-            <div className="absolute right-0 top-full mt-1 w-48 bg-surface border border-border rounded-lg shadow-lg overflow-hidden">
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-text-muted uppercase tracking-wide border-b border-border">Financial Year</div>
-              {fyOptions.map((y) => {
-                const label = `Apr ${y} - Mar ${y + 1}`
-                return (
-                  <button
-                    key={y}
-                    onClick={() => { setFY(y); setShowFYMenu(false) }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs transition-colors ${fyStartYear === y ? 'text-primary bg-primary/10' : 'text-text-muted hover:text-text-primary hover:bg-sidebar-hover'}`}
-                  >
-                    {label}
-                    {fyStartYear === y && <span className="text-[9px] font-semibold bg-primary text-white rounded px-1 py-0.5">Current</span>}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
         <div className="relative" ref={menuRef}>
             <button
               onClick={() => setShowThemeMenu(!showThemeMenu)}

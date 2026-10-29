@@ -14,7 +14,6 @@ import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, FileText } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { Tool } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
@@ -46,7 +45,6 @@ export default function ToolPage() {
   const { tools, addTool, updateTool, deleteTool, fetchTools } = useProductionStore()
   useEffect(() => { fetchTools() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -64,14 +62,14 @@ export default function ToolPage() {
     const q = search.toLowerCase().trim()
     return tools.filter(
       (t) =>
-        inDateRange(t.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(t.createdAt, dateFrom, dateTo) &&
         (!q ||
           t.partNumber.toLowerCase().includes(q) ||
           (t.description || '').toLowerCase().includes(q) ||
           (t.preferredHolder || '').toLowerCase().includes(q) ||
           (t.operation || '').toLowerCase().includes(q))
     )
-  }, [tools, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [tools, search, dateFrom, dateTo])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

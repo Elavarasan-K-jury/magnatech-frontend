@@ -15,7 +15,6 @@ import { useAuthStore } from '@/store/authStore'
 import { getProductionBatches, getRouteCards, getMaterialRequirements, withPickerFallback, getRouteCardOptions, getProductionBatchOptions, getMaterialRequirementOptions } from '@/lib/api'
 import { Eye, Plus, Trash2, ClipboardCheck, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { LogEntry, ProductionBatch, RouteCard, MaterialRequirement } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
@@ -81,7 +80,6 @@ export default function LogEntryPage() {
   }, [])
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [qaFilter, setQaFilter] = useState('')
@@ -151,7 +149,7 @@ export default function LogEntryPage() {
     const q = search.toLowerCase().trim()
     return logEntries.filter(
       (e) =>
-        inDateRange(e.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(e.date, dateFrom, dateTo) &&
         (!qaFilter || (qaFilter === 'done' ? !!e.qaBy : !e.qaBy)) &&
         (!q ||
           e.logNo.toLowerCase().includes(q) ||
@@ -160,7 +158,7 @@ export default function LogEntryPage() {
           (e.operatorName || '').toLowerCase().includes(q) ||
           (e.machine || '').toLowerCase().includes(q))
     )
-  }, [logEntries, search, dateFrom, dateTo, fyStart, fyEnd, qaFilter])
+  }, [logEntries, search, dateFrom, dateTo, qaFilter])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

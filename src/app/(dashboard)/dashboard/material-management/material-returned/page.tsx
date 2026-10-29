@@ -14,7 +14,6 @@ import { Eye, Pencil, Trash2, Printer, ChevronDown, ShieldCheck } from 'lucide-r
 import { Badge } from '@/components/ui/Badge'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { updateMaterialReturn, deleteMaterialReturn, submitMaterialReturn } from '@/lib/api'
 import type { MaterialReturn, MaterialReturnedNote } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -64,7 +63,6 @@ export default function MaterialReturnedPage() {
   const { stockRegister, materialReturns, materialReturnedNotes, fetchStockRegister, fetchMaterialReturns, fetchMaterialReturnedNotes } = useMaterialStore()
   useEffect(() => { fetchStockRegister(); fetchMaterialReturns(); fetchMaterialReturnedNotes() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -123,7 +121,7 @@ export default function MaterialReturnedPage() {
     const q = search.toLowerCase().trim()
     return materialReturns.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.returnNo.toLowerCase().includes(q) ||
           r.partNumber.toLowerCase().includes(q) ||
@@ -131,7 +129,7 @@ export default function MaterialReturnedPage() {
           (r.returnNoteNo || '').toLowerCase().includes(q) ||
           (r.mrNumber || '').toLowerCase().includes(q))
     )
-  }, [materialReturns, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [materialReturns, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, MaterialReturn[]>()

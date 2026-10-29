@@ -13,7 +13,6 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 
 interface FormData {
@@ -30,7 +29,6 @@ export default function CustomerSegmentPage() {
   const { customerSegments, addCustomerSegment, updateCustomerSegment, deleteCustomerSegment, fetchCustomerSegments } = useSettingsStore()
   useEffect(() => { fetchCustomerSegments() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -52,11 +50,11 @@ export default function CustomerSegmentPage() {
     const q = search.toLowerCase().trim()
     return customerSegments.filter(
       (c) =>
-        inDateRange(c.createdAt || '', dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(c.createdAt || '', dateFrom, dateTo) &&
         (!statusFilter || (statusFilter === 'active' ? c.isActive : !c.isActive)) &&
         (!q || c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q))
     )
-  }, [customerSegments, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [customerSegments, search, dateFrom, dateTo, statusFilter])
 
   function validate(): Errors {
     const e: Errors = {}

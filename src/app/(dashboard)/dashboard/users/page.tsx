@@ -16,7 +16,6 @@ import type { User, Permission, PermissionAction } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
 const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELETE: 'canDelete' } as const
@@ -43,7 +42,6 @@ export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -82,7 +80,7 @@ export default function UsersPage() {
     const q = search.toLowerCase().trim()
     return users.filter(
       (u) =>
-        inDateRange(u.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(u.createdAt, dateFrom, dateTo) &&
         (!statusFilter || (statusFilter === 'active' ? u.isActive : !u.isActive)) &&
         (!q ||
           u.firstName.toLowerCase().includes(q) ||
@@ -92,7 +90,7 @@ export default function UsersPage() {
           (u.department?.name || '').toLowerCase().includes(q) ||
           (u.role?.name || '').toLowerCase().includes(q))
     )
-  }, [users, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [users, search, dateFrom, dateTo, statusFilter])
   useEffect(() => {
     getDepartmentOptions().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
     getRoleOptions().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name }))))

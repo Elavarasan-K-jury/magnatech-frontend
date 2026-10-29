@@ -14,7 +14,6 @@ import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 
@@ -47,7 +46,6 @@ export default function SparesManagementPage() {
   const { getName } = useFeatureNames()
   useEffect(() => { fetchSuppliers(); fetchMachines(); fetchSpares() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -66,13 +64,13 @@ export default function SparesManagementPage() {
     const q = search.toLowerCase().trim()
     return spares.filter(
       (s) =>
-        inDateRange(s.lastPurchaseDate || '', dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(s.lastPurchaseDate || '', dateFrom, dateTo) &&
         (!q ||
           s.sparePartId.toLowerCase().includes(q) ||
           s.sparePartName.toLowerCase().includes(q) ||
           (s.linkedMachineName || '').toLowerCase().includes(q))
     )
-  }, [spares, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [spares, search, dateFrom, dateTo])
 
   function validate(): Errors {
     const e: Errors = {}

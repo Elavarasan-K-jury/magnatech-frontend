@@ -16,7 +16,6 @@ import { getUserOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { EngineeringChangeNote, EngineeringChangeAction, EngineeringChangeNoteInput, User } from '@/types'
 
@@ -60,7 +59,6 @@ export default function EngineeringChangeNotePage() {
     getUserOptions().then((u) => setUsers(u as unknown as User[])).catch(() => setUsers([]))
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [searchProduct, setSearchProduct] = useState('')
@@ -99,7 +97,7 @@ export default function EngineeringChangeNotePage() {
   }
 
   const filtered = useMemo(() => {
-    let data = ecns.filter((e) => inDateRange(e.date, dateFrom || fyStart, dateTo || fyEnd))
+    let data = ecns.filter((e) => inDateRange(e.date, dateFrom, dateTo))
     if (search) {
       const q = search.toLowerCase()
       data = data.filter(
@@ -114,7 +112,7 @@ export default function EngineeringChangeNotePage() {
       data = data.filter((e) => e.productId === searchProduct)
     }
     return data
-  }, [ecns, search, searchProduct, dateFrom, dateTo, fyStart, fyEnd])
+  }, [ecns, search, searchProduct, dateFrom, dateTo])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

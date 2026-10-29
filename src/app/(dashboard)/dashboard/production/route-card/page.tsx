@@ -17,7 +17,6 @@ import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
@@ -72,7 +71,6 @@ export default function RouteCardPage() {
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -343,7 +341,7 @@ export default function RouteCardPage() {
     const q = search.toLowerCase().trim()
     return tableRows.filter(
       (r) =>
-        inDateRange(r.dateCreated, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.dateCreated, dateFrom, dateTo) &&
         (!statusFilter || r.status === statusFilter || r.lines.some((l) => l.status === statusFilter)) &&
         (!q ||
           r.routeCardNo.toLowerCase().includes(q) ||
@@ -351,7 +349,7 @@ export default function RouteCardPage() {
           (r.partNumberName || '').toLowerCase().includes(q) ||
           r.lines.some((l) => (l.operationDetail || '').toLowerCase().includes(q)))
     )
-  }, [tableRows, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [tableRows, search, dateFrom, dateTo, statusFilter])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

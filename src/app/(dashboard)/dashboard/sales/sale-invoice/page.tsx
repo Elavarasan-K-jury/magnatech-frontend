@@ -17,7 +17,6 @@ import { Eye, Plus, Pencil, Trash2, CheckCircle, Printer, Minus } from 'lucide-r
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { invoiceableQtyForOrder, unlinkedCreditsForOrder } from '@/lib/fg-invoice'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { SaleInvoice, SaleInvoiceLine, FGCredit, SalesCustomer, Company } from '@/types'
 
@@ -366,7 +365,6 @@ export default function SaleInvoicePage() {
   const { saleInvoices, addSaleInvoice, updateSaleInvoice, deleteSaleInvoice, customers, customerOrders, fetchCustomers, fetchCustomerOrders, fetchSaleInvoices } = useSalesStore()
   useEffect(() => { fetchCustomers(); fetchSaleInvoices() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -416,14 +414,14 @@ export default function SaleInvoicePage() {
     const q = search.toLowerCase().trim()
     return saleInvoices.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.invoiceNumber.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q) ||
           (r.poReference || '').toLowerCase().includes(q) ||
           (r.partNumberName || '').toLowerCase().includes(q))
     )
-  }, [saleInvoices, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [saleInvoices, search, dateFrom, dateTo])
 
   const totals = useMemo(() => {
     const computed = form.lines.filter((l) => l.description.trim()).map(lineDerived)

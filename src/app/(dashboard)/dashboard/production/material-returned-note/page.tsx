@@ -14,7 +14,6 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialReturnedNote, updateMaterialReturnedNote, deleteMaterialReturnedNote, withPickerFallback, getMaterialRequirementOptions } from '@/lib/api'
 import type { MaterialReturnedNote, MaterialRequirement } from '@/types'
@@ -68,7 +67,6 @@ export default function MaterialReturnedNotePage() {
       .catch(() => setRequisitions([]))
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -111,14 +109,14 @@ export default function MaterialReturnedNotePage() {
     const q = search.toLowerCase().trim()
     return materialReturnedNotes.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.returnNoteNo.toLowerCase().includes(q) ||
           r.componentPartNo.toLowerCase().includes(q) ||
           (r.mrNumber || '').toLowerCase().includes(q) ||
           (r.workOrderBatchNumber || '').toLowerCase().includes(q))
     )
-  }, [materialReturnedNotes, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [materialReturnedNotes, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, MaterialReturnedNote[]>()

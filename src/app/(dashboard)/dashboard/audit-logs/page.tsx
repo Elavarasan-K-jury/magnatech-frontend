@@ -9,7 +9,6 @@ import { useAuthStore } from '@/store/authStore'
 import { getLoginLogs, getDepartments } from '@/lib/api'
 import { Filter, CalendarDays, Eye } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 
 type LoginLog = Awaited<ReturnType<typeof getLoginLogs>>[number]
 
@@ -26,7 +25,6 @@ export default function LoginLogsPage() {
   const [logs, setLogs] = useState<LoginLog[]>([])
   const [departments, setDepartments] = useState<Awaited<ReturnType<typeof getDepartments>>>([])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [departmentId, setDepartmentId] = useState('')
@@ -62,14 +60,14 @@ export default function LoginLogsPage() {
     const q = search.toLowerCase().trim()
     return logs.filter(
       (r) =>
-        inDateRange(r.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.createdAt, dateFrom, dateTo) &&
         (!q ||
           (r.user?.firstName || '').toLowerCase().includes(q) ||
           (r.user?.lastName || '').toLowerCase().includes(q) ||
           (r.user?.email || '').toLowerCase().includes(q) ||
           (r.user?.employeeCode || '').toLowerCase().includes(q))
     )
-  }, [logs, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [logs, search, dateFrom, dateTo])
 
   if (!isSuperAdmin) {
     return <p className="text-text-muted">Access denied. Super admin only.</p>

@@ -13,7 +13,6 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Trash2, AlertTriangle, CheckCircle, Clock, ArrowRight } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { useProductionStore } from '@/store/productionStore'
 import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
@@ -65,7 +64,6 @@ const emptyForm: FormData = {
 export default function FGCreditPage() {
   const can = useAuthStore((s) => s.can)
   const router = useRouter()
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const { fetchBatches } = useProductionStore()
   const { saleInvoices, fetchSaleInvoices } = useSalesStore()
@@ -128,7 +126,7 @@ export default function FGCreditPage() {
     return credits.filter(
       (c) =>
         (!status || c.status === status) &&
-        inDateRange(c.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(c.date, dateFrom, dateTo) &&
         (!q ||
           c.fgCreditNo.toLowerCase().includes(q) ||
           (c.partNumber || '').toLowerCase().includes(q) ||
@@ -137,7 +135,7 @@ export default function FGCreditPage() {
           (c.customerName || '').toLowerCase().includes(q) ||
           (c.inspectionNo || '').toLowerCase().includes(q))
     )
-  }, [credits, search, status, dateFrom, dateTo, fyStart, fyEnd])
+  }, [credits, search, status, dateFrom, dateTo])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

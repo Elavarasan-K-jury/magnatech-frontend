@@ -13,7 +13,6 @@ import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Eye, Plus, Pencil, Trash2, Layers } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 import type { SkillMatrixField } from '@/types'
 
@@ -32,7 +31,6 @@ export default function MatrixSkillsPage() {
   const { getName } = useFeatureNames()
   useEffect(() => { fetchSkillMatrixFields() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -57,11 +55,11 @@ export default function MatrixSkillsPage() {
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
       .filter(
         (c) =>
-          inDateRange(c.createdAt || '', dateFrom || fyStart, dateTo || fyEnd) &&
+          inDateRange(c.createdAt || '', dateFrom, dateTo) &&
           (!statusFilter || (statusFilter === 'active' ? c.isActive : !c.isActive)) &&
           (!q || c.name.toLowerCase().includes(q))
       )
-  }, [skillMatrixFields, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [skillMatrixFields, search, dateFrom, dateTo, statusFilter])
 
   function validate(): Errors {
     const e: Errors = {}

@@ -16,7 +16,6 @@ import { uploadFile } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle2, ChevronDown, Upload, X, FileText, Printer, RotateCcw } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
@@ -58,7 +57,6 @@ export default function ProductDetailPage() {
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [approvalFilter, setApprovalFilter] = useState('')
@@ -117,7 +115,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
             ? orderReceivedProductIds.has(p.id)
             : !orderReceivedProductIds.has(p.id)
         return matchesTab &&
-          inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+          inDateRange(p.createdAt, dateFrom, dateTo) &&
           (!approvalFilter || p.approvalStatus === approvalFilter) &&
           (!q ||
             p.productNo.toLowerCase().includes(q) ||
@@ -126,7 +124,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
             (p.processSheet || '').toLowerCase().includes(q))
       }
     )
-  }, [products, search, dateFrom, dateTo, fyStart, fyEnd, approvalFilter, activeTab, orderReceivedProductIds])
+  }, [products, search, dateFrom, dateTo, approvalFilter, activeTab, orderReceivedProductIds])
 
   const groups = useMemo(() => {
     const map = new Map<string, ProductDetail[]>()

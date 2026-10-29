@@ -9,7 +9,6 @@ import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, ChevronDown, ChevronRight, CheckCircle2, Check } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import type { EngineeringChangeNote, EngineeringChangeAction } from '@/types'
@@ -85,7 +84,6 @@ export default function EngineeringChangeNoteReviewPage() {
   const canApprove = ((user?.permissions?.includes('ECN_APPROVE')) ?? false) || isAdmin
   useEffect(() => { fetchEcns() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [reviewItem, setReviewItem] = useState<EngineeringChangeNote | null>(null)
@@ -94,7 +92,7 @@ export default function EngineeringChangeNoteReviewPage() {
   const [busyActionId, setBusyActionId] = useState<string | null>(null)
 
   const filtered = ecns
-    .filter((e) => inDateRange(e.date, dateFrom || fyStart, dateTo || fyEnd))
+    .filter((e) => inDateRange(e.date, dateFrom, dateTo))
     .filter((e) => {
       if (!search) return true
       const q = search.toLowerCase()

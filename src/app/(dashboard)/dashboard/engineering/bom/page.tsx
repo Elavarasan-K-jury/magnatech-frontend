@@ -15,7 +15,6 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
 import type { BOM } from '@/types'
@@ -85,7 +84,6 @@ export default function BOMPage() {
   }, [])
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -127,13 +125,13 @@ export default function BOMPage() {
     const q = search.toLowerCase().trim()
     return boms.filter(
       (b) =>
-        inDateRange(b.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(b.createdAt, dateFrom, dateTo) &&
         (!q ||
           (b.productPartNo || '').toLowerCase().includes(q) ||
           (b.componentPartNo || '').toLowerCase().includes(q) ||
           (b.componentPartName || '').toLowerCase().includes(q))
     )
-  }, [boms, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [boms, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, BOM[]>()

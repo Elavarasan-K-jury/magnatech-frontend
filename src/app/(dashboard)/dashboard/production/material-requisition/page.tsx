@@ -12,7 +12,6 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getMaterialRequirements, createMaterialRequirements, updateMaterialRequirement, deleteMaterialRequirement, getRouteCards, getBoms, getNextMrId, getProductionBatch, getStockRegister, withPickerFallback, getMaterialRequirementOptions, getRouteCardOptions, getStockRegisterOptions } from '@/lib/api'
@@ -75,7 +74,6 @@ export default function MaterialRequisitionPage() {
   const [items, setItems] = useState<MaterialRequirement[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -136,7 +134,7 @@ export default function MaterialRequisitionPage() {
     return groups.filter((g) => {
       const first = g.records[0]
       const createdDate = first.createdAt || first.workOrderDate || ''
-      return inDateRange(createdDate, dateFrom || fyStart, dateTo || fyEnd) &&
+      return inDateRange(createdDate, dateFrom, dateTo) &&
         (!q ||
           g.records.some((r) =>
             (r.mrNumber || '').toLowerCase().includes(q) ||
@@ -146,7 +144,7 @@ export default function MaterialRequisitionPage() {
             (r.workOrderBatchNumber || '').toLowerCase().includes(q)
           ))
     })
-  }, [groups, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [groups, search, dateFrom, dateTo])
 
   const productNoFromName = useCallback((partNumberName: string | null) => {
     const first = String(partNumberName || '').split('/')[0]

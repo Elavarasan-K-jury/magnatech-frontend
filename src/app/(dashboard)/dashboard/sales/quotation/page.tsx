@@ -17,7 +17,6 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Minus, ChevronDown } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { toast } from '@/components/ui/Toast'
@@ -53,7 +52,6 @@ export default function QuotationPage() {
   const { products, fetchProducts } = useEngineeringStore()
   useEffect(() => { fetchCustomers(); fetchQuotations(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -125,12 +123,12 @@ export default function QuotationPage() {
     const q = search.toLowerCase().trim()
     return quotations.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.quotationReference.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q))
     )
-  }, [quotations, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [quotations, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, Quotation[]>()

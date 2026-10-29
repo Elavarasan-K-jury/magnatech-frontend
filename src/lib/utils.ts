@@ -61,13 +61,3 @@ export function inDateRange(value: string | null | undefined, from: string, to: 
   }
   return true
 }
-
-export function getFinancialYear(date: Date = new Date()): { start: string; end: string; startYear: number; endYear: number; label: string } {
-  const month = date.getMonth()
-  const year = date.getFullYear()
-  const startYear = month >= 3 ? year : year - 1
-  const endYear = startYear + 1
-  const start = `${startYear}-04-01`
-  const end = `${endYear}-03-31`
-  return { start, end, startYear, endYear, label: `Apr ${startYear} - Mar ${endYear}` }
-}

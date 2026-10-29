@@ -11,7 +11,6 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { useMaterialStore } from '@/store/materialStore'
 import { useAuthStore } from '@/store/authStore'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { StockRegister, Location } from '@/types'
 import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react'
@@ -47,7 +46,6 @@ export default function StockRegisterPage() {
   const [tab, setTab] = useState<Tab>('stock')
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -70,13 +68,13 @@ export default function StockRegisterPage() {
     const q = search.toLowerCase().trim()
     return stockRegister.filter(
       (r) =>
-        inDateRange(r.updatedAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.updatedAt, dateFrom, dateTo) &&
         (!q ||
           r.partNumber.toLowerCase().includes(q) ||
           (r.description || '').toLowerCase().includes(q) ||
           (r.locationBin || '').toLowerCase().includes(q))
     )
-  }, [stockRegister, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [stockRegister, search, dateFrom, dateTo])
 
   const filteredLocations = useMemo(() => {
     const q = search.toLowerCase().trim()

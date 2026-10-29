@@ -13,7 +13,6 @@ import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, ChevronRight, Lock } from 'lucide-react'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
@@ -75,7 +74,6 @@ export default function BatchesPage() {
   const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
   useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchQuotations(); fetchRouteCards({ limit: '500' }) }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -129,7 +127,7 @@ export default function BatchesPage() {
 
   const filtered = batches.filter((b) => {
     const q = search.toLowerCase().trim()
-    const inRange = !b.committedDate || (b.committedDate >= (dateFrom || fyStart) && b.committedDate <= (dateTo || fyEnd))
+    const inRange = !b.committedDate || ((!dateFrom || b.committedDate >= dateFrom) && (!dateTo || b.committedDate <= dateTo))
     const wo = workOrders.find((w) => w.id === b.workOrderId)
     return inRange && (!q ||
       b.batchNumber.toLowerCase().includes(q) ||

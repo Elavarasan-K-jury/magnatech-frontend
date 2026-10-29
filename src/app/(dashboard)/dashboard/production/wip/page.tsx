@@ -9,7 +9,6 @@ import { useProductionStore } from '@/store/productionStore'
 import { getRouteCards, getProductionBatches, getMaterialRequirements, getMaterialIssues, getMaterialReturns, getStockRegister, withPickerFallback, getRouteCardOptions, getProductionBatchOptions, getMaterialRequirementOptions, getStockRegisterOptions } from '@/lib/api'
 import { AlertTriangle, CheckCircle2, ChevronDown, Package, Factory, Layers, Clock } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { RouteCard, ProductionBatch, MaterialRequirement, MaterialIssue, MaterialReturn, StockRegister } from '@/types'
 
@@ -42,7 +41,6 @@ export default function WIPPage() {
   const [loading, setLoading] = useState(true)
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -92,7 +90,7 @@ export default function WIPPage() {
     const q = search.toLowerCase().trim()
     return wipItems.filter((w) => {
       const rc = w.routeCard
-      const matchDate = inDateRange(rc.dateCreated, dateFrom || fyStart, dateTo || fyEnd)
+      const matchDate = inDateRange(rc.dateCreated, dateFrom, dateTo)
       const matchStatus = !statusFilter || (statusFilter === 'material_pending' ? !w.allMaterialsIssued : w.allMaterialsIssued)
       const matchSearch = !q ||
         (rc.routeCardNo || '').toLowerCase().includes(q) ||
@@ -100,7 +98,7 @@ export default function WIPPage() {
         (rc.workOrderBatchNumber || '').toLowerCase().includes(q)
       return matchDate && matchStatus && matchSearch
     })
-  }, [wipItems, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [wipItems, search, dateFrom, dateTo, statusFilter])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

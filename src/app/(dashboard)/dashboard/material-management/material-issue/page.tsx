@@ -14,7 +14,6 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Printer, X, ChevronDown } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
-import { useFY } from '@/store/fyStore'
 import { getMaterialRequirements, withPickerFallback, getMaterialRequirementOptions } from '@/lib/api'
 import type { MaterialIssue, MaterialRequirement } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -71,7 +70,6 @@ export default function MaterialIssuePage() {
       .catch((err) => { toast.error('Failed to load material requisitions: ' + (err?.response?.data?.message || err?.message || 'Unknown error')); setRequisitions([]) })
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -161,7 +159,7 @@ export default function MaterialIssuePage() {
     const q = search.toLowerCase().trim()
     return materialIssues.filter(
       (i) =>
-        inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(i.date, dateFrom, dateTo) &&
         (!q ||
           i.issueNo.toLowerCase().includes(q) ||
           i.partNumber.toLowerCase().includes(q) ||
@@ -169,7 +167,7 @@ export default function MaterialIssuePage() {
           (i.heatCode || '').toLowerCase().includes(q) ||
           (i.description || '').toLowerCase().includes(q))
     )
-  }, [materialIssues, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [materialIssues, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, MaterialIssue[]>()

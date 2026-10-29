@@ -17,7 +17,6 @@ import InspectionMatrix, { isOutOfTolerance } from '@/components/ui/InspectionMa
 import type { MatrixReading } from '@/components/ui/InspectionMatrix'
 import { Eye, Pencil, Trash2, ClipboardCheck, Plus, Info, AlertTriangle } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { Pagination } from '@/components/ui/Pagination'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
@@ -55,7 +54,6 @@ export default function IncomingInspectionPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [result, setResult] = useState('')
@@ -159,7 +157,7 @@ export default function IncomingInspectionPage() {
     const q = search.toLowerCase().trim()
     return inspectionRows.filter(
       (i) =>
-        inDateRange(i.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(i.date, dateFrom, dateTo) &&
         (!result || i.result === result) &&
         (!selectedSupplier || i.supplierName === selectedSupplier) &&
         (!q ||
@@ -168,7 +166,7 @@ export default function IncomingInspectionPage() {
           i.partNumber.toLowerCase().includes(q) ||
           i.orderNumber.toLowerCase().includes(q))
     )
-  }, [inspectionRows, search, dateFrom, dateTo, fyStart, fyEnd, result, selectedSupplier])
+  }, [inspectionRows, search, dateFrom, dateTo, result, selectedSupplier])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

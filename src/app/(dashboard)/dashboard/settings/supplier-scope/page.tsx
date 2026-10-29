@@ -13,7 +13,6 @@ import { useSettingsStore } from '@/store/settingsStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Lock } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 
 interface FormData {
@@ -30,7 +29,6 @@ export default function SupplierScopePage() {
   const { supplierScopes, addSupplierScope, updateSupplierScope, deleteSupplierScope, fetchSupplierScopes } = useSettingsStore()
   useEffect(() => { fetchSupplierScopes() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [scopeFilter, setScopeFilter] = useState('')
@@ -52,11 +50,11 @@ export default function SupplierScopePage() {
     const q = search.toLowerCase().trim()
     return supplierScopes.filter(
       (s) =>
-        inDateRange(s.createdAt || '', dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(s.createdAt || '', dateFrom, dateTo) &&
         (!scopeFilter || (scopeFilter === 'active' ? s.isActive : !s.isActive)) &&
         (!q || s.name.toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q))
     )
-  }, [supplierScopes, search, dateFrom, dateTo, fyStart, fyEnd, scopeFilter])
+  }, [supplierScopes, search, dateFrom, dateTo, scopeFilter])
 
   function validate(): Errors {
     const e: Errors = {}

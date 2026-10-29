@@ -14,7 +14,6 @@ import { useAuthStore } from '@/store/authStore'
 import { getBatches, getRouteCards, withPickerFallback, getMaterialBatchOptions, getRouteCardOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { MachineSchedule, Batch, RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
@@ -76,7 +75,6 @@ export default function MachineSchedulePage() {
   }, [])
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -124,7 +122,7 @@ export default function MachineSchedulePage() {
     const q = search.toLowerCase().trim()
     return machineSchedules.filter(
       (m) =>
-        inDateRange(m.scheduledDate, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(m.scheduledDate, dateFrom, dateTo) &&
         (!statusFilter || m.status === statusFilter) &&
         (!q ||
           m.machineName.toLowerCase().includes(q) ||
@@ -132,7 +130,7 @@ export default function MachineSchedulePage() {
           (m.operationDetail || '').toLowerCase().includes(q) ||
           (m.scheduleId || '').toLowerCase().includes(q))
     )
-  }, [machineSchedules, search, dateFrom, dateTo, fyStart, fyEnd, statusFilter])
+  }, [machineSchedules, search, dateFrom, dateTo, statusFilter])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

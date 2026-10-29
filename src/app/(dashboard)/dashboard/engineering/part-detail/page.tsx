@@ -12,7 +12,6 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, Printer } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
@@ -48,7 +47,6 @@ export default function PartDetailPage() {
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -63,7 +61,7 @@ export default function PartDetailPage() {
     const q = search.toLowerCase().trim()
     return parts.filter(
       (p) =>
-        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(p.createdAt, dateFrom, dateTo) &&
         (!q ||
           p.partNo.toLowerCase().includes(q) ||
           p.name.toLowerCase().includes(q) ||
@@ -71,7 +69,7 @@ export default function PartDetailPage() {
           (Array.isArray(p.make) ? p.make.some((m) => m.toLowerCase().includes(q)) : (p.make || '').toLowerCase().includes(q)) ||
           (Array.isArray(p.manufacturingNo) ? p.manufacturingNo.some((m) => m.toLowerCase().includes(q)) : (p.manufacturingNo || '').toLowerCase().includes(q)))
     )
-  }, [parts, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [parts, search, dateFrom, dateTo])
 
   function validate(): Errors {
     const e: Errors = {}

@@ -15,7 +15,6 @@ import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Cpu } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProcessMachineMapping } from '@/types'
 
@@ -71,7 +70,6 @@ export default function ProcessMachineMappingPage() {
   const { machines, fetchMachines } = useMaintenanceStore()
   useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchProcessMachineMappings(); fetchMachines() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -112,14 +110,14 @@ export default function ProcessMachineMappingPage() {
     const q = search.toLowerCase().trim()
     return processMachineMappings.filter(
       (m) =>
-        inDateRange(m.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(m.createdAt, dateFrom, dateTo) &&
         (!q ||
           (m.productNumber || '').toLowerCase().includes(q) ||
           m.operationDetail.toLowerCase().includes(q) ||
           m.machineName.toLowerCase().includes(q) ||
           (m.machineId || '').toLowerCase().includes(q))
     )
-  }, [processMachineMappings, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [processMachineMappings, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, ProcessMachineMapping[]>()

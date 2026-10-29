@@ -17,7 +17,6 @@ import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Repeat2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { cn, inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
@@ -61,7 +60,6 @@ export default function CustomerOrderPage() {
   const { products, fetchProducts } = useEngineeringStore()
   useEffect(() => { fetchCustomers(); fetchQuotations(); fetchCustomerOrders(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -150,14 +148,14 @@ export default function CustomerOrderPage() {
     const q = search.toLowerCase().trim()
     return customerOrders.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.orderNumber.toLowerCase().includes(q) ||
           r.customerName.toLowerCase().includes(q) ||
           (r.quotationReference || '').toLowerCase().includes(q) ||
           (r.isRepeatOrder === true && 'repeat'.includes(q)))
     )
-  }, [customerOrders, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [customerOrders, search, dateFrom, dateTo])
 
   function handleQuotationChange(ref: string, repeat = form.isRepeatOrder) {
     setVal('quotationReference', ref)

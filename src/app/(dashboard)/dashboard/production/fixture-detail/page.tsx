@@ -13,7 +13,6 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { FixtureDetail } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
@@ -42,7 +41,6 @@ export default function FixtureDetailPage() {
   const { fixtureDetails, addFixtureDetail, updateFixtureDetail, deleteFixtureDetail, fetchFixtureDetails } = useProductionStore()
   useEffect(() => { fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [condition, setCondition] = useState('')
@@ -60,7 +58,7 @@ export default function FixtureDetailPage() {
     const q = search.toLowerCase().trim()
     return fixtureDetails.filter(
       (f) =>
-        inDateRange(f.lastMaintenanceDate || f.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(f.lastMaintenanceDate || f.createdAt, dateFrom, dateTo) &&
         (!condition || f.condition === condition) &&
         (!q ||
           f.fixtureName.toLowerCase().includes(q) ||
@@ -68,7 +66,7 @@ export default function FixtureDetailPage() {
           (f.linkedPartNumber || '').toLowerCase().includes(q) ||
           (f.linkedMachine || '').toLowerCase().includes(q))
     )
-  }, [fixtureDetails, search, dateFrom, dateTo, fyStart, fyEnd, condition])
+  }, [fixtureDetails, search, dateFrom, dateTo, condition])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

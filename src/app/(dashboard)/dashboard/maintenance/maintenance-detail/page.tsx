@@ -15,7 +15,6 @@ import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Check, ClipboardCheck, Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import type { ChecklistItem, MaintenanceDetail } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
@@ -61,7 +60,6 @@ export default function MaintenanceDetailPage() {
   const userName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : ''
 
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [status, setStatus] = useState('')
@@ -121,7 +119,7 @@ export default function MaintenanceDetailPage() {
     const q = search.toLowerCase().trim()
     return maintenanceDetails.filter(
       (m) =>
-        inDateRange(m.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(m.date, dateFrom, dateTo) &&
         (!status || m.status === status) &&
         (!machineFilter || m.machineId === machineFilter) &&
         (!q ||
@@ -130,7 +128,7 @@ export default function MaintenanceDetailPage() {
           (m.technicianName || '').toLowerCase().includes(q) ||
           m.status.toLowerCase().includes(q))
     )
-  }, [maintenanceDetails, search, dateFrom, dateTo, fyStart, fyEnd, status, machineFilter])
+  }, [maintenanceDetails, search, dateFrom, dateTo, status, machineFilter])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)

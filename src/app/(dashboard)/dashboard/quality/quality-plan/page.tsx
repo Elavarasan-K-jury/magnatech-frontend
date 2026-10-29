@@ -17,7 +17,6 @@ import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
@@ -231,7 +230,6 @@ export default function QualityPlanPage() {
   const { products, parts, processDetails, fetchProducts, fetchParts, fetchProcessDetails } = useEngineeringStore()
   useEffect(() => { fetchProducts(); fetchParts(); fetchProcessDetails(); fetchQualityPlans({ limit: '200' }); fetchInstruments() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [applied, setApplied] = useState<CascadingFilters>({ product: '', process: '', batch: '' })
@@ -282,7 +280,7 @@ export default function QualityPlanPage() {
     const q = search.toLowerCase().trim()
     return qualityPlans.filter(
       (p) =>
-        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(p.createdAt, dateFrom, dateTo) &&
         (!applied.product || p.productPartNo === applied.product) &&
         (!applied.process || p.processId === applied.process) &&
         (!q ||
@@ -291,7 +289,7 @@ export default function QualityPlanPage() {
           (p.productName || '').toLowerCase().includes(q) ||
           (p.processName || '').toLowerCase().includes(q))
     )
-  }, [qualityPlans, search, dateFrom, dateTo, fyStart, fyEnd, applied])
+  }, [qualityPlans, search, dateFrom, dateTo, applied])
 
   function validate(): Errors {
     const e: Errors = {}

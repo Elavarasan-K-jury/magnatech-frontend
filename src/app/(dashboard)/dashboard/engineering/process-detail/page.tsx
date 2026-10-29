@@ -18,7 +18,6 @@ import { uploadFile } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { Eye, Plus, Pencil, Trash2, X, FileText, ChevronDown } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { ProcessDetail, ProductDetail } from '@/types'
 
@@ -75,7 +74,6 @@ export default function ProcessDetailPage() {
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
   useEffect(() => { fetchProducts(); fetchProcessDetails(); fetchTools(); fetchFixtureDetails() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -100,7 +98,7 @@ export default function ProcessDetailPage() {
     const q = search.toLowerCase().trim()
     return processDetails.filter(
       (p) =>
-        inDateRange(p.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(p.createdAt, dateFrom, dateTo) &&
         (!q ||
           (p.productNumber || '').toLowerCase().includes(q) ||
           p.operationDetail.toLowerCase().includes(q) ||
@@ -108,7 +106,7 @@ export default function ProcessDetailPage() {
           (p.ncProgramRevision || '').toLowerCase().includes(q) ||
           (p.machine || '').toLowerCase().includes(q))
     )
-  }, [processDetails, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [processDetails, search, dateFrom, dateTo])
 
   const groups = useMemo<Group[]>(() => {
     const map = new Map<string, Group>()

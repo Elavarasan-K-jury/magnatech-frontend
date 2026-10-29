@@ -18,7 +18,6 @@ import { Eye, Plus, Pencil, Trash2, Repeat2 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { WorkOrder } from '@/types'
@@ -45,7 +44,6 @@ export default function WorkOrderPage() {
   const { products, fetchProducts } = useEngineeringStore()
   useEffect(() => { fetchCustomerOrders(); fetchWorkOrders(); fetchProducts() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -101,13 +99,13 @@ export default function WorkOrderPage() {
     const q = search.toLowerCase().trim()
     return workOrders.filter(
       (r) =>
-        inDateRange(r.date, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(r.date, dateFrom, dateTo) &&
         (!q ||
           r.workOrderBatchNumber.toLowerCase().includes(q) ||
           (r.customerOrderNumber || '').toLowerCase().includes(q) ||
           (r.partNumberName || '').toLowerCase().includes(q))
     )
-  }, [workOrders, search, dateFrom, dateTo, fyStart, fyEnd])
+  }, [workOrders, search, dateFrom, dateTo])
 
   function validate(): Errors {
     const e: Errors = {}

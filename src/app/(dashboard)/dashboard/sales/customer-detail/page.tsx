@@ -15,7 +15,6 @@ import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
-import { useFY } from '@/store/fyStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import type { SalesCustomer } from '@/types'
 
@@ -50,7 +49,6 @@ export default function SalesCustomerDetailPage() {
   const { customerSegments, fetchCustomerSegments } = useSettingsStore()
   useEffect(() => { fetchCustomers(); fetchCustomerSegments() }, [])
   const [search, setSearch] = useState('')
-  const { start: fyStart, end: fyEnd } = useFY()
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -70,7 +68,7 @@ export default function SalesCustomerDetailPage() {
     const q = search.toLowerCase().trim()
     return customers.filter(
       (c) =>
-        inDateRange(c.createdAt, dateFrom || fyStart, dateTo || fyEnd) &&
+        inDateRange(c.createdAt, dateFrom, dateTo) &&
         (!segmentFilter || c.customerSegment === segmentFilter) &&
         (!q ||
           c.customerName.toLowerCase().includes(q) ||
@@ -80,7 +78,7 @@ export default function SalesCustomerDetailPage() {
           (c.addressLine1 || '').toLowerCase().includes(q) ||
           c.customerSegment.toLowerCase().includes(q))
     )
-  }, [customers, search, dateFrom, dateTo, fyStart, fyEnd, segmentFilter])
+  }, [customers, search, dateFrom, dateTo, segmentFilter])
 
   function validate(): Errors {
     const e: Errors = {}
