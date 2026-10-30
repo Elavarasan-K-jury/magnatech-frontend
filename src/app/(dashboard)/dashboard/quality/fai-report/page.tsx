@@ -15,10 +15,11 @@ import { useSalesStore } from '@/store/salesStore'
 import { useProductionStore } from '@/store/productionStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, X, ChevronRight, Check, FileSpreadsheet, FileType, Send, CheckCircle } from 'lucide-react'
-import { exportFaiReportExcel, exportFaiReportPdf, getFaiTestedSerials, type FaiTestedSerial } from '@/lib/api'
+import { exportFaiReportExcel, getFaiTestedSerials, getFaiReport, getCompany, type FaiTestedSerial } from '@/lib/api'
+import { resolveFileUrl } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
-import type { FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine } from '@/types'
+import type { FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, Company } from '@/types'
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
@@ -84,6 +85,227 @@ function statusBadge(status: string | null) {
     approved: 'bg-success/20 text-success',
   }
   return map[status || ''] || 'bg-surface-muted text-text-muted'
+}
+
+const escHtml = (v: unknown): string =>
+  v === null || v === undefined || v === '' ? '—' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+const fmtViewDate = (v?: string | null): string => {
+  if (!v) return '—'
+  const dt = new Date(v)
+  return Number.isNaN(dt.getTime()) ? '—' : dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+const EXPORT_API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'
+
+function buildFaiPdfHtml(r: FAIReport, c: Company | null): string {
+  const e = escHtml
+  const yn = (v: boolean | null | undefined) => (v == null ? '—' : v ? 'Yes' : 'No')
+  const status = (r.status || '').replace(/_/g, ' ').toUpperCase() || '—'
+  const logo = c?.logoUrl ? `<img src="${e(resolveFileUrl(c.logoUrl))}" alt="" style="height:44px;object-fit:contain;margin-right:12px">` : ''
+  const kvRow = (cells: { l: string; v: unknown }[]) =>
+    `<div class="kv" style="grid-template-columns:repeat(${cells.length},1fr)">${cells
+      .map((x) => `<div class="cell"><span class="lbl">${e(x.l)}</span><span class="val">${e(x.v)}</span></div>`)
+      .join('')}</div>`
+  const tbl = (headers: string[], rows: (string | null)[][], empty: string) =>
+    rows.length > 0
+      ? `<table class="grid"><thead><tr>${headers.map((h) => `<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${rows
+          .map((row) => `<tr>${row.map((cl) => `<td>${e(cl)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`
+      : `<table class="grid"><tbody><tr class="empty"><td colspan="${headers.length}">${e(empty)}</td></tr></tbody></table>`
+  const field = (l: string, v: unknown) => `<div class="field"><div class="fl">${e(l)}</div><div class="fv">${e(v)}</div></div>`
+  const sec = (t: string, body: string) => `<section class="sec"><div class="sec-head">${e(t)}</div>${body}</section>`
+
+  const sections = [
+    sec(
+      'HEADER — Part Information',
+      kvRow([
+        { l: 'Product Number', v: r.productNumber },
+        { l: 'Product Name', v: r.productName },
+        { l: 'Serial Number', v: r.serialNumber },
+      ]) +
+        kvRow([
+          { l: 'Drawing Number', v: r.drawingNumber },
+          { l: 'Drawing Rev', v: r.drawingRev },
+          { l: 'Product Revision', v: r.productRevision },
+        ]) +
+        kvRow([
+          { l: 'FAIR Identifier', v: r.fairIdentifier },
+          { l: 'PO Number', v: r.poNumber },
+          { l: 'Material Type', v: r.materialType },
+        ]) +
+        kvRow([
+          { l: 'Manufacturing Org', v: r.manufacturingOrg },
+          { l: 'Cross Ref ECO', v: r.crossRefEco },
+          { l: 'Detail/Assy FAI', v: r.detailAssyFai },
+        ]) +
+        field('Reason for FAI', r.reasonForFai) +
+        field('Program / Project', r.programProject) +
+        kvRow([
+          { l: 'Prepared By', v: r.preparedByName },
+          { l: 'Prepared Date', v: fmtViewDate(r.preparedByDate) },
+        ]) +
+        kvRow([
+          { l: 'Reviewed By', v: r.reviewedByName },
+          { l: 'Reviewed Date', v: fmtViewDate(r.reviewedByDate) },
+        ]) +
+        kvRow([
+          { l: 'Customer Approved By', v: r.customerApprovedName },
+          { l: 'Customer Approved Date', v: fmtViewDate(r.customerApprovedDate) },
+        ]),
+    ),
+    sec(
+      'INDEX OF PART NUMBERS',
+      tbl(
+        ['#', 'Part Number', 'Part Name', 'Serial No', 'FAIR ID', 'Comments'],
+        (r.indexParts || []).map((ip) => [
+          String(ip.indexNo ?? '—'),
+          ip.partNumber,
+          ip.partName,
+          ip.serialNumber,
+          ip.fairIdentifier,
+          ip.comments ? String(ip.comments).substring(0, 60) : ip.comments,
+        ]),
+        'No index parts recorded',
+      ),
+    ),
+    sec(
+      'FORM 2 — Material & Process Accountability',
+      tbl(
+        ['Line', 'Material/Process', 'Spec Rev', 'Supplier', 'Code', 'CoC No', 'Func Test'],
+        (r.materialProcesses || []).map((mp) => [
+          String(mp.lineNo ?? '—'),
+          mp.materialProcessName,
+          mp.specRevNumber,
+          mp.supplierName,
+          mp.supplierCode,
+          mp.certOfConformanceNo,
+          yn(mp.functionalTestReq),
+        ]),
+        'No material/process records',
+      ),
+    ),
+    sec(
+      'FORM 3 — Characteristic Accountability',
+      tbl(
+        ['Char #', 'Location', 'Designator', 'Requirement', 'Actual', 'Result', 'Method'],
+        (r.characteristics || []).map((ch) => [
+          String(ch.charNo ?? '—'),
+          ch.referenceLocation,
+          ch.characteristicDesignator,
+          ch.engineeringRequirement,
+          ch.actualData,
+          ch.result,
+          ch.inspectionMethod,
+        ]),
+        'No characteristics recorded',
+      ),
+    ),
+  ].join('')
+
+  const meta = `<div class="meta">
+    <div class="cell"><span class="lbl">Status</span><span class="val">${e(status)}</span></div>
+    <div class="cell"><span class="lbl">Product Number</span><span class="val">${e(r.productNumber)}</span></div>
+    <div class="cell"><span class="lbl">Product Name</span><span class="val">${e(r.productName)}</span></div>
+    <div class="cell"><span class="lbl">Customer</span><span class="val">${e(r.customerName)}</span></div>
+    <div class="cell"><span class="lbl">Batch Number</span><span class="val">${e(r.batchNumber)}</span></div>
+    <div class="cell"><span class="lbl">Serial Number</span><span class="val">${e(r.serialNumber)}</span></div>
+    <div class="cell"><span class="lbl">Drawing Number</span><span class="val">${e(r.drawingNumber)}</span></div>
+    <div class="cell"><span class="lbl">Drawing Rev</span><span class="val">${e(r.drawingRev)}</span></div>
+  </div>`
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>FAI Report — ${e(r.faiNo)}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #ffffff !important; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #333333; padding: 24px; }
+  @page { size: A4 portrait; margin: 12mm; }
+  .title-bar { background: #1B2A4A; color: #ffffff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .title-bar h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .title-bar .t-meta { font-size: 10px; text-align: right; line-height: 1.5; }
+  .gold-rule { height: 2px; background: #D4AF37; margin-bottom: 12px; }
+  .header { margin-bottom: 14px; }
+  .company { font-size: 18px; font-weight: 700; color: #1B2A4A; }
+  .company-sub { font-size: 10px; color: #666666; margin-top: 2px; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; background: #F5F5F5; border: 1px solid #e5e5e5; padding: 10px 12px; margin-bottom: 16px; }
+  .meta .cell { display: flex; flex-direction: column; gap: 2px; }
+  .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; color: #666666; font-weight: 600; }
+  .val { font-size: 11px; color: #222222; font-weight: 600; word-break: break-word; }
+  .sec { border: 1px solid #B0B0B0; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid; }
+  .sec > *:last-child { border-bottom: 1px solid #B0B0B0; }
+  .sec-head { background: #1B2A4A; color: #ffffff; padding: 7px 12px; font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+  .kv { display: grid; border-top: 1px solid #B0B0B0; border-left: 1px solid #B0B0B0; }
+  .kv .cell { border-right: 1px solid #B0B0B0; border-bottom: 1px solid #B0B0B0; display: flex; flex-direction: column; }
+  .kv .lbl { background: #F7F7F7; padding: 4px 8px; border-bottom: 1px solid #B0B0B0; }
+  .kv .val { padding: 6px 8px; }
+  .field { display: grid; grid-template-columns: 170px 1fr; border-top: 1px solid #B0B0B0; }
+  .field .fl { background: #F7F7F7; padding: 6px 10px; font-size: 10px; font-weight: 600; color: #555555; border-right: 1px solid #B0B0B0; }
+  .field .fv { padding: 6px 10px; color: #222222; }
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th, table.grid td { border: 1px solid #B0B0B0; padding: 5px 8px; font-size: 10px; text-align: left; vertical-align: top; }
+  table.grid th { background: #F5F5F5; color: #555555; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px; font-weight: 700; }
+  table.grid td { color: #333333; }
+  tr.empty td { color: #94a3b8; text-align: center; background: #fafafa; font-style: italic; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; }
+  .sign div { border-top: 1px solid #999; padding-top: 6px; font-size: 10px; color: #666666; text-align: center; }
+  .footer { margin-top: 18px; padding-top: 8px; border-top: 1.5px solid #D4AF37; display: flex; justify-content: space-between; font-size: 9px; color: #666666; }
+  @media print { body { padding: 0; background: #fff !important; } .no-print { display: none !important; } }
+</style>
+</head><body>
+  <div class="no-print" style="text-align:right;margin-bottom:12px">
+    <button onclick="dl()" style="background:#1B2A4A;color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Download PDF</button>
+    <button onclick="window.print()" style="background:#D4AF37;color:#1B2A4A;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Print / Save PDF</button>
+    <button onclick="window.close()" style="background:#F5F5F5;color:#1B2A4A;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;margin-left:8px">Close</button>
+  </div>
+  <div class="title-bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      ${logo}
+      <h1>First Article Inspection Report</h1>
+    </div>
+    <div class="t-meta">
+      <div>FAI No: <b>${e(r.faiNo)}</b></div>
+      <div>Generated: ${e(fmtViewDate(new Date().toISOString()))}</div>
+    </div>
+  </div>
+  <div class="gold-rule"></div>
+  <div class="header">
+    <div>
+      <div class="company">${e(c?.name) || 'ERP'}</div>
+      <div class="company-sub">${e(c?.address)}${c?.pincode ? ' - ' + e(c.pincode) : ''}</div>
+      <div class="company-sub">${e(c?.state)}${c?.country ? ', ' + e(c.country) : ''}</div>
+      <div class="company-sub">GSTIN: ${e(c?.gstNumber)} | Phone: ${e(c?.phone)}</div>
+    </div>
+  </div>
+  ${meta}
+  ${sections}
+  <div class="sign">
+    <div>Prepared By</div>
+    <div>Reviewed By</div>
+    <div>Approved By</div>
+  </div>
+  <div class="footer">
+    <span>First Article Inspection Report — ${e(c?.name) || 'ERP'}</span>
+    <span>${e(r.faiNo)}</span>
+  </div>
+  <script>
+    function dl() {
+      fetch("${EXPORT_API_BASE}/quality/fai-reports/${r.id}/export/pdf", { headers: { Authorization: "Bearer " + (localStorage.getItem("accessToken") || "") } })
+        .then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.blob() })
+        .then(function (blob) {
+          var a = document.createElement("a")
+          a.href = URL.createObjectURL(blob)
+          a.download = "FAI-Report-${r.faiNo}.pdf"
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setTimeout(function () { URL.revokeObjectURL(a.href) }, 5000)
+        })
+        .catch(function (err) { alert("Download failed: " + err.message) })
+    }
+  </script>
+</body></html>`
 }
 
 export default function FAIReportPage() {
@@ -308,11 +530,22 @@ export default function FAIReportPage() {
 
   async function handleExport(id: string, type: 'excel' | 'pdf') {
     try {
-      const blob = type === 'excel' ? await exportFaiReportExcel(id) : await exportFaiReportPdf(id)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a'); a.href = url; a.download = `FAI-Report.${type === 'excel' ? 'xlsx' : 'pdf'}`; a.click()
-      URL.revokeObjectURL(url)
-      toast.success(`Exported as ${type.toUpperCase()}`)
+      if (type === 'excel') {
+        const blob = await exportFaiReportExcel(id)
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a'); a.href = url; a.download = 'FAI-Report.xlsx'; a.click()
+        URL.revokeObjectURL(url)
+        toast.success('Exported as EXCEL')
+        return
+      }
+      const [r, c] = await Promise.all([getFaiReport(id), getCompany().catch(() => null)])
+      const w = window.open('', '_blank')
+      if (!w) {
+        toast.error('Popup blocked. Please allow popups to export PDF.')
+        return
+      }
+      w.document.write(buildFaiPdfHtml(r, c))
+      w.document.close()
     } catch { toast.error('Export failed') }
   }
 
