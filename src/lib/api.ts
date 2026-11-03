@@ -1652,7 +1652,9 @@ export interface FaiTestedSerial {
   readings: {
     balloonNo: string | null
     zone: string | null
+    dimnDesc: string | null
     characteristic: string | null
+    basicDimn: string | null
     tolUpper: string | null
     tolLower: string | null
     instrumentRequired: string | null

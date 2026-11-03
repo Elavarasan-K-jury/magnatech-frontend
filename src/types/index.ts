@@ -1425,16 +1425,57 @@ export interface TraceabilityLogEntry {
   scrap: number
 }
 
+export interface TraceabilitySalesInvoiceLine {
+  saleInvoiceId: string
+  sequenceNo: number
+  description: string
+  hsnSac: string | null
+  unit: string | null
+  quantity: string | number
+  unitPrice: string | number
+  discountPercent: string | number
+  taxableAmount: string | number
+  taxRate: string | number
+  taxAmount: string | number
+  lineTotal: string | number
+}
+
+export interface TraceabilitySalesInvoice {
+  id: string
+  invoiceNumber: string
+  date: string | null
+  poReference: string | null
+  customerName: string
+  workOrderBatchNumber: string | null
+  partNumberName: string | null
+  quantity: number | null
+  amount: string | number | null
+  taxMode: string | null
+  totalTaxable: string | number
+  totalDiscount: string | number
+  cgst: string | number
+  sgst: string | number
+  igst: string | number
+  cess: string | number
+  otherCharges: string | number
+  totalAmount: string | number
+  notes: string | null
+  status: string
+  lines: TraceabilitySalesInvoiceLine[]
+}
+
 export interface TraceabilityReport {
   searchedBatch: string
   identification: TraceabilityIdentification
   rawMaterials: TraceabilityRawMaterial[]
   processes: TraceabilityProcess[]
   productionLog: TraceabilityLogEntry[]
+  salesInvoices: TraceabilitySalesInvoice[]
   counts: {
     rawMaterials: number
     processes: number
     productionLog: number
+    salesInvoices: number
     routeCards: number
   }
   generatedAt: string
@@ -1464,6 +1505,7 @@ export interface FAIMaterialProcess {
 export interface FAILine {
   id?: string
   charNo: string | number | null
+  serialNumber?: string | null
   referenceLocation: string | null
   characteristicDesignator: string | null
   engineeringRequirement: string | null

@@ -20,10 +20,10 @@ import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { RouteCard, RouteCardLine, LogEntry, DispatchDetail, Company } from '@/types'
+import type { RouteCard, RouteCardLine, LogEntry, SaleInvoice, Company } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
-import { updateRouteCardLine, getInprocessInspections, getFinalInspections, getLogEntries, getDispatchDetails, getCompany } from '@/lib/api'
+import { updateRouteCardLine, getInprocessInspections, getFinalInspections, getLogEntries, getSaleInvoices, getCompany } from '@/lib/api'
 import type { InprocessInspection, InspectionReading, FinalInspection } from '@/types'
 
 interface LineForm {
@@ -606,18 +606,18 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       const batch = rc.batchId ? batches.find((b) => b.id === rc.batchId) : null
       const wo = rc.workOrderId ? workOrders.find((w) => w.id === rc.workOrderId) : null
       const company = companyData || await getCompany().catch(() => null)
-      const [logsRes, inprocRes, finalRes, dispatchRes] = await Promise.all([
+      const [logsRes, inprocRes, finalRes, invoiceRes] = await Promise.all([
         getLogEntries({ routeCardNo: rc.routeCardNo, limit: '500' }).catch(() => ({ data: [] as LogEntry[] })),
         getInprocessInspections({ routeCardNo: rc.routeCardNo, limit: '500' }).catch(() => ({ data: [] as InprocessInspection[] })),
         rc.workOrderBatchNumber
           ? getFinalInspections({ workOrderBatchNumber: rc.workOrderBatchNumber, limit: '500' }).catch(() => ({ data: [] as FinalInspection[] }))
           : Promise.resolve({ data: [] as FinalInspection[] }),
-        getDispatchDetails({ limit: '200' }).catch(() => ({ data: [] as DispatchDetail[] })),
+        getSaleInvoices({ limit: '500' }).catch(() => ({ data: [] as SaleInvoice[] })),
       ])
       const logs = (Array.isArray(logsRes?.data) ? logsRes.data : []) as LogEntry[]
       const inprocs = (Array.isArray(inprocRes?.data) ? inprocRes.data : []) as InprocessInspection[]
       const finals = (Array.isArray(finalRes?.data) ? finalRes.data : []) as FinalInspection[]
-      const dispatches = (Array.isArray(dispatchRes?.data) ? dispatchRes.data : []) as DispatchDetail[]
+      const saleInvoices = (Array.isArray(invoiceRes?.data) ? invoiceRes.data : []) as SaleInvoice[]
 
       const esc = escapeHtml
       const fmtDate = (d?: string | null) => {
@@ -658,33 +658,26 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       const batchQty = batch?.batchQuantity ? num(batch.batchQuantity) : null
       const woQty = wo?.quantity != null ? num(wo.quantity) : null
 
-      const matchTerms = [
-        productNo,
-        product?.name,
-        batch?.productNo,
-        batch?.productName,
-        rc.partNumberName,
-        productDesc,
-        rc.workOrderBatchNumber,
-        wo?.workOrderBatchNumber,
-        wo?.customerOrderNumber,
-        batch?.batchNumber,
-      ].filter((t): t is string => !!t && t.trim().length > 0)
-
-      const outwardDispatches = dispatches.filter((d) => {
-        if ((d.direction || '').toLowerCase() !== 'outward') return false
-        const hay = `${d.description || ''} ${d.remarks || ''} ${d.customerName || ''}`.toLowerCase()
-        return matchTerms.some((t) => hay.includes(t.toLowerCase()))
+      const invoiceKeys = new Set(
+        [rc.workOrderBatchNumber, wo?.workOrderBatchNumber, batch?.batchNumber]
+          .map((v) => norm(v))
+          .filter(Boolean)
+      )
+      const matchedInvoices = saleInvoices.filter((inv) => {
+        const invWo = norm(inv.workOrderBatchNumber)
+        if (invWo && invoiceKeys.has(invWo)) return true
+        if (!invWo && wo?.customerOrderNumber && norm(inv.poReference) === norm(wo.customerOrderNumber)) return true
+        return false
       })
-      const dispatchRows = outwardDispatches.length > 0
-        ? outwardDispatches.map((d) => `
+      const invoiceRows = matchedInvoices.length > 0
+        ? matchedInvoices.map((inv) => `
             <tr>
-              <td>${esc(d.dcNumber) || '—'}</td>
-              <td>${fmtDate(d.dcDate)}</td>
-              <td>${showQty(d.quantity)}</td>
-              <td>${esc(d.customerName) || '—'}</td>
+              <td>${esc(inv.invoiceNumber) || '—'}</td>
+              <td>${fmtDate(inv.date)}</td>
+              <td>${showQty(inv.quantity)}</td>
+              <td>${esc(inv.customerName) || '—'}</td>
             </tr>`).join('')
-        : `<tr><td colspan="4" style="color:#94a3b8;text-align:center;background:#f8fafc">No outward dispatch recorded for this product / work order</td></tr>`
+        : `<tr><td colspan="4" style="color:#94a3b8;text-align:center;background:#f8fafc">No sales invoice recorded for this work order / batch</td></tr>`
 
       const processBlocks = lines.map((line, idx) => {
         const status = line.status || 'Pending'
@@ -895,10 +888,10 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
 
   ${processBlocks || '<p style="color:#94a3b8;text-align:center;padding:16px">No process lines on this route card.</p>'}
 
-  <div class="section-title">Dispatch Details</div>
+  <div class="section-title">Sales Invoice</div>
   <table class="dispatch">
-    <thead><tr><th>DC No</th><th>DC Date</th><th>Quantity</th><th>Customer</th></tr></thead>
-    <tbody>${dispatchRows}</tbody>
+    <thead><tr><th>Sale Invoice No</th><th>Sale Invoice Date</th><th>Quantity</th><th>Customer</th></tr></thead>
+    <tbody>${invoiceRows}</tbody>
   </table>
 
   <div class="sign">

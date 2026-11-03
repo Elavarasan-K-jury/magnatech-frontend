@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -57,8 +57,32 @@ function makeMaterialProcess(lineNo: number): FAIMaterialProcess {
   return { lineNo, materialProcessName: null, specRevNumber: null, supplierName: null, supplierCode: null, certOfConformanceNo: null, functionalTestReq: false }
 }
 
-function makeCharacteristic(charNo: string | number): FAILine {
-  return { charNo, referenceLocation: null, characteristicDesignator: null, engineeringRequirement: null, upperTol: null, lowerTol: null, actualData: null, result: null, inspectionMethod: null }
+function makeCharacteristic(charNo: string | number, serialNumber: string | null = null): FAILine {
+  return { charNo, serialNumber, referenceLocation: null, characteristicDesignator: null, engineeringRequirement: null, upperTol: null, lowerTol: null, actualData: null, result: null, inspectionMethod: null }
+}
+
+function balloonRank(value: string | null | undefined): number {
+  const match = String(value ?? '').match(/-?\d+(\.\d+)?/)
+  return match ? parseFloat(match[0]) : Number.MAX_SAFE_INTEGER
+}
+
+function characteristicGroupKey(row: FAILine): string {
+  const balloon = (row.referenceLocation || '').trim()
+  return balloon ? `balloon:${balloon.toLowerCase()}` : `char:${row.charNo ?? ''}`
+}
+
+type CharacteristicField = 'referenceLocation' | 'characteristicDesignator' | 'engineeringRequirement' | 'lowerTol' | 'upperTol' | 'inspectionMethod'
+
+interface CharacteristicGroup {
+  key: string
+  charNo: number
+  referenceLocation: string | null
+  characteristicDesignator: string | null
+  engineeringRequirement: string | null
+  lowerTol: string | null
+  upperTol: string | null
+  inspectionMethod: string | null
+  rows: FAILine[]
 }
 
 const STEPS = ['Form 1 — Part Number Accountability', 'Form 2 — Product Accountability', 'Form 3 — Characteristic Accountability']
@@ -115,6 +139,57 @@ function buildFaiPdfHtml(r: FAIReport, c: Company | null): string {
       : `<table class="grid"><tbody><tr class="empty"><td colspan="${headers.length}">${e(empty)}</td></tr></tbody></table>`
   const field = (l: string, v: unknown) => `<div class="field"><div class="fl">${e(l)}</div><div class="fv">${e(v)}</div></div>`
   const sec = (t: string, body: string) => `<section class="sec"><div class="sec-head">${e(t)}</div>${body}</section>`
+
+  const charGroupMap = new Map<string, { key: string; referenceLocation: string | null; characteristicDesignator: string | null; engineeringRequirement: string | null; lowerTol: string | null; upperTol: string | null; inspectionMethod: string | null; rows: FAILine[] }>()
+  for (const ch of r.characteristics || []) {
+    const key = characteristicGroupKey(ch)
+    let group = charGroupMap.get(key)
+    if (!group) {
+      group = {
+        key,
+        referenceLocation: ch.referenceLocation,
+        characteristicDesignator: ch.characteristicDesignator,
+        engineeringRequirement: ch.engineeringRequirement,
+        lowerTol: ch.lowerTol,
+        upperTol: ch.upperTol,
+        inspectionMethod: ch.inspectionMethod,
+        rows: [],
+      }
+      charGroupMap.set(key, group)
+    }
+    group.rows.push(ch)
+  }
+  const charGroups = [...charGroupMap.values()]
+    .sort((a, b) => balloonRank(a.referenceLocation) - balloonRank(b.referenceLocation) || String(a.referenceLocation || '').localeCompare(String(b.referenceLocation || '')))
+  const pdfSerialSet = new Set<string>()
+  let pdfHasUnassigned = false
+  for (const ch of r.characteristics || []) {
+    if (ch.serialNumber) pdfSerialSet.add(ch.serialNumber)
+    else pdfHasUnassigned = true
+  }
+  const pdfSerials = [...pdfSerialSet].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  if (pdfHasUnassigned) pdfSerials.push('')
+  const pdfColumns = pdfSerials.length ? pdfSerials : ['']
+  const form3Head = `<thead><tr><th rowspan="2">Char No</th><th rowspan="2">Reference / Location</th><th rowspan="2">Designator</th><th rowspan="2">Engineering Req</th><th rowspan="2">Lower Tol</th><th rowspan="2">Upper Tol</th>${pdfColumns.map((serial) => `<th colspan="2">${e(serial || '—')}</th>`).join('')}<th rowspan="2">Method</th></tr><tr>${pdfColumns.map(() => '<th>Actual Data</th><th>Result</th>').join('')}</tr></thead>`
+  const form3Body = charGroups.map((group, index) => {
+    const cells: (string | null)[] = [
+      String(index + 1),
+      group.referenceLocation,
+      group.characteristicDesignator,
+      group.engineeringRequirement,
+      group.lowerTol,
+      group.upperTol,
+    ]
+    for (const serial of pdfColumns) {
+      const row = group.rows.find((item) => (item.serialNumber || '') === serial)
+      cells.push(row?.actualData ?? null, row?.result ?? null)
+    }
+    cells.push(group.inspectionMethod)
+    return `<tr>${cells.map((cell) => `<td>${e(cell)}</td>`).join('')}</tr>`
+  }).join('')
+  const form3Table = charGroups.length
+    ? `<table class="grid">${form3Head}<tbody>${form3Body}</tbody></table>`
+    : `<table class="grid"><tbody><tr class="empty"><td colspan="${6 + pdfColumns.length * 2 + 1}">No characteristics recorded</td></tr></tbody></table>`
 
   const sections = [
     sec(
@@ -187,19 +262,7 @@ function buildFaiPdfHtml(r: FAIReport, c: Company | null): string {
     ),
     sec(
       'FORM 3 — Characteristic Accountability',
-      tbl(
-        ['Char #', 'Location', 'Designator', 'Requirement', 'Actual', 'Result', 'Method'],
-        (r.characteristics || []).map((ch) => [
-          String(ch.charNo ?? '—'),
-          ch.referenceLocation,
-          ch.characteristicDesignator,
-          ch.engineeringRequirement,
-          ch.actualData,
-          ch.result,
-          ch.inspectionMethod,
-        ]),
-        'No characteristics recorded',
-      ),
+      form3Table,
     ),
   ].join('')
 
@@ -402,7 +465,7 @@ export default function FAIReportPage() {
     }
   }
 
-  // Load tested serials (Final + In-process) for the selected product
+  // Load final-inspection tested serials for the selected product/batch
   useEffect(() => {
     if (!openPanel || !form.productNumber || !form.batchNumber) { setTestedSerials([]); return }
     let cancelled = false
@@ -413,6 +476,46 @@ export default function FAIReportPage() {
   }, [form.productNumber, form.batchNumber, openPanel])
 
   const serialOptions = testedSerials.map((s) => ({ value: s.serialNumber, label: `${s.serialNumber} (${s.sources.join(', ')})` }))
+
+  const characteristicGroups = useMemo<CharacteristicGroup[]>(() => {
+    const map = new Map<string, CharacteristicGroup>()
+    for (const row of characteristics) {
+      const key = characteristicGroupKey(row)
+      let group = map.get(key)
+      if (!group) {
+        group = {
+          key,
+          charNo: 0,
+          referenceLocation: row.referenceLocation,
+          characteristicDesignator: row.characteristicDesignator,
+          engineeringRequirement: row.engineeringRequirement,
+          lowerTol: row.lowerTol,
+          upperTol: row.upperTol,
+          inspectionMethod: row.inspectionMethod,
+          rows: [],
+        }
+        map.set(key, group)
+      }
+      group.rows.push(row)
+    }
+    return [...map.values()]
+      .sort((a, b) => balloonRank(a.referenceLocation) - balloonRank(b.referenceLocation) || String(a.referenceLocation || '').localeCompare(String(b.referenceLocation || '')))
+      .map((group, index) => ({ ...group, charNo: index + 1 }))
+  }, [characteristics])
+
+  const serialColumns = useMemo<{ key: string; label: string }[]>(() => {
+    const serials = new Set<string>()
+    let hasUnassigned = false
+    for (const row of characteristics) {
+      if (row.serialNumber) serials.add(row.serialNumber)
+      else hasUnassigned = true
+    }
+    const columns = [...serials]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((serial) => ({ key: serial, label: serial }))
+    if (hasUnassigned) columns.push({ key: '', label: '—' })
+    return columns.length ? columns : [{ key: '', label: '—' }]
+  }, [characteristics])
 
   const batchOptions = batches
     .filter((b) => b.productNo === form.productNumber || b.productId === form.productNumber)
@@ -426,23 +529,54 @@ export default function FAIReportPage() {
   function handleSerialSelect(serial: string) {
     const entry = testedSerials.find((s) => s.serialNumber === serial)
     if (!entry) return
-    const rows: FAILine[] = entry.readings.map((r) => ({
-      charNo: serial,
+    const rows: FAILine[] = entry.readings.map((r, index) => ({
+      charNo: index + 1,
+      serialNumber: serial,
       referenceLocation: r.balloonNo,
-      characteristicDesignator: r.zone,
-      engineeringRequirement: r.characteristic,
-      upperTol: r.tolUpper,
+      characteristicDesignator: r.dimnDesc,
+      engineeringRequirement: r.basicDimn,
       lowerTol: r.tolLower,
+      upperTol: r.tolUpper,
       actualData: r.actualValue,
       result: r.result ? r.result.toLowerCase() : null,
       inspectionMethod: r.instrumentRequired,
     }))
     setCharacteristics((prev) => {
-      const existing = new Set(prev.map((c) => `${c.charNo}|${c.referenceLocation}|${c.characteristicDesignator}`))
-      const fresh = rows.filter((r) => !existing.has(`${r.charNo}|${r.referenceLocation}|${r.characteristicDesignator}`))
+      const existing = new Set(prev.map((c) => `${c.serialNumber || ''}|${characteristicGroupKey(c)}`))
+      const fresh = rows.filter((r) => !existing.has(`${r.serialNumber || ''}|${characteristicGroupKey(r)}`))
       return [...prev, ...fresh]
     })
     setForm((f) => ({ ...f, serialNumber: serial }))
+  }
+
+  function updateCharacteristicField(key: string, field: CharacteristicField, value: string) {
+    setCharacteristics((prev) => prev.map((row) => (characteristicGroupKey(row) === key ? { ...row, [field]: value || null } : row)))
+  }
+
+  function updateCharacteristicCell(key: string, serial: string, field: 'actualData' | 'result', value: string) {
+    setCharacteristics((prev) => {
+      let updated = false
+      const next = prev.map((row) => {
+        if (characteristicGroupKey(row) !== key || (row.serialNumber || '') !== serial) return row
+        updated = true
+        return { ...row, [field]: value || null }
+      })
+      if (updated) return next
+      const template = prev.find((row) => characteristicGroupKey(row) === key)
+      if (!template) return prev
+      return [...prev, { ...template, id: undefined, serialNumber: serial || null, [field]: value || null }]
+    })
+  }
+
+  function removeCharacteristicGroup(key: string) {
+    setCharacteristics((prev) => prev.filter((row) => characteristicGroupKey(row) !== key))
+  }
+
+  function addCharacteristicRow() {
+    setCharacteristics((prev) => {
+      const maxCharNo = prev.reduce((max, row) => Math.max(max, Number(row.charNo) || 0), 0)
+      return [...prev, makeCharacteristic(maxCharNo + 1)]
+    })
   }
 
   function openCreate() {
@@ -866,61 +1000,87 @@ export default function FAIReportPage() {
         {step === 2 && (
           <div className="space-y-4">
             <SectionBox title="Characteristic Accountability (Form 3)">
-              <div className="space-y-2">
-                <div className="grid grid-cols-[repeat(12,minmax(0,1fr))_28px] gap-1 text-[10px] font-semibold uppercase text-text-muted">
-                  <div className="col-span-1">Char</div>
-                  <div className="col-span-2">Reference / Location</div>
-                  <div className="col-span-1">Designator</div>
-                  <div className="col-span-2">Engineering Req</div>
-                  <div className="col-span-1">Upper Tol</div>
-                  <div className="col-span-1">Lower Tol</div>
-                  <div className="col-span-2">Actual Data</div>
-                  <div className="col-span-1">Result</div>
-                  <div className="col-span-1">Method</div>
-                  <div aria-hidden="true" />
-                </div>
-                {characteristics.map((c, i) => (
-                  <div key={i} className="grid grid-cols-[repeat(12,minmax(0,1fr))_28px] gap-1 items-center">
-                    <div className="col-span-1 text-xs text-text-muted">{c.charNo}</div>
-                    <div className="col-span-2"><Input value={c.referenceLocation || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], referenceLocation: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-1"><Input value={c.characteristicDesignator || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], characteristicDesignator: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-2"><Input value={c.engineeringRequirement || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], engineeringRequirement: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-1"><Input value={c.upperTol || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], upperTol: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-1"><Input value={c.lowerTol || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], lowerTol: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-2"><Input value={c.actualData || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], actualData: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="col-span-1">
-                      <Select options={RESULT_OPTIONS} value={c.result || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], result: e.target.value }; setCharacteristics(copy) }} disabled={isView} />
-                    </div>
-                    <div className="col-span-1"><Input value={c.inspectionMethod || ''} onChange={(e) => { const copy = [...characteristics]; copy[i] = { ...copy[i], inspectionMethod: e.target.value }; setCharacteristics(copy) }} disabled={isView} /></div>
-                    <div className="flex justify-center">
-                      {!isView && (
-                        <button
-                          type="button"
-                          onClick={() => setCharacteristics(characteristics.filter((_, idx) => idx !== i))}
-                          className="p-1 text-red-500 hover:text-red-700"
-                          title="Delete row"
-                        >
-                          <X size={14} />
-                        </button>
+              {characteristicGroups.length === 0 && isView ? (
+                <p className="text-xs text-text-muted py-6 text-center">No characteristics recorded.</p>
+              ) : (
+                <div className="overflow-x-auto border border-border rounded-lg">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-surface-muted border-b border-border">
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Char No</th>
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Reference / Location</th>
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Designator</th>
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Engineering Req</th>
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Lower Tol</th>
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Upper Tol</th>
+                        {serialColumns.map((column) => (
+                          <th key={`serial-${column.key}`} colSpan={2} className="px-2 py-2 text-center font-medium text-text-muted border-l border-border whitespace-nowrap">{column.label}</th>
+                        ))}
+                        <th rowSpan={2} className="px-2 py-2 text-left font-medium text-text-muted">Method</th>
+                        {!isView && <th rowSpan={2} aria-hidden="true" />}
+                      </tr>
+                      <tr className="bg-surface-muted border-b border-border">
+                        {serialColumns.flatMap((column) => [
+                          <th key={`actual-${column.key}`} className="px-2 py-2 text-left font-medium text-text-muted border-l border-border whitespace-nowrap">Actual Data</th>,
+                          <th key={`result-${column.key}`} className="px-2 py-2 text-left font-medium text-text-muted whitespace-nowrap">Result</th>,
+                        ])}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {characteristicGroups.map((group) => (
+                        <tr key={group.key} className="hover:bg-sidebar-hover transition-colors">
+                          <td className="px-2 py-2 text-text-muted">{group.charNo}</td>
+                          <td className="px-1 py-1.5 min-w-[140px]"><Input className="h-8 text-xs" value={group.referenceLocation || ''} onChange={(e) => updateCharacteristicField(group.key, 'referenceLocation', e.target.value)} disabled={isView} /></td>
+                          <td className="px-1 py-1.5 min-w-[150px]"><Input className="h-8 text-xs" value={group.characteristicDesignator || ''} onChange={(e) => updateCharacteristicField(group.key, 'characteristicDesignator', e.target.value)} disabled={isView} /></td>
+                          <td className="px-1 py-1.5 min-w-[130px]"><Input className="h-8 text-xs" value={group.engineeringRequirement || ''} onChange={(e) => updateCharacteristicField(group.key, 'engineeringRequirement', e.target.value)} disabled={isView} /></td>
+                          <td className="px-1 py-1.5 min-w-[90px]"><Input className="h-8 text-xs" value={group.lowerTol || ''} onChange={(e) => updateCharacteristicField(group.key, 'lowerTol', e.target.value)} disabled={isView} /></td>
+                          <td className="px-1 py-1.5 min-w-[90px]"><Input className="h-8 text-xs" value={group.upperTol || ''} onChange={(e) => updateCharacteristicField(group.key, 'upperTol', e.target.value)} disabled={isView} /></td>
+                          {serialColumns.map((column) => {
+                            const row = group.rows.find((r) => (r.serialNumber || '') === column.key)
+                            return (
+                              <Fragment key={`serial-cell-${column.key}`}>
+                                <td className="px-1 py-1.5 min-w-[120px] border-l border-border">
+                                  <Input className="h-8 text-xs" value={row?.actualData || ''} onChange={(e) => updateCharacteristicCell(group.key, column.key, 'actualData', e.target.value)} disabled={isView} />
+                                </td>
+                                <td className="px-1 py-1.5 min-w-[100px]">
+                                  <Select className="h-8 text-xs" options={RESULT_OPTIONS} value={row?.result || ''} onChange={(e) => updateCharacteristicCell(group.key, column.key, 'result', e.target.value)} disabled={isView} />
+                                </td>
+                              </Fragment>
+                            )
+                          })}
+                          <td className="px-1 py-1.5 min-w-[130px]"><Input className="h-8 text-xs" value={group.inspectionMethod || ''} onChange={(e) => updateCharacteristicField(group.key, 'inspectionMethod', e.target.value)} disabled={isView} /></td>
+                          {!isView && (
+                            <td className="px-1 py-1.5 text-center">
+                              <button type="button" onClick={() => removeCharacteristicGroup(group.key)} className="p-1 text-red-500 hover:text-red-700" title="Delete row">
+                                <X size={14} />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                      {characteristicGroups.length === 0 && (
+                        <tr>
+                          <td colSpan={7 + serialColumns.length * 2 + (isView ? 0 : 1)} className="text-center py-6 text-text-muted">No characteristics added</td>
+                        </tr>
                       )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {!isView && (
+                <div className="mt-3 flex items-center gap-3">
+                  {serialOptions.length > 0 ? (
+                    <div className="w-80">
+                      <SearchableSelect options={serialOptions} value="" onChange={handleSerialSelect} placeholder="Select final tested serial to fetch characteristics..." entity="serial" />
                     </div>
-                  </div>
-                ))}
-                {!isView && (
-                  <div className="mt-2 flex items-center gap-3">
-                    {serialOptions.length > 0 ? (
-                      <div className="w-80">
-                        <SearchableSelect options={serialOptions} value="" onChange={handleSerialSelect} placeholder="Select tested serial to fetch characteristics..." entity="serial" />
-                      </div>
-                    ) : (
-                      <span className="text-xs text-text-muted">{!form.productNumber ? 'Select a product in Form 1 to load tested serials' : !form.batchNumber ? 'Select a batch in Form 1 to load tested serials' : 'No tested serials found for this batch'}</span>
-                    )}
-                    <Button variant="secondary" onClick={() => setCharacteristics([...characteristics, makeCharacteristic(characteristics.length + 1)])} className="text-xs">
-                      + Add Row
-                    </Button>
-                  </div>
-                )}
-              </div>
+                  ) : (
+                    <span className="text-xs text-text-muted">{!form.productNumber ? 'Select a product in Form 1 to load tested serials' : !form.batchNumber ? 'Select a batch in Form 1 to load tested serials' : 'No tested serials found for this batch'}</span>
+                  )}
+                  <Button variant="secondary" onClick={addCharacteristicRow} className="text-xs">
+                    + Add Row
+                  </Button>
+                </div>
+              )}
             </SectionBox>
           </div>
         )}

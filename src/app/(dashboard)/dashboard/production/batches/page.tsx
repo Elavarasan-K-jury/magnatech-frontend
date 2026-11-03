@@ -72,7 +72,7 @@ export default function BatchesPage() {
   const { batches, fetchBatches, addBatch, updateBatch, deleteBatch, routeCards, routeCardLines, fetchRouteCards } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { workOrders, fetchWorkOrders, quotations, fetchQuotations } = useSalesStore()
-  useEffect(() => { fetchBatches(); fetchProducts(); fetchWorkOrders(); fetchQuotations(); fetchRouteCards({ limit: '500' }) }, [])
+  useEffect(() => { fetchBatches({ limit: '1000' }); fetchProducts(); fetchWorkOrders(); fetchQuotations(); fetchRouteCards({ limit: '500' }) }, [])
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -124,6 +124,20 @@ export default function BatchesPage() {
       value: w.id,
       label: `${w.workOrderBatchNumber} - ${w.partNumberName || 'No part'}${w.revision ? ` (Rev ${w.revision})` : ''}`,
     }))
+
+  const selectedWorkOrder = workOrders.find((w) => w.id === form.workOrderId)
+  const workOrderQuantity = selectedWorkOrder?.quantity != null ? Number(selectedWorkOrder.quantity) : null
+  const editBatchQuantity = editId
+    ? Number(batches.find((b) => b.id === editId)?.batchQuantity) || 0
+    : 0
+  const otherAllocatedQuantity = batches
+    .filter((b) => b.workOrderId === form.workOrderId && b.id !== editId)
+    .reduce((sum, b) => sum + (Number(b.batchQuantity) || 0), 0)
+  const allocatedQuantity = otherAllocatedQuantity + editBatchQuantity
+  const formQuantity = form.lines.reduce((sum, l) => sum + (Number(l.batchQuantity) || 0), 0)
+  const availableQuantity = workOrderQuantity != null ? workOrderQuantity - otherAllocatedQuantity : null
+  const remainingQuantity = workOrderQuantity != null ? workOrderQuantity - allocatedQuantity : null
+  const exceedsWorkOrderQuantity = availableQuantity != null && formQuantity > availableQuantity
 
   const filtered = batches.filter((b) => {
     const q = search.toLowerCase().trim()
@@ -193,6 +207,11 @@ export default function BatchesPage() {
         e[`batchQuantity-${line.key}`] = `Line ${i + 1}: Quantity cannot exceed the series range (max ${end - start + 1})`
       }
     })
+    if (availableQuantity != null && formQuantity > availableQuantity) {
+      const already = editId ? 'Other batches allocated' : 'Already allocated'
+      const left = editId ? 'available for this batch' : 'remaining'
+      e.workOrderQuantity = `Total batch quantity (${otherAllocatedQuantity + formQuantity}) cannot exceed the work order quantity (${workOrderQuantity}). ${already} ${otherAllocatedQuantity}; ${left} ${Math.max(0, availableQuantity)}.`
+    }
     return e
   }
 
@@ -302,7 +321,10 @@ export default function BatchesPage() {
   async function handleSave() {
     const e = validate()
     setErrors(e)
-    if (Object.keys(e).length > 0) return
+    if (Object.keys(e).length > 0) {
+      if (e.workOrderQuantity) toast.error(e.workOrderQuantity)
+      return
+    }
     setSaving(true)
     try {
       for (const line of form.lines) {
@@ -508,6 +530,18 @@ export default function BatchesPage() {
               </div>
               <div className="col-span-2">
                 <SearchableSelect id="bWorkOrder" label="Work Order (search & select)" entity="work order" options={workOrderOpts} placeholder="Search and select work order..." value={form.workOrderId} onChange={handleWorkOrderChange} disabled={mode === 'view'} />
+                {workOrderQuantity != null && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                    <span className="text-text-muted">Work Order Qty: <span className="text-text-primary font-semibold">{workOrderQuantity}</span></span>
+                    <span className="text-text-muted">Allocated: <span className="text-text-primary font-semibold">{allocatedQuantity}</span></span>
+                    <span className="text-text-muted">Remaining: <span className="text-text-primary font-semibold">{Math.max(0, remainingQuantity ?? 0)}</span></span>
+                  </div>
+                )}
+                {errors.workOrderQuantity ? (
+                  <p className="text-xs text-error mt-1">{errors.workOrderQuantity}</p>
+                ) : exceedsWorkOrderQuantity ? (
+                  <p className="text-xs text-error mt-1">Total batches exceed the work order quantity ({workOrderQuantity}). Reduce the batch quantity to continue.</p>
+                ) : null}
               </div>
               <Input id="bProductNo" label="Product No" value={form.productNo} disabled />
               <Input id="bProductName" label="Product Name" value={form.productName} disabled />

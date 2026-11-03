@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Search, Loader2, AlertTriangle, PackageSearch, Boxes, Factory, Database, FileDown } from 'lucide-react'
+import { Search, Loader2, AlertTriangle, PackageSearch, Boxes, Factory, Database, ReceiptText, FileDown } from 'lucide-react'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { fmtQty, resolveFileUrl } from '@/lib/utils'
@@ -183,6 +183,48 @@ export default function TraceabilityPage() {
             .join('')
         : '<tr><td colspan="13" class="empty">No log entry records found for this batch</td></tr>'
 
+      const invoices = report.salesInvoices || []
+      const invoiceHeaderRows = invoices.length
+        ? invoices
+            .map(
+              (inv) => `<tr>
+              <td><b>${esc(inv.invoiceNumber)}</b></td>
+              <td>${esc(inv.date || '—')}</td>
+              <td>${esc(inv.customerName)}</td>
+              <td>${esc(inv.poReference || '—')}</td>
+              <td>${esc(inv.workOrderBatchNumber || '—')}</td>
+              <td>${esc(inv.partNumberName || '—')}</td>
+              <td class="num">${esc(q(inv.quantity))}</td>
+              <td class="num">${esc(q(inv.totalTaxable))}</td>
+              <td class="num">${esc(q(inv.totalAmount))}</td>
+              <td>${esc(inv.status)}</td>
+            </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="10" class="empty">No sales invoice records linked to this batch</td></tr>'
+
+      const invoiceLines = invoices.flatMap((inv) => inv.lines || [])
+      const invoiceLineRows = invoiceLines.length
+        ? invoices
+            .flatMap((inv) =>
+              (inv.lines || []).map(
+                (l) => `<tr>
+              <td>${esc(inv.invoiceNumber)}</td>
+              <td class="num">${esc(l.sequenceNo)}</td>
+              <td>${esc(l.description)}</td>
+              <td>${esc(l.hsnSac || '—')}</td>
+              <td class="num">${esc(q(l.quantity))}</td>
+              <td>${esc(l.unit || '—')}</td>
+              <td class="num">${esc(q(l.unitPrice))}</td>
+              <td class="num">${esc(q(l.taxableAmount))}</td>
+              <td class="num">${esc(q(l.taxAmount))}</td>
+              <td class="num">${esc(q(l.lineTotal))}</td>
+            </tr>`
+              )
+            )
+            .join('')
+        : '<tr><td colspan="10" class="empty">No sales invoice line records linked to this batch</td></tr>'
+
       const printHtml = `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>Batch Traceability Report — ${esc(report.searchedBatch)}</title>
@@ -281,6 +323,16 @@ export default function TraceabilityPage() {
     <tbody>${logRows}</tbody>
   </table>
 
+  <div class="section-title">5. Sales Invoice <span class="cnt">${invoices.length} record${invoices.length === 1 ? '' : 's'}</span></div>
+  <table>
+    <thead><tr><th>Invoice #</th><th>Date</th><th>Customer</th><th>PO / Ref</th><th>WO / Batch</th><th>Part</th><th class="num">Qty</th><th class="num">Taxable</th><th class="num">Total</th><th>Status</th></tr></thead>
+    <tbody>${invoiceHeaderRows}</tbody>
+  </table>
+  <table>
+    <thead><tr><th>Invoice #</th><th class="num">Seq</th><th>Description</th><th>HSN/SAC</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit Price</th><th class="num">Taxable</th><th class="num">Tax</th><th class="num">Line Total</th></tr></thead>
+    <tbody>${invoiceLineRows}</tbody>
+  </table>
+
   <div class="sign">
     <div>Prepared By</div>
     <div>Quality / Verified By</div>
@@ -328,6 +380,7 @@ export default function TraceabilityPage() {
   const dropdownVisible = open && (suggLoading || suggestions.length > 0)
 
   const ident = report?.identification
+  const salesInvoices = report?.salesInvoices || []
 
   return (
     <div className="space-y-4">
@@ -668,6 +721,109 @@ export default function TraceabilityPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </SectionCard>
+
+          {/* 5. Sales invoices */}
+          <SectionCard
+            n={5}
+            title="Sales Invoice"
+            icon={ReceiptText}
+            count={salesInvoices.length}
+          >
+            {salesInvoices.length === 0 ? (
+              <p className="text-xs text-text-muted py-4 text-center">
+                No sales invoice records linked to this batch
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {salesInvoices.map((inv) => {
+                  const headerTax = (Number(inv.cgst) || 0) + (Number(inv.sgst) || 0)
+                    + (Number(inv.igst) || 0) + (Number(inv.cess) || 0)
+                  const lineTax = (inv.lines || []).reduce((s, l) => s + (Number(l.taxAmount) || 0), 0)
+                  const tax = headerTax || lineTax
+                  return (
+                    <div key={inv.id} className="rounded-lg border border-border overflow-hidden">
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 p-3 bg-surface-muted">
+                        <div>
+                          <p className="text-[11px] text-text-muted">Invoice #</p>
+                          <p className="text-sm font-bold font-mono text-text-primary mt-0.5">{inv.invoiceNumber}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Invoice Date</p>
+                          <p className="text-sm font-semibold text-text-primary mt-0.5">{inv.date || '—'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Customer</p>
+                          <p className="text-sm font-semibold text-text-primary mt-0.5">{inv.customerName}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Status</p>
+                          <p className="text-sm font-semibold text-text-primary mt-0.5 capitalize">{inv.status}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">PO / Reference</p>
+                          <p className="text-sm font-mono text-text-primary mt-0.5">{inv.poReference || '—'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Work Order / Batch</p>
+                          <p className="text-sm font-mono text-text-primary mt-0.5">{inv.workOrderBatchNumber || '—'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Part</p>
+                          <p className="text-sm font-semibold text-text-primary mt-0.5">{inv.partNumberName || '—'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-text-muted">Invoice Quantity</p>
+                          <p className="text-sm font-bold text-text-primary mt-0.5">{fmtQty(inv.quantity) || '—'}</p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-3 py-2 border-t border-border text-xs">
+                        <span className="text-text-muted">Taxable: <span className="font-semibold text-text-primary">{fmtQty(inv.totalTaxable) || '—'}</span></span>
+                        <span className="text-text-muted">Discount: <span className="font-semibold text-text-primary">{fmtQty(inv.totalDiscount) || '—'}</span></span>
+                        <span className="text-text-muted">Tax: <span className="font-semibold text-text-primary">{fmtQty(tax) || '—'}</span></span>
+                        <span className="text-text-muted">Total: <span className="font-semibold text-text-primary">{fmtQty(inv.totalAmount) || '—'}</span></span>
+                      </div>
+                      {inv.lines?.length ? (
+                        <div className="overflow-x-auto border-t border-border">
+                          <table className="w-full text-xs min-w-[820px]">
+                            <thead>
+                              <tr className="text-left text-text-muted border-b border-border">
+                                <th className="px-3 py-2">Seq</th>
+                                <th className="px-3 py-2">Description</th>
+                                <th className="px-3 py-2">HSN/SAC</th>
+                                <th className="px-3 py-2 text-right">Qty</th>
+                                <th className="px-3 py-2">Unit</th>
+                                <th className="px-3 py-2 text-right">Unit Price</th>
+                                <th className="px-3 py-2 text-right">Taxable</th>
+                                <th className="px-3 py-2 text-right">Tax</th>
+                                <th className="px-3 py-2 text-right">Line Total</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {inv.lines.map((l) => (
+                                <tr key={`${inv.id}-${l.sequenceNo}`} className="border-b border-border/50 hover:bg-sidebar-hover/50">
+                                  <td className="px-3 py-2 text-text-primary">{l.sequenceNo}</td>
+                                  <td className="px-3 py-2 text-text-primary">{l.description}</td>
+                                  <td className="px-3 py-2 font-mono text-text-muted">{l.hsnSac || '—'}</td>
+                                  <td className="px-3 py-2 text-right font-medium text-text-primary">{fmtQty(l.quantity)}</td>
+                                  <td className="px-3 py-2 text-text-muted">{l.unit || '—'}</td>
+                                  <td className="px-3 py-2 text-right text-text-primary">{fmtQty(l.unitPrice)}</td>
+                                  <td className="px-3 py-2 text-right text-text-primary">{fmtQty(l.taxableAmount)}</td>
+                                  <td className="px-3 py-2 text-right text-text-primary">{fmtQty(l.taxAmount)}</td>
+                                  <td className="px-3 py-2 text-right font-semibold text-text-primary">{fmtQty(l.lineTotal)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="px-3 py-3 text-xs text-text-muted border-t border-border">No invoice line items recorded.</p>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </SectionCard>
