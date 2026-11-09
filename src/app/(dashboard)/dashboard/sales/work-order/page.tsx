@@ -273,24 +273,42 @@ export default function WorkOrderPage() {
     setVal('revision', revision)
   }
 
-  function beginSetup() {
+  async function loadSetupBomRows(productId: string, productNo: string, productPartNo: string) {
+    if (productId) {
+      const res = await api.getBoms({ productPartId: productId, limit: '500' })
+      const rows = (res.data || []).filter((row) => row.componentPartNo)
+      if (rows.length) return rows
+    }
+    const candidates = [...new Set([productNo, productPartNo].map((value) => value.trim()).filter(Boolean))]
+    for (const candidate of candidates) {
+      const res = await api.getBoms({ productPartNo: candidate, limit: '500' })
+      const rows = (res.data || []).filter((row) => row.componentPartNo)
+      if (rows.length) return rows
+    }
+    return []
+  }
+
+  async function beginSetup() {
     if (!createdWo) return
     setSetupError('')
     setSetupStage('form')
+    const productId = setupProduct?.id || createdWo.productId || ''
     const productNo = setupProduct?.productNo || createdWo.productId || ''
-    if (!productNo) {
+    const productPartNo = createdWo.partNumberName || ''
+    if (!productId && !productNo && !productPartNo) {
       setSetupBomRows([])
       return
     }
     setSetupBomRows([])
     setSetupBomLoading(true)
-    api.getBoms({ productPartNo: productNo, limit: '500' })
-      .then((res) => setSetupBomRows((res.data || []).filter((row) => row.componentPartNo)))
-      .catch((err) => {
-        setSetupBomRows([])
-        toast.error(getErrorMessage(err, 'Failed to load BOM for production setup'))
-      })
-      .finally(() => setSetupBomLoading(false))
+    try {
+      setSetupBomRows(await loadSetupBomRows(productId, productNo, productPartNo))
+    } catch (err) {
+      setSetupBomRows([])
+      toast.error(getErrorMessage(err, 'Failed to load BOM for production setup'))
+    } finally {
+      setSetupBomLoading(false)
+    }
   }
 
   function resetSetup() {
