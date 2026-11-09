@@ -54,6 +54,12 @@ export default function LoginPage() {
       const result = mode === 'password'
         ? await login(form.email, form.password)
         : await otpLogin(form.email, form.otp)
+      if ('changeToken' in result) {
+        sessionStorage.setItem('passwordChangeToken', result.changeToken)
+        sessionStorage.setItem('passwordChangeEmail', result.user.email || form.email)
+        router.push('/change-password')
+        return
+      }
       setAuth(result)
       router.push('/dashboard')
     } catch (err: unknown) {

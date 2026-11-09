@@ -12,21 +12,39 @@ import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
+import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { Eye, Plus, Pencil, Trash2, Repeat2 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { toast } from '@/components/ui/Toast'
-import { inDateRange } from '@/lib/utils'
+import { fmtQty, inDateRange } from '@/lib/utils'
+import * as api from '@/lib/api'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { WorkOrder } from '@/types'
+import type { BOM, MaterialRequirement, RouteCardLine, WorkOrder } from '@/types'
 
 interface FormData {
   customerOrderId: string; customerOrderNumber: string; productId: string; date: string; workOrderBatchNumber: string
   workOrderDate: string; partNumberName: string; revision: string; quantity: number | null; deliveryDate: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
+
+interface SetupBatchRow {
+  key: string
+  batchNumber: string
+  batchQuantity: string
+  seriesPrefix: string
+  seriesStart: string
+  seriesEnd: string
+  heatCode: string
+  committedDate: string
+  routeCardNo: string
+}
+
+type SetupStage = 'prompt' | 'form' | null
+
+const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 const emptyForm: FormData = {
   customerOrderId: '', customerOrderNumber: '', productId: '', date: '', workOrderBatchNumber: '',
@@ -38,11 +56,38 @@ function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function makeSetupBatch(wo: WorkOrder, index: number, batchQuantity = ''): SetupBatchRow {
+  const suffix = String(index).padStart(2, '0')
+  return {
+    key: genKey(),
+    batchNumber: `${wo.workOrderBatchNumber}-B${suffix}`,
+    batchQuantity,
+    seriesPrefix: '',
+    seriesStart: '',
+    seriesEnd: '',
+    heatCode: '',
+    committedDate: wo.deliveryDate || '',
+    routeCardNo: `RC-${wo.workOrderBatchNumber}-${suffix}`,
+  }
+}
+
+function getErrorMessage(err: unknown, fallback: string) {
+  const body = err as { response?: { data?: { message?: string } }; message?: string } | undefined
+  return body?.response?.data?.message || body?.message || fallback
+}
+
 export default function WorkOrderPage() {
   const can = useAuthStore((s) => s.can)
   const { workOrders, addWorkOrder, updateWorkOrder, deleteWorkOrder, customerOrders, fetchCustomerOrders, fetchWorkOrders } = useSalesStore()
-  const { products, fetchProducts } = useEngineeringStore()
-  useEffect(() => { fetchCustomerOrders(); fetchWorkOrders(); fetchProducts() }, [])
+  const { addBatch, addRouteCard } = useProductionStore()
+  const {
+    products, fetchProducts, processDetails, fetchProcessDetails,
+    processMachineMappings, fetchProcessMachineMappings,
+  } = useEngineeringStore()
+  useEffect(() => {
+    fetchCustomerOrders(); fetchWorkOrders(); fetchProducts()
+    fetchProcessDetails(); fetchProcessMachineMappings()
+  }, [])
   const [search, setSearch] = useState('')
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
@@ -55,6 +100,13 @@ export default function WorkOrderPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
   const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
+  const [createdWo, setCreatedWo] = useState<WorkOrder | null>(null)
+  const [setupStage, setSetupStage] = useState<SetupStage>(null)
+  const [setupBatches, setSetupBatches] = useState<SetupBatchRow[]>([])
+  const [setupBomRows, setSetupBomRows] = useState<BOM[]>([])
+  const [setupBomLoading, setSetupBomLoading] = useState(false)
+  const [setupSaving, setSetupSaving] = useState(false)
+  const [setupError, setSetupError] = useState('')
 
   const revisionsByProduct = useMemo(() => {
     const map = new Map<string, { revision: string; status: string; approvalStatus: string }[]>()
@@ -94,6 +146,66 @@ export default function WorkOrderPage() {
     const ownQty = editId ? workOrders.find((w) => w.id === editId)?.quantity || 0 : 0
     return splitInfo.pending + ownQty
   }, [splitInfo, editId, workOrders])
+
+  const setupProduct = useMemo(() => {
+    if (!createdWo) return null
+    const raw = String(createdWo.productId || '').trim()
+    const partNo = String(createdWo.partNumberName || '').split(' - ')[0].trim()
+    return products.find((p) => p.id === raw || p.productNo === raw || (partNo && p.productNo === partNo)) || null
+  }, [createdWo, products])
+
+  const setupProcesses = useMemo(() => {
+    if (!createdWo) return []
+    const productId = setupProduct?.id || ''
+    const productNo = setupProduct?.productNo || createdWo.productId || ''
+    return processDetails
+      .filter((p) =>
+        (productId && p.productId === productId) ||
+        (productNo && (p.productId === productNo || p.productNumber === productNo))
+      )
+      .slice()
+      .sort((a, b) => {
+        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+        return sa !== sb ? sa - sb : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      })
+  }, [createdWo, setupProduct, processDetails])
+
+  const setupRouteLines = useMemo<Omit<RouteCardLine, 'id' | 'routeCardId'>[]>(() => {
+    const productId = setupProduct?.id || ''
+    const productNo = setupProduct?.productNo || createdWo?.productId || ''
+    return setupProcesses.map((process, index) => {
+      const mapping = processMachineMappings.find((m) => {
+        if (m.processDetailId === process.id) return true
+        if (m.operationDetail !== process.operationDetail) return false
+        return (productId && m.productId === productId) || (productNo && m.productId === productNo)
+      })
+      return {
+        sequenceNo: index + 1,
+        operationDetail: process.operationDetail,
+        description: process.description || null,
+        fixtureUsed: process.fixtureUsed || null,
+        fixtureIds: process.fixtureIds || null,
+        toolList: process.toolList || null,
+        toolIds: process.toolIds || null,
+        machineAssigned: mapping?.machineName || process.machine || null,
+        alternateMachines: null,
+        setupTime: process.setupTime || null,
+        machineTime: process.machineTime || null,
+        ncProgram: process.ncProgram || null,
+        operationImages: process.operationImages || null,
+        status: 'Pending',
+        acceptedQty: null,
+        rejectedQty: null,
+        rejectionRemarks: null,
+        nonConformingQty: null,
+        nonConformingRemarks: null,
+        isFinalInspection: process.isFinalInspection === true,
+      }
+    })
+  }, [createdWo, setupProduct, setupProcesses, processMachineMappings])
+
+
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -161,14 +273,50 @@ export default function WorkOrderPage() {
     setVal('revision', revision)
   }
 
+  function beginSetup() {
+    if (!createdWo) return
+    setSetupError('')
+    setSetupStage('form')
+    const productNo = setupProduct?.productNo || createdWo.productId || ''
+    if (!productNo) {
+      setSetupBomRows([])
+      return
+    }
+    setSetupBomRows([])
+    setSetupBomLoading(true)
+    api.getBoms({ productPartNo: productNo, limit: '500' })
+      .then((res) => setSetupBomRows((res.data || []).filter((row) => row.componentPartNo)))
+      .catch((err) => {
+        setSetupBomRows([])
+        toast.error(getErrorMessage(err, 'Failed to load BOM for production setup'))
+      })
+      .finally(() => setSetupBomLoading(false))
+  }
+
+  function resetSetup() {
+    setCreatedWo(null)
+    setSetupStage(null)
+    setSetupBatches([])
+    setSetupBomRows([])
+    setSetupError('')
+  }
+
+  function closePanel() {
+    setShowForm(false)
+    resetSetup()
+  }
+
   function openCreate() {
+    resetSetup()
     setForm({ ...emptyForm, date: todayStr(), workOrderDate: todayStr() })
     setErrors({})
     setEditId(null)
+    setMode('create')
     setShowForm(true)
   }
 
   function openEdit(item: WorkOrder) {
+    resetSetup()
     setForm({
       customerOrderId: item.customerOrderId, customerOrderNumber: item.customerOrderNumber || '',
       productId: item.productId || '',
@@ -184,6 +332,7 @@ export default function WorkOrderPage() {
 
 
 function openView(item: WorkOrder) {
+    resetSetup()
     setForm({
       customerOrderId: item.customerOrderId, customerOrderNumber: item.customerOrderNumber || '',
       productId: item.productId || '',
@@ -206,15 +355,146 @@ function openView(item: WorkOrder) {
     try {
       if (editId) {
         await updateWorkOrder(editId, form)
+        toast.success('Work order updated')
+        closePanel()
       } else {
-        await addWorkOrder(form)
+        const created = await addWorkOrder(form)
+        toast.success('Work order created')
+        setCreatedWo(created)
+        setSetupBatches([makeSetupBatch(created, 1, created.quantity != null ? String(created.quantity) : '')])
+        setSetupError('')
+        setSetupStage('prompt')
       }
-      toast.success(editId ? 'Work order updated' : 'Work order created')
-      setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save work order')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to save work order'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  function addSetupBatch() {
+    if (!createdWo) return
+    const allocated = setupBatches.reduce((sum, row) => sum + (Number(row.batchQuantity) || 0), 0)
+    const remaining = Math.max(0, Number(createdWo.quantity || 0) - allocated)
+    setSetupBatches((prev) => [
+      ...prev,
+      makeSetupBatch(createdWo, prev.length + 1, remaining > 0 ? String(remaining) : ''),
+    ])
+    setSetupError('')
+  }
+
+  function updateSetupBatch(key: string, field: keyof SetupBatchRow, value: string) {
+    setSetupBatches((prev) => prev.map((row) => row.key === key ? { ...row, [field]: value } : row))
+    setSetupError('')
+  }
+
+  function removeSetupBatch(key: string) {
+    setSetupBatches((prev) => prev.filter((row) => row.key !== key))
+    setSetupError('')
+  }
+
+  function validateSetup(): string {
+    if (!createdWo) return 'Create the work order first'
+    if (setupBatches.length === 0) return 'Add at least one batch'
+    if (!setupBomRows.length) return 'No BOM components found for this product. Add a BOM before creating production setup.'
+    const batchNumbers = new Set<string>()
+    const routeCardNumbers = new Set<string>()
+    let totalQty = 0
+    for (const [index, row] of setupBatches.entries()) {
+      const name = row.batchNumber.trim()
+      const routeCardNo = row.routeCardNo.trim()
+      const qty = Number(row.batchQuantity)
+      if (!name) return `Batch ${index + 1}: Batch Number is required`
+      if (!(qty > 0)) return `Batch ${index + 1}: Batch Quantity must be greater than 0`
+      if (!routeCardNo) return `Batch ${index + 1}: Route Card No is required`
+      const batchKey = name.toLowerCase()
+      const routeKey = routeCardNo.toLowerCase()
+      if (batchNumbers.has(batchKey)) return `Duplicate batch number: ${name}`
+      if (routeCardNumbers.has(routeKey)) return `Duplicate route card number: ${routeCardNo}`
+      batchNumbers.add(batchKey)
+      routeCardNumbers.add(routeKey)
+      totalQty += qty
+    }
+    if (createdWo.quantity != null && totalQty > Number(createdWo.quantity)) {
+      return `Total batch quantity (${fmtQty(totalQty)}) cannot exceed work order quantity (${fmtQty(Number(createdWo.quantity))})`
+    }
+    return ''
+  }
+
+  async function handleCreateSetup() {
+    if (!createdWo || setupSaving) return
+    const message = validateSetup()
+    if (message) {
+      setSetupError(message)
+      toast.error(message)
+      return
+    }
+    setSetupSaving(true)
+    setSetupError('')
+    try {
+      const productId = setupProduct?.id || createdWo.productId || ''
+      const productNo = setupProduct?.productNo || createdWo.productId || ''
+      const productName = setupProduct?.name || createdWo.partNumberName || ''
+      let createdCount = 0
+      for (const row of setupBatches) {
+        const batchQty = Number(row.batchQuantity)
+        const batch = await addBatch({
+          workOrderId: createdWo.id,
+          productId,
+          productNo: productNo || null,
+          productName: productName || null,
+          batchNumber: row.batchNumber.trim(),
+          seriesPrefix: row.seriesPrefix.trim() || null,
+          seriesStart: row.seriesStart.trim() || null,
+          seriesEnd: row.seriesEnd.trim() || null,
+          challanNumber: null,
+          challanQuantity: null,
+          batchQuantity: row.batchQuantity,
+          heatCode: row.heatCode.trim() || null,
+          committedDate: row.committedDate || null,
+          processId: null,
+          processName: null,
+          revision: createdWo.revision || null,
+        })
+        await addRouteCard({
+          header: {
+            routeCardNo: row.routeCardNo.trim(),
+            workOrderId: createdWo.id,
+            batchId: batch.id,
+            productId: productId || null,
+            workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
+            partNumberName: createdWo.partNumberName || null,
+            revision: createdWo.revision || null,
+            dateCreated: createdWo.workOrderDate || todayStr(),
+            totalOperations: setupRouteLines.length,
+            status: 'Pending',
+          },
+          lines: setupRouteLines,
+        })
+        const mrRows: Partial<MaterialRequirement>[] = setupBomRows.map((bom) => ({
+          workOrderId: createdWo.id,
+          workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
+          batchNumber: batch.batchNumber,
+          workOrderDate: createdWo.workOrderDate || todayStr(),
+          productPartNo: productNo || null,
+          productPartName: productName || null,
+          componentPartNo: bom.componentPartNo || '',
+          componentPartName: bom.componentPartName || null,
+          unit: bom.unit || null,
+          quantityRequired: Number(bom.quantityRequired) || 0,
+          quantityTotal: (Number(bom.quantityRequired) || 0) * batchQty,
+          issuedQuantity: 0,
+          status: 'Open',
+        }))
+        await api.createMaterialRequirements(mrRows)
+        createdCount += 1
+      }
+      toast.success(`Work order setup created for ${createdCount} batch${createdCount !== 1 ? 'es' : ''}`)
+      closePanel()
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to create production setup'))
+    } finally {
+      setSetupSaving(false)
     }
   }
 
@@ -320,15 +600,30 @@ function openView(item: WorkOrder) {
 
       <SlidePanel mode={mode}
         open={showForm}
-        onClose={() => setShowForm(false)}
+        onClose={closePanel}
         title={editId ? 'Edit Work Order' : 'Add Work Order'}
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
+            {setupStage === 'prompt' ? (
+              <>
+                <Button variant="secondary" onClick={closePanel}>No, Close</Button>
+                <Button onClick={beginSetup}>Yes, Continue</Button>
+              </>
+            ) : setupStage === 'form' ? (
+              <>
+                <Button variant="secondary" onClick={closePanel} disabled={setupSaving}>Skip</Button>
+                <Button onClick={handleCreateSetup} loading={setupSaving}>Create Setup</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={closePanel}>Cancel</Button>
+                {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
+              </>
+            )}
           </div>
         }
       >
+        {!createdWo && (
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <div className="col-span-2">
             <SearchableSelect
@@ -359,6 +654,100 @@ function openView(item: WorkOrder) {
           <Input id="woQty" label="Quantity" type="number" placeholder={maxQuantity != null ? `Max ${maxQuantity}` : 'e.g. 100'} value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantity} />
           <Input id="woDeliveryDate" label="Delivery Date" type="date" value={form.deliveryDate} onChange={(e) => setVal('deliveryDate', e.target.value)} />
         </div>
+        )}
+
+        {createdWo && (
+          <div className="col-span-2 mt-4 rounded-lg border border-success/30 bg-success/5 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-success">Work order created</p>
+                <p className="text-sm font-bold text-text-primary mt-0.5">{createdWo.workOrderBatchNumber}</p>
+                <p className="text-xs text-text-muted mt-0.5">{createdWo.partNumberName || 'No product'}{createdWo.revision ? ` · Rev ${createdWo.revision}` : ''}</p>
+              </div>
+              <div className="text-right text-xs text-text-muted">
+                <p>Quantity: <span className="font-semibold text-text-primary">{createdWo.quantity != null ? fmtQty(Number(createdWo.quantity)) : '-'}</span></p>
+                <p>WO Date: <span className="font-medium text-text-primary">{createdWo.workOrderDate || '-'}</span></p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {setupStage === 'prompt' && (
+          <div className="col-span-2 mt-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
+            <h3 className="text-sm font-semibold text-text-primary">Create production setup now?</h3>
+            <p className="text-xs text-text-muted mt-1">
+              You can add multiple production batches below. Each batch will get one route card with operations auto-filled from the product process,
+              and one material requisition generated from the BOM and batch quantity.
+            </p>
+          </div>
+        )}
+
+        {setupStage === 'form' && createdWo && (
+          <div className="col-span-2 mt-4 space-y-4 rounded-lg border border-border p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">Production Setup</h3>
+                <p className="text-xs text-text-muted mt-0.5">One route card and one material requisition will be created for each batch.</p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={addSetupBatch}>
+                <Plus className="w-3.5 h-3.5 mr-1" />Add Batch
+              </Button>
+            </div>
+
+            {setupError && <p className="rounded-md bg-error/10 px-3 py-2 text-xs font-medium text-error">{setupError}</p>}
+            {!setupBomLoading && setupBomRows.length === 0 && (
+              <p className="rounded-md bg-error/10 px-3 py-2 text-xs font-medium text-error">
+                No BOM components found for this product. Add a BOM before creating the material requisition.
+              </p>
+            )}
+            {!setupBomLoading && setupProcesses.length === 0 && (
+              <p className="rounded-md bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+                No process operations found for this product. The route card will be created without operations.
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {setupBatches.map((row, index) => {
+                const qty = Number(row.batchQuantity) || 0
+                return (
+                  <div key={row.key} className="rounded-lg border border-border bg-surface-muted/40 p-3 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-text-primary">Batch #{index + 1}</p>
+                      {setupBatches.length > 1 && (
+                        <button onClick={() => removeSetupBatch(row.key)} className="p-1 text-text-muted hover:text-error rounded" title="Remove batch">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                      <Input id={`setup-batch-no-${row.key}`} label="Batch Number *" value={row.batchNumber} onChange={(e) => updateSetupBatch(row.key, 'batchNumber', e.target.value)} />
+                      <Input id={`setup-batch-qty-${row.key}`} label="Batch Quantity *" type="number" min="0" step="any" value={row.batchQuantity} onChange={(e) => updateSetupBatch(row.key, 'batchQuantity', e.target.value)} />
+                      <Input id={`setup-route-no-${row.key}`} label="Route Card No *" value={row.routeCardNo} onChange={(e) => updateSetupBatch(row.key, 'routeCardNo', e.target.value)} />
+                      <Input id={`setup-series-prefix-${row.key}`} label="Series Prefix" placeholder="e.g. SN" value={row.seriesPrefix} onChange={(e) => updateSetupBatch(row.key, 'seriesPrefix', e.target.value)} />
+                      <Input id={`setup-series-start-${row.key}`} label="Series Start" value={row.seriesStart} onChange={(e) => updateSetupBatch(row.key, 'seriesStart', e.target.value)} />
+                      <Input id={`setup-series-end-${row.key}`} label="Series End" value={row.seriesEnd} onChange={(e) => updateSetupBatch(row.key, 'seriesEnd', e.target.value)} />
+                      <Input id={`setup-heat-${row.key}`} label="Heat Code" value={row.heatCode} onChange={(e) => updateSetupBatch(row.key, 'heatCode', e.target.value)} />
+                      <Input id={`setup-committed-${row.key}`} label="Committed Date" type="date" value={row.committedDate} onChange={(e) => updateSetupBatch(row.key, 'committedDate', e.target.value)} />
+                    </div>
+                    <div className="rounded-md border border-border bg-background px-3 py-2 text-[11px] text-text-muted space-y-1">
+                      <p>
+                        <span className="font-semibold text-text-primary">Route card:</span>{' '}
+                        {setupRouteLines.length} operation{setupRouteLines.length !== 1 ? 's' : ''} will be auto-added from the product process.
+                      </p>
+                      <p>
+                        <span className="font-semibold text-text-primary">Material requisition:</span>{' '}
+                        {setupBomLoading ? 'Loading BOM...' : setupBomRows.length > 0
+                          ? setupBomRows.map((bom) => `${bom.componentPartNo}: ${fmtQty((Number(bom.quantityRequired) || 0) * qty)}${bom.unit ? ` ${bom.unit}` : ''}`).join(' · ')
+                          : 'No BOM components found'}
+                        <span className="block mt-1">MR number will be generated automatically.</span>
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </SlidePanel>
 
       <DeleteConfirmModal

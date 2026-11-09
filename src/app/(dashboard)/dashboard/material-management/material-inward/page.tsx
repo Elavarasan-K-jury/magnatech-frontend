@@ -28,6 +28,7 @@ interface LineRow {
   rejected: string
   pending: string
   quantityReceived: string
+  unit: string
   requiredDate: string
   make: string
   manufacturer: string
@@ -47,7 +48,7 @@ type Errors = Partial<Record<'supplierId' | 'orderNumber' | 'lines', string>>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
-const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; requiredDate: string | null; received?: number; rejected?: number; pending?: number; make?: string | null; manufacturer?: string | null; heatCode?: string | null }, qtyReceived = ''): LineRow => ({
+const toLineRow = (l: { id: string; partNumber: string; description: string | null; revision: string | null; quantity: number; unit?: string | null; requiredDate: string | null; received?: number; rejected?: number; pending?: number; make?: string | null; manufacturer?: string | null; heatCode?: string | null }, qtyReceived = ''): LineRow => ({
   key: genKey(),
   purchaseOrderLineId: l.id,
   partNumber: l.partNumber,
@@ -58,6 +59,7 @@ const toLineRow = (l: { id: string; partNumber: string; description: string | nu
   rejected: fmtQty(l.rejected),
   pending: fmtQty(l.pending),
   quantityReceived: qtyReceived,
+  unit: l.unit || '',
   requiredDate: l.requiredDate || '',
   make: l.make || '',
   manufacturer: l.manufacturer || '',
@@ -84,6 +86,7 @@ interface TableLine {
   revision: string | null
   quantityOrdered: number | null
   quantityReceived: number | null
+  unit?: string | null
   quantityRejected?: number | null
   make?: string | null
   manufacturer?: string | null
@@ -174,6 +177,7 @@ export default function MaterialInwardPage() {
 
   function groupTotals(g: (typeof tableRows)[number]) {
     const seen = new Set<string>()
+    const units = new Set<string>()
     let ordered = 0
     let received = 0
     let rejected = 0
@@ -182,6 +186,7 @@ export default function MaterialInwardPage() {
         const en = enrichLine(l, { createdAt: r.createdAt })
         received += en.current
         rejected += Number(l.quantityRejected) || 0
+        if (l.unit) units.add(l.unit)
         const poLine = l.purchaseOrderLineId ? purchaseOrderLines.find((x) => x.id === l.purchaseOrderLineId) : undefined
         const key = l.purchaseOrderLineId || `${l.partNumber}-${l.quantityOrdered}`
         if (!seen.has(key)) {
@@ -190,7 +195,13 @@ export default function MaterialInwardPage() {
         }
       }
     }
-    return { ordered, received, rejected, pending: Math.max(0, ordered - received + rejected) }
+    return { ordered, received, rejected, pending: Math.max(0, ordered - received + rejected), units: [...units] }
+  }
+
+  function unitSuffix(units: string[]) {
+    if (units.length === 1) return ` ${units[0]}`
+    if (units.length > 1) return ' (mixed units)'
+    return ''
   }
 
   function toggleGroup(key: string) {
@@ -251,6 +262,7 @@ export default function MaterialInwardPage() {
         rejected: fmtQty((l as { quantityRejected?: number | null }).quantityRejected),
         pending: fmtQty(l.pending),
         quantityReceived: l.quantityReceived != null ? String(l.quantityReceived) : '',
+        unit: (l as { unit?: string | null }).unit || '',
         requiredDate: l.requiredDate || '',
         make: (l as any).make || '',
         manufacturer: (l as any).manufacturer || '',
@@ -331,6 +343,7 @@ export default function MaterialInwardPage() {
         partNumber: l.partNumber, description: l.description, revision: l.revision,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : null,
         quantityReceived: l.quantityReceived ? parseFloat(l.quantityReceived) : null,
+        unit: l.unit || null,
         heatCode: l.heatCode || null,
       })),
     })
@@ -347,6 +360,7 @@ export default function MaterialInwardPage() {
         partNumber: l.partNumber, description: l.description, revision: l.revision,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : null,
         quantityReceived: l.quantityReceived ? parseFloat(l.quantityReceived) : null,
+        unit: l.unit || null,
         heatCode: l.heatCode || null,
       })),
     }
@@ -367,6 +381,7 @@ export default function MaterialInwardPage() {
         <td>${(en.l as any).manufacturer || '-'}</td>
         <td>${(en.l as any).heatCode || '-'}</td>
         <td>${en.l.revision || '-'}</td>
+        <td>${en.l.unit || '-'}</td>
         <td style="text-align:right">${fmtQty(en.ordered)}</td>
         <td style="text-align:right">${fmtQty(en.already)}${dates}</td>
         <td style="text-align:right">${fmtQty(en.current)}</td>
@@ -405,7 +420,7 @@ export default function MaterialInwardPage() {
     <div><b>Status:</b> ${r.status || 'open'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Heat Code</th><th>Revision</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Rejected</th><th style="text-align:right">Pending</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Make</th><th>Manufacturer</th><th>Heat Code</th><th>Revision</th><th>Unit</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Already Received</th><th style="text-align:right">Qty Received</th><th style="text-align:right">Rejected</th><th style="text-align:right">Pending</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -438,6 +453,7 @@ export default function MaterialInwardPage() {
         revision: l.revision || undefined,
         quantityOrdered: l.quantityOrdered ? parseFloat(l.quantityOrdered) : undefined,
         quantityReceived: parseFloat(l.quantityReceived),
+        unit: l.unit || undefined,
         requiredDate: l.requiredDate || null,
         heatCode: l.heatCode?.trim() || undefined,
       })),
@@ -560,10 +576,10 @@ export default function MaterialInwardPage() {
                           <td className="px-3 py-2 text-text-primary font-medium">{g.supplierName}</td>
                           <td className="px-3 py-2 text-text-primary font-medium">{g.orderNumber}</td>
                           <td className="px-3 py-2 text-text-muted">{g.records.map((r) => r.dcReference).filter(Boolean).join(', ') || '-'}</td>
-                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.ordered)}</td>
-                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.received)}</td>
-                          <td className={`px-3 py-2 ${totals.rejected > 0 ? 'text-error font-medium' : 'text-text-muted'}`}>{fmtQty(totals.rejected)}</td>
-                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.pending)}</td>
+                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.ordered)}{unitSuffix(totals.units)}</td>
+                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.received)}{unitSuffix(totals.units)}</td>
+                          <td className={`px-3 py-2 ${totals.rejected > 0 ? 'text-error font-medium' : 'text-text-muted'}`}>{fmtQty(totals.rejected)}{unitSuffix(totals.units)}</td>
+                          <td className="px-3 py-2 text-text-muted">{fmtQty(totals.pending)}{unitSuffix(totals.units)}</td>
                           <td className="px-3 py-2 text-text-muted">{g.records.length}</td>
                         </tr>
                         {open && (
@@ -599,20 +615,20 @@ export default function MaterialInwardPage() {
                                           <td className="px-3 py-2 text-text-muted">{(l as any).manufacturer || '-'}</td>
                                           <td className="px-3 py-2 text-text-primary">{(l as { heatCode?: string | null }).heatCode || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">
-                                            {fmtQty(en.already)}
+                                            {fmtQty(en.already)}{l.unit ? ` ${l.unit}` : ''}
                                             {en.alreadyDates.length > 0 && (
                                               <span className="block text-[10px] text-text-muted/70">({en.alreadyDates.map(fmtDate).join(', ')})</span>
                                             )}
                                           </td>
-                                          <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(en.current)}</td>
-                                          <td className="px-3 py-2 text-text-muted">{fmtQty(en.pending)}</td>
+                                          <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(en.current)}{l.unit ? ` ${l.unit}` : ''}</td>
+                                          <td className="px-3 py-2 text-text-muted">{fmtQty(en.pending)}{l.unit ? ` ${l.unit}` : ''}</td>
                                           <td className="px-3 py-2">
                                             {statusBadge((l as { inspectionStatus?: string | null }).inspectionStatus)}
                                             {((l as { quantityAccepted?: number | null }).quantityAccepted != null) && (
-                                              <span className="block text-[10px] text-text-muted/70 mt-0.5">Accepted {fmtQty((l as { quantityAccepted?: number | null }).quantityAccepted)}</span>
+                                              <span className="block text-[10px] text-text-muted/70 mt-0.5">Accepted {fmtQty((l as { quantityAccepted?: number | null }).quantityAccepted)}{l.unit ? ` ${l.unit}` : ''}</span>
                                             )}
                                             {(l.quantityRejected ?? 0) > 0 && (
-                                              <span className="block text-[10px] text-error mt-0.5">Rejected {fmtQty(l.quantityRejected)}</span>
+                                              <span className="block text-[10px] text-error mt-0.5">Rejected {fmtQty(l.quantityRejected)}{l.unit ? ` ${l.unit}` : ''}</span>
                                             )}
                                           </td>
                                           <td className="px-3 py-2 text-right">
@@ -746,10 +762,10 @@ export default function MaterialInwardPage() {
                       <Input id={`in-rev-${line.key}`} label="Revision" value={line.revision} readOnly />
                       <Input id={`in-make-${line.key}`} label="Make (from PO)" value={line.make || '-'} readOnly />
                       <Input id={`in-mfr-${line.key}`} label="Manufacturer (from PO)" value={line.manufacturer || '-'} readOnly />
-                      <Input id={`in-qtyord-${line.key}`} label="Ordered Qty" value={line.quantityOrdered} readOnly />
-                      <Input id={`in-recv-${line.key}`} label="Already Received" value={line.received} readOnly />
-                      <Input id={`in-rej-${line.key}`} label="Rejected (to re-supply)" value={line.rejected} readOnly />
-                      <Input id={`in-pending-${line.key}`} label="Pending Qty" value={line.pending} readOnly />
+                      <Input id={`in-qtyord-${line.key}`} label={`Ordered Qty${line.unit ? ` (${line.unit})` : ''}`} value={line.quantityOrdered} readOnly />
+                      <Input id={`in-recv-${line.key}`} label={`Already Received${line.unit ? ` (${line.unit})` : ''}`} value={line.received} readOnly />
+                      <Input id={`in-rej-${line.key}`} label={`Rejected (to re-supply)${line.unit ? ` (${line.unit})` : ''}`} value={line.rejected} readOnly />
+                      <Input id={`in-pending-${line.key}`} label={`Pending Qty${line.unit ? ` (${line.unit})` : ''}`} value={line.pending} readOnly />
                       <Input
                         id={`in-heat-${line.key}`}
                         label="Heat Code"
@@ -761,8 +777,9 @@ export default function MaterialInwardPage() {
                       <div>
                         <Input
                           id={`in-qtyrecv-${line.key}`}
-                          label="Current Receiving *"
+                          label={`Current Receiving *${line.unit ? ` (${line.unit})` : ''}`}
                           type="number"
+                          step="0.0001"
                           min="0"
                           placeholder="e.g. 40"
                           value={line.quantityReceived}
@@ -770,7 +787,7 @@ export default function MaterialInwardPage() {
                           disabled={mode === 'view'}
                         />
                         {line.pending && parseFloat(line.pending) > 0 && (
-                          <p className="text-[10px] text-text-muted mt-1">Max {fmtQty(line.pending)} can be received now</p>
+                          <p className="text-[10px] text-text-muted mt-1">Max {fmtQty(line.pending)}{line.unit ? ` ${line.unit}` : ''} can be received now</p>
                         )}
                       </div>
                     </div>
@@ -805,6 +822,7 @@ export default function MaterialInwardPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Qty Ordered</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Already Received</th>
@@ -820,6 +838,7 @@ export default function MaterialInwardPage() {
                         <td className="px-3 py-2 text-text-primary">{l.partNumber || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{l.description || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{l.revision || '-'}</td>
+                        <td className="px-3 py-2 text-text-muted">{l.unit || '-'}</td>
                         <td className="px-3 py-2 text-text-primary">{l.heatCode || '-'}</td>
                         <td className="px-3 py-2 text-right text-text-muted">{fmtQty(en.ordered)}</td>
                         <td className="px-3 py-2 text-right text-text-muted">
@@ -835,7 +854,7 @@ export default function MaterialInwardPage() {
                     )
                   })}
                   {preview.lines.length === 0 && (
-                    <tr><td colSpan={9} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
+                    <tr><td colSpan={10} className="px-3 py-4 text-center text-text-muted">No line items</td></tr>
                   )}
                 </tbody>
               </table>

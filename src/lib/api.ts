@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -99,7 +99,7 @@ api.interceptors.response.use(
 
 export async function login(email: string, password: string) {
   const { data } = await api.post('/auth/login', { email, password })
-  return data.data as { accessToken: string; refreshToken: string; user: import('@/types').User }
+  return data.data as import('@/types').LoginResult
 }
 
 export async function register(payload: {
@@ -117,7 +117,12 @@ export async function otpSend(email: string) {
 
 export async function otpLogin(email: string, otp: string) {
   const { data } = await api.post('/auth/otp-login', { email, otp })
-  return data.data as { accessToken: string; refreshToken: string; user: import('@/types').User }
+  return data.data as import('@/types').LoginResult
+}
+
+export async function changePassword(changeToken: string, newPassword: string) {
+  const { data } = await api.post('/auth/change-password', { changeToken, newPassword })
+  return data.data as { success: boolean }
 }
 
 export async function getMe() {
@@ -173,7 +178,7 @@ export async function getUser(id: string) {
 
 export async function createUser(payload: Partial<import('@/types').User> & { email: string; firstName: string; lastName: string; departmentId: string; roleId: string; password?: string; permissionIds?: string[]; permissionActions?: import('@/types').PermissionAction[] }) {
   const { data } = await api.post('/auth/users', payload)
-  return data.data as import('@/types').User
+  return data.data as import('@/types').User & { temporaryPassword?: string; mustChangePassword?: boolean }
 }
 
 export async function updateUser(id: string, payload: Partial<import('@/types').User>) {
@@ -351,9 +356,9 @@ export async function getLoginLogs(params?: { date?: string; departmentId?: stri
   }[]
 }
 
-export async function resetUserPassword(id: string, password: string) {
-  const { data } = await api.patch(`/auth/users/${id}/reset-password`, { password })
-  return data.data as import('@/types').User
+export async function resetUserPassword(id: string, password?: string) {
+  const { data } = await api.patch(`/auth/users/${id}/reset-password`, password ? { password } : {})
+  return data.data as import('@/types').User & { temporaryPassword?: string; mustChangePassword?: boolean }
 }
 
 export async function togglePermissionStatus(id: string) {
@@ -461,6 +466,13 @@ export async function getPurchaseOrder(id: string) {
   return data.data as PurchaseOrder
 }
 
+export async function getLastPurchases(partNumbers: string[], excludePoId?: string | null) {
+  const { data } = await api.get('/materials/purchase-orders/last-purchase', {
+    params: { partNumbers: partNumbers.join(','), ...(excludePoId ? { excludePoId } : {}) },
+  })
+  return data.data as LastPurchase[]
+}
+
 export async function createPurchaseOrder(payload: Partial<PurchaseOrder>) {
   const { data } = await api.post('/materials/purchase-orders', payload)
   return data.data as PurchaseOrder
@@ -532,7 +544,7 @@ export async function createPurchaseInward(payload: {
   dcReference?: string | null
   dcDate?: string | null
   notes?: string | null
-  lines: { purchaseOrderLineId?: string | null; partNumber?: string | null; description?: string | null; revision?: string | null; quantityOrdered?: number | null; quantityReceived: number; requiredDate?: string | null }[]
+  lines: { purchaseOrderLineId?: string | null; partNumber?: string | null; description?: string | null; revision?: string | null; quantityOrdered?: number | null; quantityReceived: number; unit?: string | null; requiredDate?: string | null }[]
 }) {
   const { data } = await api.post('/materials/purchase-inward', payload)
   return data.data as PurchaseInward

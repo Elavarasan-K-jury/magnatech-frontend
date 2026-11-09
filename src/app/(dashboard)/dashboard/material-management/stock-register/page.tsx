@@ -101,7 +101,10 @@ export default function StockRegisterPage() {
   async function handleStockSave() {
     if (!editStockId) return
     try {
-      await updateStockRegister(editStockId, { locationBin: stockForm.locationBin || null })
+      await updateStockRegister(editStockId, {
+        locationBin: stockForm.locationBin || null,
+        reorderLevel: stockForm.reorderLevel,
+      })
       toast.success('Stock entry updated')
       setShowStockForm(false)
     } catch (err: any) {
@@ -235,14 +238,25 @@ export default function StockRegisterPage() {
                   </tr></thead>
                   <tbody className="divide-y divide-border">
                     {pagedStock.map((item) => (
-                      <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
+                      <tr
+                        key={item.id}
+                        className={`hover:bg-sidebar-hover transition-colors ${
+                          item.reorderLevel != null && Number(item.currentStock) < Number(item.reorderLevel)
+                            ? 'bg-warning/10'
+                            : ''
+                        }`}
+                      >
                         <td className="px-3 py-2 text-text-primary font-medium">{item.partNumber}</td>
                         <td className="px-3 py-2 text-text-muted">{item.description || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.make || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.manufacturer || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                         <td className="px-3 py-2 text-text-primary font-medium">{Number(item.currentStock) || 0}</td>
-                        <td className="px-3 py-2 text-text-muted">{item.reorderLevel != null ? Number(item.reorderLevel) : '-'}</td>
+                        <td className={`px-3 py-2 ${
+                          item.reorderLevel != null && Number(item.currentStock) < Number(item.reorderLevel)
+                            ? 'text-warning font-semibold'
+                            : 'text-text-muted'
+                        }`}>{item.reorderLevel != null ? Number(item.reorderLevel) : '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.locationBin || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString() : (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '-')}</td>
                         <td className="px-3 py-2 text-right">
@@ -323,7 +337,18 @@ export default function StockRegisterPage() {
           <Input id="srDesc" label="Description" value={stockForm.description} disabled />
           <Input id="srUnit" label="Unit" value={stockForm.unit} disabled />
           <Input id="srStock" label="Current Stock" value={stockForm.currentStock ?? ''} disabled />
-          <Input id="srReorder" label="Reorder Level" value={stockForm.reorderLevel ?? ''} disabled />
+          <Input
+            id="srReorder"
+            label="Reorder Level"
+            type="number"
+            min="0"
+            step="any"
+            value={stockForm.reorderLevel ?? ''}
+            onChange={(e) => setStockForm((prev) => ({
+              ...prev,
+              reorderLevel: e.target.value === '' ? null : Number(e.target.value),
+            }))}
+          />
           <div className="col-span-2">
             <SearchableSelect
               id="srBin"

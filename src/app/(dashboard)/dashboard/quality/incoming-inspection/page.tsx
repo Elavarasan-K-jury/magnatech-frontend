@@ -25,14 +25,14 @@ import type { PurchaseInward, PurchaseInwardLine } from '@/types'
 
 interface FormData {
   inspectionNo: string; date: string; supplierName: string; orderNumber: string
-  partNumber: string; qpRef: string; quantityInspected: string; quantityAccepted: string
+  partNumber: string; qpRef: string; unit: string; quantityInspected: string; quantityAccepted: string
   quantityRejected: string; rejectionReason: string; inspectedBy: string; result: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   inspectionNo: '', date: '', supplierName: '', orderNumber: '',
-  partNumber: '', qpRef: '', quantityInspected: '', quantityAccepted: '',
+  partNumber: '', qpRef: '', unit: '', quantityInspected: '', quantityAccepted: '',
   quantityRejected: '', rejectionReason: '', inspectedBy: '', result: 'Accepted',
 }
 
@@ -93,6 +93,9 @@ export default function IncomingInspectionPage() {
     supplierName: string
     partNumber: string
     orderNumber: string
+    unit: string | null
+    purchaseInwardId: string | null
+    purchaseInwardLineId: string | null
     quantityInspected: number | null
     quantityAccepted: number | null
     quantityRejected: number | null
@@ -105,6 +108,7 @@ export default function IncomingInspectionPage() {
       inspectionNo: r.inspectionNo, date: r.date || '',
       supplierName: r.supplierName, partNumber: r.partNumber,
       orderNumber: r.orderNumber || '',
+      unit: r.unit || null, purchaseInwardId: r.purchaseInwardId || null, purchaseInwardLineId: r.purchaseInwardLineId || null,
       quantityInspected: r.quantityInspected ?? null,
       quantityAccepted: r.quantityAccepted ?? null,
       quantityRejected: r.quantityRejected ?? null,
@@ -113,7 +117,10 @@ export default function IncomingInspectionPage() {
     inwards.forEach((i) => (i.lines || []).forEach((l) => {
       if (!l.inspectionStatus || l.inspectionStatus === 'pending') return
       const inspectedOn = (l.inspectedAt || i.dcDate || '').slice(0, 10)
-      const covered = incomingInspections.some((r) => r.orderNumber === i.orderNumber && r.partNumber === (l.partNumber || '') && (r.date || '').slice(0, 10) === inspectedOn)
+      const covered = incomingInspections.some((r) =>
+        r.purchaseInwardLineId === l.id ||
+        (!r.purchaseInwardLineId && r.orderNumber === i.orderNumber && r.partNumber === (l.partNumber || '') && (r.date || '').slice(0, 10) === inspectedOn)
+      )
       if (covered) return
       rows.push({
         key: `line-${l.id}`, record: null,
@@ -122,6 +129,7 @@ export default function IncomingInspectionPage() {
         supplierName: i.supplierName,
         partNumber: l.partNumber || '',
         orderNumber: i.orderNumber,
+        unit: l.unit || null, purchaseInwardId: i.id, purchaseInwardLineId: l.id,
         quantityInspected: l.quantityReceived ?? null,
         quantityAccepted: l.quantityAccepted ?? null,
         quantityRejected: l.quantityRejected ?? null,
@@ -178,6 +186,12 @@ export default function IncomingInspectionPage() {
     if (!form.supplierName.trim()) e.supplierName = 'Supplier Name is required'
     if (!form.partNumber.trim()) e.partNumber = 'Part Number is required'
     if (!form.quantityInspected.trim()) e.quantityInspected = 'Quantity Inspected is required'
+    const inspected = Number(form.quantityInspected)
+    const accepted = form.quantityAccepted === '' ? null : Number(form.quantityAccepted)
+    const rejected = form.quantityRejected === '' ? null : Number(form.quantityRejected)
+    if (!Number.isNaN(inspected) && accepted != null && rejected != null && accepted + rejected > inspected) {
+      e.quantityAccepted = `Accepted + rejected cannot exceed inspected (${fmtQty(inspected)})`
+    }
     return e
   }
 
@@ -185,7 +199,7 @@ export default function IncomingInspectionPage() {
     setForm({
       inspectionNo: item.inspectionNo, date: item.date || '',
       supplierName: item.supplierName, orderNumber: item.orderNumber || '',
-      partNumber: item.partNumber, qpRef: item.qpRef || '',
+      partNumber: item.partNumber, qpRef: item.qpRef || '', unit: item.unit || '',
       quantityInspected: item.quantityInspected.toString(),
       quantityAccepted: item.quantityAccepted?.toString() || '',
       quantityRejected: item.quantityRejected?.toString() || '',
@@ -206,7 +220,7 @@ function openView(item: typeof incomingInspections[0]) {
     setForm({
       inspectionNo: item.inspectionNo, date: item.date || '',
       supplierName: item.supplierName, orderNumber: item.orderNumber || '',
-      partNumber: item.partNumber, qpRef: item.qpRef || '',
+      partNumber: item.partNumber, qpRef: item.qpRef || '', unit: item.unit || '',
       quantityInspected: item.quantityInspected.toString(),
       quantityAccepted: item.quantityAccepted?.toString() || '',
       quantityRejected: item.quantityRejected?.toString() || '',
@@ -275,16 +289,16 @@ function openView(item: typeof incomingInspections[0]) {
       !r.remarks.trim()
     )
     if (ootNoRemarks.length) { setFormError(`Enter remarks for ${ootNoRemarks.length} out-of-tolerance reading(s) (red cells) before saving.`); return }
-    const qtyInsp = parseInt(form.quantityInspected) || 0
-    const qtyAcc = form.quantityAccepted ? parseInt(form.quantityAccepted) : null
-    const qtyRej = form.quantityRejected ? parseInt(form.quantityRejected) : null
+    const qtyInsp = Number(form.quantityInspected) || 0
+    const qtyAcc = form.quantityAccepted ? Number(form.quantityAccepted) : null
+    const qtyRej = form.quantityRejected ? Number(form.quantityRejected) : null
     const lines = readings
       .filter((r) => r.actualValue.trim() || r.remarks.trim())
       .map((r) => ({ qualityPlanId: selectedPlan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
     const payload = {
       inspectionNo: form.inspectionNo, date: form.date || null,
       supplierName: form.supplierName, orderNumber: form.orderNumber || null,
-      partNumber: form.partNumber, qpRef: form.qpRef || null,
+      partNumber: form.partNumber, qpRef: form.qpRef || null, unit: form.unit || null,
       quantityInspected: qtyInsp, quantityAccepted: qtyAcc, quantityRejected: qtyRej,
       rejectionReason: form.rejectionReason || null, inspectedBy: form.inspectedBy || null,
       result: form.result, lines,
@@ -389,7 +403,7 @@ function openView(item: typeof incomingInspections[0]) {
     if (!inspectForm.inspectedBy.trim()) e.inspectedBy = 'Inspected By is required'
     if (inspectForm.quantityAccepted === '') e.quantityAccepted = 'Quantity Accepted is required'
     if (accepted < 0 || rejected < 0) e.quantityRejected = 'Quantities cannot be negative'
-    if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)})`
+    if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)}${line.unit ? ` ${line.unit}` : ''})`
     setInspectErrors(e)
     if (Object.keys(e).length > 0) return
     setInspectFormError('')
@@ -433,6 +447,7 @@ function openView(item: typeof incomingInspections[0]) {
         inspectionNo: inspectForm.inspectionNo, date: new Date().toISOString().slice(0, 10),
         supplierName: inward.supplierName, orderNumber: inward.orderNumber || null,
         partNumber: line.partNumber || '', qpRef: inspectForm.qpRef || null,
+        unit: line.unit || null, purchaseInwardId: inward.id, purchaseInwardLineId: line.id,
         quantityInspected: received, quantityAccepted: accepted, quantityRejected: rejected,
         rejectionReason: inspectForm.rejectionReason.trim() || null,
         inspectedBy: inspectForm.inspectedBy.trim() || null,
@@ -506,7 +521,7 @@ function openView(item: typeof incomingInspections[0]) {
                       <td className="px-3 py-2 text-text-muted">{(line as any).make || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{(line as any).manufacturer || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}</td>
+                      <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}{line.unit ? ` ${line.unit}` : ''}</td>
                       <td className="px-3 py-2 text-right">
                         {can('QUALITY_INCOMING_INSPECTION_CREATE') && (
                           <Button size="sm" onClick={() => openInspect(inward, line)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
@@ -569,6 +584,7 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Qty Inspected</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Accepted</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected</th>
@@ -582,6 +598,7 @@ function openView(item: typeof incomingInspections[0]) {
                       <td className="px-3 py-2 text-text-muted">{item.date ? item.date.slice(0, 10) : '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.supplierName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.partNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityInspected ?? '-'}</td>
                       <td className="px-3 py-2 text-text-primary font-medium">{item.quantityAccepted ?? '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantityRejected ?? '-'}</td>
@@ -648,7 +665,8 @@ function openView(item: typeof incomingInspections[0]) {
           ) : (
             <Input id="iiQpRef" label="Quality Plan Reference" placeholder={form.partNumber ? `No quality plans for ${form.partNumber} yet` : 'Select a part to load quality plans'} disabled value={form.qpRef} />
           )}
-          <Input id="iiQtyInsp" label="Quantity Inspected *" type="number" placeholder="e.g. 100" value={form.quantityInspected} onChange={(e) => setVal('quantityInspected', e.target.value)} error={errors.quantityInspected} />
+          <Input id="iiQtyInsp" label="Quantity Inspected *" type="number" step="0.0001" placeholder="e.g. 100" value={form.quantityInspected} onChange={(e) => setVal('quantityInspected', e.target.value)} error={errors.quantityInspected} />
+          <Input id="iiUnit" label="Unit" placeholder="e.g. kg, pcs" value={form.unit} onChange={(e) => setVal('unit', e.target.value)} />
           <Input id="iiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
           <Select id="iiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
         </div>
@@ -706,8 +724,8 @@ function openView(item: typeof incomingInspections[0]) {
         <div className="mt-4 rounded-lg border border-border bg-surface-muted px-4 py-3">
           <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <Input id="iiQtyAcc" label="Quantity Accepted" type="number" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} />
-            <Input id="iiQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
+            <Input id="iiQtyAcc" label={`Quantity Accepted${form.unit ? ` (${form.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 98" value={form.quantityAccepted} onChange={(e) => setVal('quantityAccepted', e.target.value)} error={errors.quantityAccepted} />
+            <Input id="iiQtyRej" label={`Quantity Rejected${form.unit ? ` (${form.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 2" value={form.quantityRejected} onChange={(e) => setVal('quantityRejected', e.target.value)} />
             <div className="col-span-2">
               <Input id="iiRejReason" label="Rejection Reason" placeholder="e.g. Dimensional issue" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} />
             </div>
@@ -736,7 +754,7 @@ function openView(item: typeof incomingInspections[0]) {
               <div><span className="text-text-muted">Description: </span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
               <div><span className="text-text-muted">Make: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
               <div><span className="text-text-muted">Manufacturer: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).manufacturer || '-'}</span></div>
-              <div><span className="text-text-muted">Quantity Received: </span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}</span></div>
+              <div><span className="text-text-muted">Quantity Received: </span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}{inspectTarget.line.unit ? ` ${inspectTarget.line.unit}` : ''}</span></div>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="inInspNo" label="Inspection No (Auto-generated)" placeholder="Auto-generated on open" disabled value={inspectForm.inspectionNo} />
@@ -823,8 +841,8 @@ function openView(item: typeof incomingInspections[0]) {
             <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
               <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <Input id="inQtyAcc" label="Quantity Accepted *" type="number" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
-                <Input id="inQtyRej" label="Quantity Rejected" type="number" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
+                <Input id="inQtyAcc" label={`Quantity Accepted *${inspectTarget.line.unit ? ` (${inspectTarget.line.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
+                <Input id="inQtyRej" label={`Quantity Rejected${inspectTarget.line.unit ? ` (${inspectTarget.line.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
                 <div className="col-span-2">
                   <Input id="inRejReason" label="Rejection Reason" placeholder="e.g. Dimensional deviation on 2 bars" value={inspectForm.rejectionReason} onChange={(e) => setInspectForm((p) => ({ ...p, rejectionReason: e.target.value }))} />
                 </div>

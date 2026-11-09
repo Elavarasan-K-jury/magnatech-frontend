@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping } from '@/types'
 import * as api from '@/lib/api'
+import { normalizeStringList } from '@/lib/utils'
 
 interface EngineeringStore {
   products: ProductDetail[]
@@ -46,6 +47,14 @@ interface EngineeringStore {
   deleteProcessMachineMapping: (id: string) => Promise<void>
 }
 
+function normalizePart(part: PartDetail): PartDetail {
+  return {
+    ...part,
+    make: normalizeStringList(part.make),
+    manufacturingNo: normalizeStringList(part.manufacturingNo),
+  }
+}
+
 export const useEngineeringStore = create<EngineeringStore>((set) => ({
   products: [],
   parts: [],
@@ -59,7 +68,8 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
     set({ products: await api.withPickerFallback(api.getProducts(params), api.getProductOptions as () => Promise<ProductDetail[]>) })
   },
   fetchParts: async (params) => {
-    set({ parts: (await api.withPickerFallback(api.getParts(params), api.getPartOptions)) as PartDetail[] })
+    const parts = (await api.withPickerFallback(api.getParts(params), api.getPartOptions)) as PartDetail[]
+    set({ parts: parts.map(normalizePart) })
   },
   fetchBoms: async (params) => {
     set({ boms: await api.withPickerFallback(api.getBoms(params), api.getBOMOptions as () => Promise<BOM[]>) })
@@ -101,12 +111,12 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   },
 
   addPart: async (data) => {
-    const record = await api.createPart(data as Partial<PartDetail>)
+    const record = normalizePart(await api.createPart(data as Partial<PartDetail>))
     set((s) => ({ parts: [record, ...s.parts] }))
     return record
   },
   updatePart: async (id, data) => {
-    const record = await api.updatePart(id, data)
+    const record = normalizePart(await api.updatePart(id, data))
     set((s) => ({ parts: s.parts.map((p) => (p.id === id ? record : p)) }))
   },
   deletePart: async (id) => {

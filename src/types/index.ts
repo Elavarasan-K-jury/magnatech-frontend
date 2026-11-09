@@ -180,6 +180,7 @@ export interface PurchaseOrderItem {
   description: string | null
   revision?: string | null
   quantity: number
+  unit?: string | null
   requiredDate?: string | null
   note?: string | null
   unitPrice: number | null
@@ -717,6 +718,7 @@ export interface MaterialPurchaseOrderLine {
   description: string | null
   revision: string | null
   quantity: number
+  unit: string | null
   requiredDate: string | null
   note: string | null
   unitPrice: number | null
@@ -787,6 +789,7 @@ export interface PurchaseInwardLine {
   revision: string | null
   quantityOrdered: number | null
   quantityReceived: number | null
+  unit: string | null
   requiredDate: string | null
   inspectionStatus?: string
   quantityAccepted?: number | null
@@ -1258,6 +1261,9 @@ export interface IncomingInspection {
   orderNumber: string | null
   partNumber: string
   qpRef: string | null
+  unit?: string | null
+  purchaseInwardId?: string | null
+  purchaseInwardLineId?: string | null
   quantityInspected: number
   quantityAccepted: number | null
   quantityRejected: number | null
@@ -1272,7 +1278,7 @@ export interface IncomingInspection {
 
 export interface IncomingInspectionHeader {
   inspectionNo: string; date: string; supplierName: string; orderNumber: string
-  partNumber: string; qpRef: string; quantityInspected: string; quantityAccepted: string
+  partNumber: string; qpRef: string; unit: string; quantityInspected: string; quantityAccepted: string
   quantityRejected: string; rejectionReason: string; inspectedBy: string; result: string
 }
 
@@ -1676,6 +1682,20 @@ export interface LoginResponse {
   accessToken: string
   refreshToken: string
   user: User
+}
+
+export interface ForcedPasswordChangeResponse {
+  mustChangePassword: true
+  changeToken: string
+  changeTokenExpiresIn: number
+  user: User
+}
+
+export type LoginResult = LoginResponse | ForcedPasswordChangeResponse
+
+export interface TemporaryCredential {
+  email: string
+  temporaryPassword: string
 }
 
 export interface AuthState {
@@ -2181,10 +2201,12 @@ export interface BackupInfo {
 
 export interface StockShortage {
   id: string
+  source: 'requirement' | 'stock_register'
   requirementId: string | null
   mrNumber: string | null
   workOrderId: string | null
   workOrderBatchNumber: string | null
+  workOrderNumber: string | null
   partNumber: string
   partName: string | null
   unit: string | null
@@ -2198,8 +2220,22 @@ export interface StockShortage {
   rejectedQty: number
   lastInspectedAt: string | null
   availableStock: number
+  lastPoNumber: string | null
+  lastPurchasePrice: number | null
+  lastPurchaseUnit: string | null
+  lastPoDate: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface LastPurchase {
+  partNumber: string
+  poId: string
+  poNumber: string
+  poDate: string | null
+  unitPrice: number | null
+  unit: string | null
+  discount: number | null
 }
 
 export interface Company {

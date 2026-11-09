@@ -10,8 +10,8 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { useAuthStore } from '@/store/authStore'
 import { getUser, updateUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getUserPermissionActions, updateUserPermissions, resetUserPassword } from '@/lib/api'
-import type { User } from '@/types'
-import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2 } from 'lucide-react'
+import type { User, TemporaryCredential } from '@/types'
+import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2, Copy } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
@@ -48,8 +48,8 @@ export default function EditUserPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [showResetPwd, setShowResetPwd] = useState(false)
-  const [resetPwdForm, setResetPwdForm] = useState({ password: '', confirm: '' })
   const [resettingPwd, setResettingPwd] = useState(false)
+  const [tempCredential, setTempCredential] = useState<TemporaryCredential | null>(null)
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([])
@@ -134,13 +134,13 @@ export default function EditUserPage() {
   }
 
   async function handleResetPassword() {
-    if (resetPwdForm.password !== resetPwdForm.confirm) return
     setResettingPwd(true)
     try {
-      await resetUserPassword(id, resetPwdForm.password)
+      const result = await resetUserPassword(id)
       setShowResetPwd(false)
-      setResetPwdForm({ password: '', confirm: '' })
-      toast.success('Password reset successfully')
+      if (result.temporaryPassword) {
+        setTempCredential({ email: result.email, temporaryPassword: result.temporaryPassword })
+      }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to reset password')
     } finally {
@@ -380,23 +380,55 @@ export default function EditUserPage() {
         </Card>
       )}
 
-      <Modal open={showResetPwd} onClose={() => { setShowResetPwd(false); setResetPwdForm({ password: '', confirm: '' }) }} title="Reset Password">
+      <Modal open={showResetPwd} onClose={() => setShowResetPwd(false)} title="Reset Password">
         <div className="space-y-4">
-          <Input label="New Password" type="password" required value={resetPwdForm.password}
-            onChange={e => setResetPwdForm({ ...resetPwdForm, password: e.target.value })} />
-          <Input label="Confirm Password" type="password" required value={resetPwdForm.confirm}
-            onChange={e => setResetPwdForm({ ...resetPwdForm, confirm: e.target.value })} />
-          {resetPwdForm.password && resetPwdForm.confirm && resetPwdForm.password !== resetPwdForm.confirm && (
-            <p className="text-xs text-error">Passwords do not match</p>
-          )}
+          <div className="p-3 text-xs text-warning bg-warning/10 rounded-lg border border-warning/30 flex items-start gap-2">
+            <KeyRound className="w-4 h-4 shrink-0 mt-0.5" />
+            A new random temporary password will be generated, the user will be signed out everywhere, and they must change it at next sign-in.
+          </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-border">
-            <Button variant="secondary" onClick={() => { setShowResetPwd(false); setResetPwdForm({ password: '', confirm: '' }) }}>Cancel</Button>
-            <Button onClick={handleResetPassword} loading={resettingPwd}
-              disabled={!resetPwdForm.password || resetPwdForm.password !== resetPwdForm.confirm}>
-              <KeyRound className="w-4 h-4 mr-1" /> Reset
+            <Button variant="secondary" onClick={() => setShowResetPwd(false)}>Cancel</Button>
+            <Button onClick={handleResetPassword} loading={resettingPwd}>
+              <KeyRound className="w-4 h-4 mr-1" /> Generate & Reset
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal open={!!tempCredential} onClose={() => setTempCredential(null)} title="Temporary Password">
+        {tempCredential && (
+          <div className="space-y-4">
+            <div className="p-3 text-xs text-warning bg-warning/10 rounded-lg border border-warning/30 flex items-start gap-2">
+              <KeyRound className="w-4 h-4 shrink-0 mt-0.5" />
+              This password is shown only once. Share it securely; the user must change it at first sign-in.
+            </div>
+            <div>
+              <p className="text-xs text-text-muted mb-1">Email</p>
+              <p className="text-sm text-text-primary break-all">{tempCredential.email}</p>
+            </div>
+            <div>
+              <p className="text-xs text-text-muted mb-1">Temporary Password</p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-lg bg-surface-muted border border-border text-sm text-text-primary break-all">
+                  {tempCredential.temporaryPassword}
+                </code>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    navigator.clipboard.writeText(tempCredential.temporaryPassword)
+                    toast.success('Temporary password copied')
+                  }}
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex justify-end pt-2 border-t border-border">
+              <Button onClick={() => setTempCredential(null)}>Done</Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   )

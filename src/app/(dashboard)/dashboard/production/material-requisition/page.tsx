@@ -178,15 +178,15 @@ export default function MaterialRequisitionPage() {
       productPartName: rc.partNumberName || '',
       quantity: batchQty != null ? String(batchQty) : '',
     }))
-    if (rc.workOrderBatchNumber) {
+    if (batchNumber || rc.workOrderBatchNumber) {
       const existingMr = items.find((r) =>
-        r.workOrderBatchNumber === rc.workOrderBatchNumber &&
+        (batchNumber ? r.batchNumber === batchNumber : r.workOrderBatchNumber === rc.workOrderBatchNumber) &&
         (!productPartNo || r.productPartNo === productPartNo)
       )
       if (existingMr?.mrNumber) {
         setErrors((prev) => ({
           ...prev,
-          rows: `Material requisition ${existingMr.mrNumber} already exists for batch ${rc.workOrderBatchNumber}. Edit that MR instead of creating a duplicate.`,
+          rows: `Material requisition ${existingMr.mrNumber} already exists for batch ${batchNumber || rc.workOrderBatchNumber}. Edit that MR instead of creating a duplicate.`,
         }))
         setLoadingBom(false)
         return

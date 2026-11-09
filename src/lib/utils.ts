@@ -61,3 +61,20 @@ export function inDateRange(value: string | null | undefined, from: string, to: 
   }
   return true
 }
+
+export function normalizeStringList(value: unknown): string[] | null {
+  if (typeof value === 'string') {
+    const single = value.trim()
+    return single ? [single] : null
+  }
+  if (!Array.isArray(value)) return null
+  const items = value
+    .map((item) => {
+      if (typeof item === 'string') return item.trim()
+      if (!item || typeof item !== 'object') return ''
+      const entry = item as { name?: unknown; partNumber?: unknown }
+      return String(entry.name ?? entry.partNumber ?? '').trim()
+    })
+    .filter(Boolean)
+  return items.length ? items : null
+}

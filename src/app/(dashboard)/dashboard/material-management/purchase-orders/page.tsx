@@ -17,13 +17,13 @@ import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucid
 import { inDateRange, fmtQty } from '@/lib/utils'
 import * as api from '@/lib/api'
 import { getCompany } from '@/lib/api'
-import type { MaterialPurchaseOrder, MaterialPurchaseOrderLine, POTerm } from '@/types'
+import type { BOM, LastPurchase, MaterialPurchaseOrder, POTerm } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { toast } from '@/components/ui/Toast'
 
 interface LineForm {
-  key: string; partNumber: string; description: string; revision: string; quantity: number | null; requiredDate: string; note: string
+  key: string; partNumber: string; description: string; revision: string; quantity: number | null; unit: string; requiredDate: string; note: string
   unitPrice: number | null; discount: number | null; taxableAmount: number | null
   make: string; manufacturer: string
 }
@@ -42,7 +42,7 @@ type Errors = Record<string, string>
 
 const emptyLine = (): LineForm => ({
   key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-  partNumber: '', description: '', revision: '', quantity: null, requiredDate: '', note: '',
+  partNumber: '', description: '', revision: '', quantity: null, unit: '', requiredDate: '', note: '',
   unitPrice: null, discount: null, taxableAmount: null,
   make: '', manufacturer: '',
 })
@@ -74,6 +74,9 @@ export default function PurchaseOrderPage() {
   const { parts, fetchParts } = useEngineeringStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
   const [companyData, setCompanyData] = useState<any>(null)
+  const [bomRows, setBomRows] = useState<BOM[]>([])
+  const [bomProduct, setBomProduct] = useState('')
+  const [loadingBom, setLoadingBom] = useState(false)
   useEffect(() => {
     fetchSuppliers(); fetchPurchaseOrders(); fetchParts()
     api.withPickerFallback(api.getPOTerms(), api.getPOTermOptions as unknown as () => Promise<POTerm[]>).then((rows) => setPoTerms(rows)).catch(() => {})
@@ -90,10 +93,49 @@ export default function PurchaseOrderPage() {
   const [errors, setErrors] = useState<Errors>({})
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  const [lastPurchases, setLastPurchases] = useState<Record<string, LastPurchase>>({})
+
+  const linePartSignature = useMemo(
+    () => [...new Set(form.lines.map((line) => line.partNumber.trim().toLowerCase()).filter(Boolean))].sort().join('|'),
+    [form.lines]
+  )
+
+  useEffect(() => {
+    if (!showForm || !linePartSignature) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      api.getLastPurchases(linePartSignature.split('|'), editId)
+        .then((rows) => {
+          if (cancelled) return
+          setLastPurchases((prev) => {
+            const next = { ...prev }
+            for (const row of rows) next[String(row.partNumber).toLowerCase()] = row
+            return next
+          })
+        })
+        .catch(() => {})
+    }, 200)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [showForm, linePartSignature, editId])
+
+  useEffect(() => {
+    if (!showForm) return
+    api.getBoms({ limit: '500' })
+      .then((res) => setBomRows(res.data))
+      .catch(() => {})
+  }, [showForm])
 
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.id, label: `${s.supplierName} (${s.supplierId})` }))
 
   const partOpts = parts.map((p) => ({ value: p.partNo, label: `${p.partNo} - ${p.name}` }))
+
+  const bomProductOpts = useMemo(() => {
+    const products = new Set<string>()
+    for (const row of bomRows) {
+      if (row.productPartNo) products.add(row.productPartNo)
+    }
+    return [...products].map((partNo) => ({ value: partNo, label: partNo }))
+  }, [bomRows])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -144,6 +186,7 @@ export default function PurchaseOrderPage() {
   }
 
   function openCreate() {
+    setMode('create')
     const defaultTermIds = poTerms.filter((t) => t.isDefault).map((t) => t.id)
     const addrParts = (companyData?.address || '').split(',').map((s: string) => s.trim())
     setForm({
@@ -161,6 +204,7 @@ export default function PurchaseOrderPage() {
     })
     setErrors({})
     setEditId(null)
+    setBomProduct('')
     setShowForm(true)
   }
 
@@ -189,7 +233,7 @@ export default function PurchaseOrderPage() {
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
-            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
+            revision: l.revision || '', quantity: l.quantity, unit: l.unit || '', requiredDate: l.requiredDate || '', note: l.note || '',
             unitPrice: l.unitPrice ?? null, discount: l.discount ?? null, taxableAmount: l.taxableAmount ?? null,
             make: (l as any).make || '', manufacturer: (l as any).manufacturer || '',
           }))
@@ -225,7 +269,7 @@ export default function PurchaseOrderPage() {
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
-            revision: l.revision || '', quantity: l.quantity, requiredDate: l.requiredDate || '', note: l.note || '',
+            revision: l.revision || '', quantity: l.quantity, unit: l.unit || '', requiredDate: l.requiredDate || '', note: l.note || '',
             unitPrice: l.unitPrice ?? null, discount: l.discount ?? null, taxableAmount: l.taxableAmount ?? null,
             make: (l as any).make || '', manufacturer: (l as any).manufacturer || '',
           }))
@@ -266,7 +310,7 @@ export default function PurchaseOrderPage() {
       }
       const lines = form.lines.map((l) => ({
         partNumber: l.partNumber, description: l.description || null,
-        revision: l.revision || null, quantity: Number(l.quantity) || 0, requiredDate: l.requiredDate || null,
+        revision: l.revision || null, quantity: Number(l.quantity) || 0, unit: l.unit || null, requiredDate: l.requiredDate || null,
         note: l.note || null,
         unitPrice: l.unitPrice != null ? Number(l.unitPrice) : null, discount: Number(l.discount) || 0, taxableAmount: l.taxableAmount != null ? Number(l.taxableAmount) : null,
         make: l.make || null, manufacturer: l.manufacturer || null,
@@ -303,6 +347,38 @@ export default function PurchaseOrderPage() {
 
   function addLine() {
     setForm((prev) => ({ ...prev, lines: [...prev.lines, emptyLine()] }))
+  }
+
+  async function loadBom() {
+    if (!bomProduct || loadingBom) return
+    setLoadingBom(true)
+    try {
+      const res = await api.getBoms({ productPartNo: bomProduct, limit: '500' })
+      const rows = res.data || []
+      const existingParts = new Set(form.lines.filter((l) => l.partNumber.trim()).map((l) => l.partNumber))
+      const bomLines = rows
+        .filter((row) => row.componentPartNo && !existingParts.has(row.componentPartNo))
+        .map((row) => ({
+          ...emptyLine(),
+          partNumber: row.componentPartNo || '',
+          description: row.componentPartName || '',
+          revision: row.componentRevision || '',
+          quantity: Number(row.quantityRequired) || null,
+          unit: row.unit || '',
+        }))
+      setForm((prev) => {
+        const existing = prev.lines.filter((l) => l.partNumber.trim())
+        const currentParts = new Set(existing.map((l) => l.partNumber))
+        const fresh = bomLines.filter((l) => !currentParts.has(l.partNumber))
+        return { ...prev, lines: [...existing, ...fresh] }
+      })
+      if (bomLines.length === 0) toast.info('No new BOM components to add')
+      else toast.success(`${bomLines.length} BOM component${bomLines.length !== 1 ? 's' : ''} added`)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to load BOM')
+    } finally {
+      setLoadingBom(false)
+    }
   }
 
   function removeLine(key: string) {
@@ -519,7 +595,7 @@ export default function PurchaseOrderPage() {
                 <td style="font-size:9px">${(l as any).make || '-'}</td>
                 <td style="font-size:9px">${(l as any).manufacturer || '-'}</td>
                 <td class="right">${fmtQty(l.quantity)}</td>
-                <td class="center">Pcs</td>
+                <td class="center">${l.unit || '-'}</td>
                 <td class="right">${l.unitPrice != null ? fmtClean(Number(l.unitPrice)) : '-'}</td>
                 <td class="right">${fmtClean(taxable)}</td>
                 ${isInterState
@@ -700,7 +776,7 @@ export default function PurchaseOrderPage() {
                                         <td className="px-3 py-2 text-text-muted">{line.description || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{(line as any).make || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{(line as any).manufacturer || '-'}</td>
-                                        <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantity)}</td>
+                                        <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantity)}{line.unit ? ` ${line.unit}` : ''}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.unitPrice != null ? `${latest.currency || 'Rs'} ${Number(line.unitPrice).toFixed(2)}` : '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.discount != null && line.discount > 0 ? `${line.discount}%` : '-'}</td>
                                         <td className="px-3 py-2 text-text-primary font-medium">{line.taxableAmount != null ? `${latest.currency || 'Rs'} ${Number(line.taxableAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '-'}</td>
@@ -853,6 +929,23 @@ export default function PurchaseOrderPage() {
               <h3 className="text-xs font-semibold text-text-primary">Line Items</h3>
               <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Item</Button>
             </div>
+            {mode !== 'view' && (
+              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-border bg-surface-muted p-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <SearchableSelect
+                    id="poBomProduct"
+                    label="Load BOM Components"
+                    placeholder={bomProductOpts.length > 0 ? 'Select a product to pull its BOM...' : 'No BOMs available'}
+                    options={bomProductOpts}
+                    value={bomProduct}
+                    onChange={setBomProduct}
+                    maxResults={20}
+                    entity="part"
+                  />
+                </div>
+                <Button variant="secondary" size="sm" loading={loadingBom} onClick={loadBom} disabled={!bomProduct || loadingBom}>Load BOM</Button>
+              </div>
+            )}
             {errors.lines && <p className="text-sm text-error mb-2">{errors.lines}</p>}
             <div className="space-y-3">
               {form.lines.map((line, idx) => (
@@ -911,7 +1004,7 @@ export default function PurchaseOrderPage() {
                         ))}
                       </select>
                     </div>
-                    <Input id={`line-qty-${line.key}`} label="Quantity *" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => {
+                    <Input id={`line-qty-${line.key}`} label="Quantity *" type="number" step="0.0001" min="0" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => {
                       const qty = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'quantity', qty)
                       if (qty != null && line.unitPrice != null) {
@@ -919,6 +1012,7 @@ export default function PurchaseOrderPage() {
                       }
                       setTimeout(recalcTotal, 0)
                     }} />
+                    <Input id={`line-unit-${line.key}`} label="Unit" placeholder="e.g. kg, pcs" value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
                     <Input id={`line-unitprice-${line.key}`} label="Unit Price" type="number" placeholder="e.g. 10.00" value={line.unitPrice ?? ''} onChange={(e) => {
                       const up = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'unitPrice', up)
@@ -927,6 +1021,18 @@ export default function PurchaseOrderPage() {
                       }
                       setTimeout(recalcTotal, 0)
                     }} />
+                    {(() => {
+                      const last = lastPurchases[line.partNumber.trim().toLowerCase()]
+                      const previousPrice = last?.unitPrice != null
+                        ? `${form.currency || 'Rs'} ${Number(last.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${last.unit ? `/${last.unit}` : ''}`
+                        : ''
+                      return (
+                        <>
+                          <Input id={`line-last-po-${line.key}`} label="Last PO No" placeholder="No previous purchase" value={last?.poNumber || ''} readOnly />
+                          <Input id={`line-last-price-${line.key}`} label="Previous Price" placeholder="No previous purchase" value={previousPrice} readOnly />
+                        </>
+                      )
+                    })()}
                     <Input id={`line-discount-${line.key}`} label="Discount %" type="number" placeholder="e.g. 10" value={line.discount ?? ''} onChange={(e) => {
                       const disc = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'discount', disc)

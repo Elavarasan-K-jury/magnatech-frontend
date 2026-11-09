@@ -12,8 +12,8 @@ import { Select } from '@/components/ui/Select'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getRole, getModulesWithActions, updateUser } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
-import type { User, Permission, PermissionAction } from '@/types'
-import { Eye, Plus, Pencil, Trash2, ToggleRight, Check } from 'lucide-react'
+import type { User, Permission, PermissionAction, TemporaryCredential } from '@/types'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check, Copy, KeyRound } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 
@@ -58,6 +58,7 @@ export default function UsersPage() {
   const [roleHasAll, setRoleHasAll] = useState(false)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
   const [saving, setSaving] = useState(false)
+  const [tempCredential, setTempCredential] = useState<TemporaryCredential | null>(null)
 
   const filteredRoles = allRoles
     .map(r => ({ value: r.id, label: r.name }))
@@ -161,12 +162,15 @@ export default function UsersPage() {
     }
     setSaving(true)
     try {
-      await createUser(payload as Parameters<typeof createUser>[0])
+      const created = await createUser(payload as Parameters<typeof createUser>[0])
       setShowCreate(false)
       setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
       setRolePerms([])
       setRoleHasAll(false)
       setActionSelections({})
+      if (created.temporaryPassword) {
+        setTempCredential({ email: created.email, temporaryPassword: created.temporaryPassword })
+      }
       load()
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
@@ -317,7 +321,7 @@ export default function UsersPage() {
             <Input label="Email" required type="email" value={createForm.email} onChange={e => setCreateForm({ ...createForm, email: e.target.value })} />
             <Input label="Employee Code" value={createForm.employeeCode} onChange={e => setCreateForm({ ...createForm, employeeCode: e.target.value })} />
             <Input label="Level" value={createForm.level} onChange={e => setCreateForm({ ...createForm, level: e.target.value })} placeholder="e.g. L1, L2" />
-            <Input label="Password (leave empty for default)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
+            <Input label="Temporary Password (leave blank to generate securely)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
             <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
             <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
             <label className="flex items-center gap-2.5 cursor-pointer">
@@ -454,6 +458,42 @@ export default function UsersPage() {
           </div>
         </Modal>
       )}
+
+      <Modal open={!!tempCredential} onClose={() => setTempCredential(null)} title="Temporary Password">
+        {tempCredential && (
+          <div className="space-y-4">
+            <div className="p-3 text-xs text-warning bg-warning/10 rounded-lg border border-warning/30 flex items-start gap-2">
+              <KeyRound className="w-4 h-4 shrink-0 mt-0.5" />
+              This password is shown only once. Share it securely; the user must change it at first sign-in.
+            </div>
+            <div>
+              <p className="text-xs text-text-muted mb-1">Email</p>
+              <p className="text-sm text-text-primary break-all">{tempCredential.email}</p>
+            </div>
+            <div>
+              <p className="text-xs text-text-muted mb-1">Temporary Password</p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 px-3 py-2 rounded-lg bg-surface-muted border border-border text-sm text-text-primary break-all">
+                  {tempCredential.temporaryPassword}
+                </code>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    navigator.clipboard.writeText(tempCredential.temporaryPassword)
+                    toast.success('Temporary password copied')
+                  }}
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex justify-end pt-2 border-t border-border">
+              <Button onClick={() => setTempCredential(null)}>Done</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {can('USERS_DELETE') && (
         <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete User">
