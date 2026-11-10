@@ -79,7 +79,7 @@ function getErrorMessage(err: unknown, fallback: string) {
 export default function WorkOrderPage() {
   const can = useAuthStore((s) => s.can)
   const { workOrders, addWorkOrder, updateWorkOrder, deleteWorkOrder, customerOrders, fetchCustomerOrders, fetchWorkOrders } = useSalesStore()
-  const { addBatch, addRouteCard } = useProductionStore()
+  const { addBatch, addRouteCard, deleteBatch } = useProductionStore()
   const {
     products, fetchProducts, processDetails, fetchProcessDetails,
     processMachineMappings, fetchProcessMachineMappings,
@@ -151,24 +151,40 @@ export default function WorkOrderPage() {
     if (!createdWo) return null
     const raw = String(createdWo.productId || '').trim()
     const partNo = String(createdWo.partNumberName || '').split(' - ')[0].trim()
-    return products.find((p) => p.id === raw || p.productNo === raw || (partNo && p.productNo === partNo)) || null
+    const matches = products.filter((p) => p.id === raw || p.productNo === raw || (partNo && p.productNo === partNo))
+    if (matches.length === 0) return null
+    return matches.find((p) => p.id === raw) ||
+      matches.find((p) => createdWo.revision && p.revision === createdWo.revision) ||
+      matches.find((p) => p.status === 'Active') ||
+      matches[0]
   }, [createdWo, products])
 
   const setupProcesses = useMemo(() => {
     if (!createdWo) return []
     const productId = setupProduct?.id || ''
     const productNo = setupProduct?.productNo || createdWo.productId || ''
+    const revision = String(createdWo.revision || setupProduct?.revision || '').trim().toLowerCase()
+    const revisionMatches = (processRevision: string | null) => {
+      const normalized = String(processRevision || '').trim().toLowerCase()
+      return !revision || !normalized || normalized === revision
+    }
+    const sortProcesses = (a: (typeof processDetails)[number], b: (typeof processDetails)[number]) => {
+      const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
+      const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
+      return sa !== sb ? sa - sb : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    }
+    const byProductId = productId
+      ? processDetails.filter((p) => p.productId === productId && revisionMatches(p.revision))
+      : []
+    if (byProductId.length > 0) return byProductId.slice().sort(sortProcesses)
     return processDetails
       .filter((p) =>
-        (productId && p.productId === productId) ||
-        (productNo && (p.productId === productNo || p.productNumber === productNo))
+        productNo &&
+        (p.productId === productNo || p.productNumber === productNo) &&
+        revisionMatches(p.revision)
       )
       .slice()
-      .sort((a, b) => {
-        const sa = a.sequenceNo ?? Number.MAX_SAFE_INTEGER
-        const sb = b.sequenceNo ?? Number.MAX_SAFE_INTEGER
-        return sa !== sb ? sa - sb : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      })
+      .sort(sortProcesses)
   }, [createdWo, setupProduct, processDetails])
 
   const setupRouteLines = useMemo<Omit<RouteCardLine, 'id' | 'routeCardId'>[]>(() => {
@@ -415,6 +431,9 @@ function openView(item: WorkOrder) {
     if (!createdWo) return 'Create the work order first'
     if (setupBatches.length === 0) return 'Add at least one batch'
     if (!setupBomRows.length) return 'No BOM components found for this product. Add a BOM before creating production setup.'
+    if (setupRouteLines.filter((line) => line.isFinalInspection).length > 1) {
+      return 'Multiple final inspection processes were found for this product revision. Keep only one final inspection process in Engineering → Process Details.'
+    }
     const batchNumbers = new Set<string>()
     const routeCardNumbers = new Set<string>()
     let totalQty = 0
@@ -456,56 +475,67 @@ function openView(item: WorkOrder) {
       let createdCount = 0
       for (const row of setupBatches) {
         const batchQty = Number(row.batchQuantity)
-        const batch = await addBatch({
-          workOrderId: createdWo.id,
-          productId,
-          productNo: productNo || null,
-          productName: productName || null,
-          batchNumber: row.batchNumber.trim(),
-          seriesPrefix: row.seriesPrefix.trim() || null,
-          seriesStart: row.seriesStart.trim() || null,
-          seriesEnd: row.seriesEnd.trim() || null,
-          challanNumber: null,
-          challanQuantity: null,
-          batchQuantity: row.batchQuantity,
-          heatCode: row.heatCode.trim() || null,
-          committedDate: row.committedDate || null,
-          processId: null,
-          processName: null,
-          revision: createdWo.revision || null,
-        })
-        await addRouteCard({
-          header: {
-            routeCardNo: row.routeCardNo.trim(),
+        let batchId = ''
+        let routeCardCreated = false
+        try {
+          const batch = await addBatch({
             workOrderId: createdWo.id,
-            batchId: batch.id,
-            productId: productId || null,
-            workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
-            partNumberName: createdWo.partNumberName || null,
+            productId,
+            productNo: productNo || null,
+            productName: productName || null,
+            batchNumber: row.batchNumber.trim(),
+            seriesPrefix: row.seriesPrefix.trim() || null,
+            seriesStart: row.seriesStart.trim() || null,
+            seriesEnd: row.seriesEnd.trim() || null,
+            challanNumber: null,
+            challanQuantity: null,
+            batchQuantity: row.batchQuantity,
+            heatCode: row.heatCode.trim() || null,
+            committedDate: row.committedDate || null,
+            processId: null,
+            processName: null,
             revision: createdWo.revision || null,
-            dateCreated: createdWo.workOrderDate || todayStr(),
-            totalOperations: setupRouteLines.length,
-            status: 'Pending',
-          },
-          lines: setupRouteLines,
-        })
-        const mrRows: Partial<MaterialRequirement>[] = setupBomRows.map((bom) => ({
-          workOrderId: createdWo.id,
-          workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
-          batchNumber: batch.batchNumber,
-          workOrderDate: createdWo.workOrderDate || todayStr(),
-          productPartNo: productNo || null,
-          productPartName: productName || null,
-          componentPartNo: bom.componentPartNo || '',
-          componentPartName: bom.componentPartName || null,
-          unit: bom.unit || null,
-          quantityRequired: Number(bom.quantityRequired) || 0,
-          quantityTotal: (Number(bom.quantityRequired) || 0) * batchQty,
-          issuedQuantity: 0,
-          status: 'Open',
-        }))
-        await api.createMaterialRequirements(mrRows)
-        createdCount += 1
+          })
+          batchId = batch.id
+          await addRouteCard({
+            header: {
+              routeCardNo: row.routeCardNo.trim(),
+              workOrderId: createdWo.id,
+              batchId: batch.id,
+              productId: productId || null,
+              workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
+              partNumberName: createdWo.partNumberName || null,
+              revision: createdWo.revision || null,
+              dateCreated: createdWo.workOrderDate || todayStr(),
+              totalOperations: setupRouteLines.length,
+              status: 'Pending',
+            },
+            lines: setupRouteLines,
+          })
+          routeCardCreated = true
+          const mrRows: Partial<MaterialRequirement>[] = setupBomRows.map((bom) => ({
+            workOrderId: createdWo.id,
+            workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
+            batchNumber: batch.batchNumber,
+            workOrderDate: createdWo.workOrderDate || todayStr(),
+            productPartNo: productNo || null,
+            productPartName: productName || null,
+            componentPartNo: bom.componentPartNo || '',
+            componentPartName: bom.componentPartName || null,
+            unit: bom.unit || null,
+            quantityRequired: Number(bom.quantityRequired) || 0,
+            quantityTotal: (Number(bom.quantityRequired) || 0) * batchQty,
+            issuedQuantity: 0,
+            status: 'Open',
+          }))
+          await api.createMaterialRequirements(mrRows)
+          createdCount += 1
+        } catch (err) {
+          if (batchId && !routeCardCreated) {
+            await deleteBatch(batchId).catch(() => {})
+          }
+          throw err
+        }
       }
       toast.success(`Work order setup created for ${createdCount} batch${createdCount !== 1 ? 'es' : ''}`)
       closePanel()
