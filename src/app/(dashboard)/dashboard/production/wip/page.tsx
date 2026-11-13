@@ -70,9 +70,16 @@ export default function WIPPage() {
     const activeCards = routeCards.filter((r) => r.status !== 'Completed' && r.status !== 'Cancelled')
     return activeCards.map((rc) => {
       const batch = batches.find((b) => b.id === rc.batchId || b.batchNumber === rc.workOrderBatchNumber) || null
-      const materials = materialReqs.filter(
-        (mr) => mr.workOrderBatchNumber === rc.workOrderBatchNumber || mr.batchNumber === rc.workOrderBatchNumber
-      )
+      const batchNo = batch?.batchNumber || null
+      const seenMaterialIds = new Set<string>()
+      const materials = materialReqs.filter((mr) => {
+        const matches = batchNo
+          ? mr.batchNumber === batchNo
+          : mr.workOrderBatchNumber === rc.workOrderBatchNumber
+        if (!matches || seenMaterialIds.has(mr.id)) return false
+        seenMaterialIds.add(mr.id)
+        return true
+      })
       const allMaterialsIssued = materials.length > 0 && materials.every((m) => m.status === 'Issued')
       const mIssues = materialIssues.filter((mi) => mi.mrNumber && materials.some((m) => m.mrNumber === mi.mrNumber))
       const mReturns = materialReturns.filter((mr) => mr.mrNumber && materials.some((m) => m.mrNumber === mr.mrNumber))

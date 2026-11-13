@@ -880,7 +880,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     <div class="cell"><span class="lbl">Heat Code</span><span class="val">${esc(batch?.heatCode) || '—'}</span></div>
     <div class="cell"><span class="lbl">Work Order</span><span class="val">${esc(rc.workOrderBatchNumber || wo?.workOrderBatchNumber) || '—'}</span></div>
     <div class="cell"><span class="lbl">Batch No</span><span class="val">${esc(batch?.batchNumber) || '—'}</span></div>
-    <div class="cell"><span class="lbl">Order Qty</span><span class="val">${showNum(woQty ?? batchQty)}</span></div>
+    <div class="cell"><span class="lbl">Batch Qty</span><span class="val">${showNum(batchQty ?? woQty)}</span></div>
     <div class="cell"><span class="lbl">Customer Order</span><span class="val">${esc(wo?.customerOrderNumber) || '—'}</span></div>
     <div class="cell"><span class="lbl">Card Status</span><span class="val">${esc(rc.status) || '—'}</span></div>
     <div class="cell"><span class="lbl">Operations</span><span class="val">${lines.length}</span></div>
