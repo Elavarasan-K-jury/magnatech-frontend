@@ -1,6 +1,27 @@
 import { create } from 'zustand'
-import type { AuthState, LoginResponse } from '@/types'
+import type { AuthState, LoginResponse, User } from '@/types'
 import { logout as apiLogout } from '@/lib/api'
+
+const PLANT_DEFAULTS_VERSION = '2026-11-headquarters-default'
+
+function defaultPlantId(user: User): string | null {
+  const plants = user.plants || []
+  if (user.primaryPlantId && plants.some((plant) => plant.id === user.primaryPlantId)) return user.primaryPlantId
+  if (user.allPlants) {
+    const headquarters = plants.find((plant) => plant.isHeadquarters)
+    if (headquarters) return headquarters.id
+    return 'all'
+  }
+  return plants[0]?.id || null
+}
+
+function resolveActivePlant(user: User | null, current: string | null): string | null {
+  if (!user) return null
+  const plants = user.plants || []
+  if (current && current !== 'all' && (user.allPlants || plants.some((plant) => plant.id === current))) return current
+  if (current === 'all' && user.allPlants) return 'all'
+  return defaultPlantId(user)
+}
 
 function loadFromStorage(): Partial<AuthState> {
   if (typeof window === 'undefined') return {}
@@ -8,11 +29,19 @@ function loadFromStorage(): Partial<AuthState> {
     const accessToken = localStorage.getItem('accessToken')
     const refreshToken = localStorage.getItem('refreshToken')
     const user = localStorage.getItem('user')
+    const parsedUser = user ? JSON.parse(user) as User : null
+    let activePlantId = localStorage.getItem('activePlantId')
+    if (localStorage.getItem('plantDefaultsVersion') !== PLANT_DEFAULTS_VERSION) {
+      activePlantId = null
+      localStorage.removeItem('activePlantId')
+      localStorage.setItem('plantDefaultsVersion', PLANT_DEFAULTS_VERSION)
+    }
     return {
       accessToken,
       refreshToken,
-      user: user ? JSON.parse(user) : null,
+      user: parsedUser,
       isAuthenticated: !!accessToken,
+      activePlantId: resolveActivePlant(parsedUser, activePlantId),
     }
   } catch {
     return {}
@@ -27,19 +56,29 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   isAuthenticated: false,
+  activePlantId: null,
   ...loadFromStorage(),
 
   setAuth: (data: LoginResponse) => {
+    const activePlantId = resolveActivePlant(data.user, null)
     localStorage.setItem('accessToken', data.accessToken)
     localStorage.setItem('refreshToken', data.refreshToken)
     localStorage.setItem('user', JSON.stringify(data.user))
-    set({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken, isAuthenticated: true })
+    if (activePlantId) localStorage.setItem('activePlantId', activePlantId)
+    else localStorage.removeItem('activePlantId')
+    set({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken, isAuthenticated: true, activePlantId })
   },
 
   setTokens: (accessToken: string, refreshToken: string) => {
     localStorage.setItem('accessToken', accessToken)
     localStorage.setItem('refreshToken', refreshToken)
     set({ accessToken, refreshToken })
+  },
+
+  setActivePlant: (plantId: string | null) => {
+    if (plantId) localStorage.setItem('activePlantId', plantId)
+    else localStorage.removeItem('activePlantId')
+    set({ activePlantId: plantId })
   },
 
   logout: async () => {
@@ -50,7 +89,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem('accessToken')
       localStorage.removeItem('refreshToken')
       localStorage.removeItem('user')
-      set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false })
+      localStorage.removeItem('activePlantId')
+      set({ user: null, accessToken: null, refreshToken: null, isAuthenticated: false, activePlantId: null })
     }
   },
 
@@ -84,7 +124,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 // role/permission change reaches an open session without a re-login.
 if (typeof window !== 'undefined') {
   window.addEventListener('auth:user-updated', ((e: Event) => {
-    const detail = (e as CustomEvent).detail
-    if (detail) useAuthStore.setState({ user: detail })
+    const detail = (e as CustomEvent).detail as User | undefined
+    if (detail) {
+      const activePlantId = resolveActivePlant(detail, useAuthStore.getState().activePlantId)
+      if (activePlantId) localStorage.setItem('activePlantId', activePlantId)
+      useAuthStore.setState({ user: detail, activePlantId })
+    }
   }) as EventListener)
 }

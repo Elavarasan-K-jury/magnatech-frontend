@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, Users, Building2, ShieldCheck, LogOut, Shield,
   ChevronDown, ChevronRight, Settings, HardDrive,
@@ -11,7 +11,7 @@ import {
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
   PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
-  ClipboardCheck, CreditCard,
+  ClipboardCheck, CreditCard, Factory,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
@@ -19,6 +19,7 @@ import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Logo } from '@/components/ui/Logo'
+import { getCompany } from '@/lib/api'
 
 interface NavItem {
   href: string
@@ -54,6 +55,7 @@ const linkCls = (active: boolean) =>
 const adminItems = [
   { href: '/dashboard/users', label: 'Users', icon: Users, modulePrefix: 'USERS', featureKey: '' },
   { href: '/dashboard/departments', label: 'Departments', icon: Building2, modulePrefix: 'DEPARTMENTS', featureKey: '' },
+  { href: '/dashboard/plants', label: 'Plants', icon: Factory, modulePrefix: 'PLANTS', featureKey: '' },
   { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES', featureKey: '' },
   { href: '/dashboard/permissions', label: 'Permissions', icon: KeyRound, modulePrefix: 'PERMISSIONS', featureKey: '' },
   { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
@@ -167,6 +169,11 @@ export function Sidebar() {
   const [trainingOpen, setTrainingOpen] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [plantLabel, setPlantLabel] = useState('Plants')
+
+  useEffect(() => {
+    getCompany().then((company) => setPlantLabel(company.facilityLabelPlural || 'Plants')).catch(() => {})
+  }, [])
 
   const sa = isSuperAdmin()
   const perms = user?.permissions ?? []
@@ -191,7 +198,7 @@ export function Sidebar() {
     (item) => entitled('erp.sales') && canSee(item)
   )
   const visibleAdmin = adminItems.filter((item) =>
-    hasRBAC || canSee(item)
+    item.href === '/dashboard/plants' ? sa : (hasRBAC || canSee(item))
   )
   const visibleEngineering = engineeringItems.filter(
     (item) =>
@@ -563,7 +570,7 @@ export function Sidebar() {
                       className={linkCls(active)}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {item.featureKey ? getName(item.featureKey) : item.label}
+                      {item.href === '/dashboard/plants' ? plantLabel : item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>
                   )
                 })}

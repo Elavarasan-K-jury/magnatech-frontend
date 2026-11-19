@@ -10,10 +10,11 @@ import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getRole, getModulesWithActions, updateUser } from '@/lib/api'
+import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
+import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getRole, getModulesWithActions, updateUser, getPlantOptions, getCompany } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
-import type { User, Permission, PermissionAction, TemporaryCredential } from '@/types'
-import { Eye, Plus, Pencil, Trash2, ToggleRight, Check, Copy, KeyRound } from 'lucide-react'
+import type { User, Permission, PermissionAction, TemporaryCredential, Plant } from '@/types'
+import { Eye, Plus, Pencil, Trash2, ToggleRight, Check, Copy, KeyRound, Building2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
 
@@ -45,12 +46,17 @@ export default function UsersPage() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [plantFilter, setPlantFilter] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [toggleId, setToggleId] = useState<string | null>(null)
   const [editUser, setEditUser] = useState<User | null>(null)
   const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [viewUser, setViewUser] = useState<User | null>(null)
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
+  const [plantOptions, setPlantOptions] = useState<Plant[]>([])
+  const [plantLabel, setPlantLabel] = useState('Plants')
+  const [createPlantIds, setCreatePlantIds] = useState<string[]>([])
+  const [createPrimaryPlantId, setCreatePrimaryPlantId] = useState('')
   const [allRoles, setAllRoles] = useState<{ id: string; name: string }[]>([])
   const [showCreate, setShowCreate] = useState(false)
   const [createForm, setCreateForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
@@ -83,6 +89,7 @@ export default function UsersPage() {
       (u) =>
         inDateRange(u.createdAt, dateFrom, dateTo) &&
         (!statusFilter || (statusFilter === 'active' ? u.isActive : !u.isActive)) &&
+        (!plantFilter || (u.plants || []).some((plant) => plant.id === plantFilter)) &&
         (!q ||
           u.firstName.toLowerCase().includes(q) ||
           u.lastName.toLowerCase().includes(q) ||
@@ -91,10 +98,12 @@ export default function UsersPage() {
           (u.department?.name || '').toLowerCase().includes(q) ||
           (u.role?.name || '').toLowerCase().includes(q))
     )
-  }, [users, search, dateFrom, dateTo, statusFilter])
+  }, [users, search, dateFrom, dateTo, statusFilter, plantFilter])
   useEffect(() => {
     getDepartmentOptions().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
     getRoleOptions().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name }))))
+    getPlantOptions().then(setPlantOptions).catch(() => {})
+    getCompany().then((company) => setPlantLabel(company.facilityLabelPlural || 'Plants')).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -156,7 +165,7 @@ export default function UsersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     const { password, ...rest } = createForm
-    const payload: Record<string, unknown> = { ...rest, password: password || undefined, level: rest.level || null }
+    const payload: Record<string, unknown> = { ...rest, password: password || undefined, level: rest.level || null, plantIds: createPlantIds, primaryPlantId: createPrimaryPlantId || createPlantIds[0] || null }
     if (!roleHasAll && Object.keys(actionSelections).length > 0) {
       payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
     }
@@ -165,6 +174,8 @@ export default function UsersPage() {
       const created = await createUser(payload as Parameters<typeof createUser>[0])
       setShowCreate(false)
       setCreateForm({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', password: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
+      setCreatePlantIds([])
+      setCreatePrimaryPlantId('')
       setRolePerms([])
       setRoleHasAll(false)
       setActionSelections({})
@@ -242,7 +253,7 @@ export default function UsersPage() {
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter('') }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setStatusFilter(''); setPlantFilter('') }}
             count={filtered.length}
           >
             <Select
@@ -256,6 +267,16 @@ export default function UsersPage() {
               ]}
               className="w-44"
             />
+            <Select
+              label={plantLabel}
+              value={plantFilter}
+              onChange={(e) => setPlantFilter(e.target.value)}
+              options={[
+                { value: '', label: `All ${plantLabel}` },
+                ...plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` })),
+              ]}
+              className="w-52"
+            />
           </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
@@ -265,6 +286,23 @@ export default function UsersPage() {
               { key: 'email', header: 'Email' },
               { key: 'department', header: 'Department', render: (u: User) => u.department?.name || '-' },
               { key: 'role', header: 'Role', render: (u: User) => u.role?.name || '-' },
+              {
+                key: 'plants',
+                header: plantLabel,
+                render: (u: User) => {
+                  const assigned = u.plants || []
+                  if (assigned.length === 0) return <span className="text-text-muted">-</span>
+                  return (
+                    <div className="flex flex-wrap gap-1 max-w-56">
+                      {assigned.map((plant) => (
+                        <Badge key={plant.id} variant={plant.id === u.primaryPlantId ? 'success' : 'default'}>
+                          {plant.name}{plant.id === u.primaryPlantId ? ' · Primary' : ''}
+                        </Badge>
+                      ))}
+                    </div>
+                  )
+                },
+              },
               { key: 'level', header: 'Level', render: (u: User) => u.level || '-' },
               { key: 'isActive', header: 'Status', render: (u: User) => (
                 <Badge variant={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
@@ -282,6 +320,15 @@ export default function UsersPage() {
 
                   )}
 
+                  {can('USERS_EDIT') && (
+                    <button
+                      onClick={() => router.push(`/dashboard/users/${u.id}`)}
+                      className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10"
+                      title={`Manage ${plantLabel.toLowerCase()} access`}
+                    >
+                      <Building2 className="w-4 h-4" />
+                    </button>
+                  )}
                   {can('USERS_EDIT') && (
                     <button onClick={() => openEdit(u)} className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10">
                       <Pencil className="w-4 h-4" />
@@ -324,6 +371,27 @@ export default function UsersPage() {
             <Input label="Temporary Password (leave blank to generate securely)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
             <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
             <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
+            <MultiSearchSelect
+              label={plantLabel}
+              options={plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` }))}
+              value={createPlantIds}
+              onChange={(ids) => {
+                setCreatePlantIds(ids)
+                if (!ids.includes(createPrimaryPlantId)) setCreatePrimaryPlantId(ids[0] || '')
+              }}
+              placeholder={`Select ${plantLabel.toLowerCase()}`}
+            />
+            {createPlantIds.length > 1 && (
+              <Select
+                label="Primary Plant"
+                options={createPlantIds.map((id) => {
+                  const plant = plantOptions.find((x) => x.id === id)
+                  return { value: id, label: plant ? `${plant.name} (${plant.code})` : id }
+                })}
+                value={createPrimaryPlantId}
+                onChange={(e) => setCreatePrimaryPlantId(e.target.value)}
+              />
+            )}
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" checked={createForm.whatsappSupportVisible} onChange={e => setCreateForm({ ...createForm, whatsappSupportVisible: e.target.checked })} className="w-4 h-4 accent-[var(--color-primary)]" />
               <span className="text-sm text-text-primary">Show WhatsApp support button for this user</span>
@@ -441,6 +509,7 @@ export default function UsersPage() {
             <Input label="Level" value={viewUser.level || '-'} disabled />
             <Input label="Department" value={viewUser.department?.name || '-'} disabled />
             <Input label="Role" value={viewUser.role?.name || '-'} disabled />
+            <Input label={plantLabel} value={(viewUser.plants || []).map((plant) => `${plant.name} (${plant.code})`).join(', ') || '-'} disabled />
             <Input label="WhatsApp Support" value={viewUser.whatsappSupportVisible ? 'Visible' : 'Hidden'} disabled />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setViewUser(null)}>Close</Button>

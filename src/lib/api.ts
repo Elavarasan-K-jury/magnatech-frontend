@@ -12,6 +12,10 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    const plantId = localStorage.getItem('activePlantId')
+    if (plantId && plantId !== 'all') {
+      config.headers['X-Plant-Id'] = plantId
+    }
   }
   return config
 })
@@ -176,7 +180,7 @@ export async function getUser(id: string) {
   return data.data as import('@/types').User
 }
 
-export async function createUser(payload: Partial<import('@/types').User> & { email: string; firstName: string; lastName: string; departmentId: string; roleId: string; password?: string; permissionIds?: string[]; permissionActions?: import('@/types').PermissionAction[] }) {
+export async function createUser(payload: Partial<import('@/types').User> & { email: string; firstName: string; lastName: string; departmentId: string; roleId: string; password?: string; permissionIds?: string[]; permissionActions?: import('@/types').PermissionAction[]; plantIds?: string[]; primaryPlantId?: string | null }) {
   const { data } = await api.post('/auth/users', payload)
   return data.data as import('@/types').User & { temporaryPassword?: string; mustChangePassword?: boolean }
 }
@@ -197,7 +201,7 @@ export async function toggleUserStatus(id: string) {
 
 export async function getDepartments() {
   const { data } = await api.get('/auth/departments')
-  return data.data as import('@/types').Department[]
+  return (data?.data ?? []) as import('@/types').Department[]
 }
 
 export async function getDepartment(id: string) {
@@ -226,7 +230,7 @@ export async function toggleDepartmentStatus(id: string) {
 
 export async function getRoles() {
   const { data } = await api.get('/auth/roles')
-  return data.data as import('@/types').Role[]
+  return (data?.data ?? []) as import('@/types').Role[]
 }
 
 /* Lightweight permission-free pickers (any authenticated user) */
@@ -246,6 +250,55 @@ export async function getUserOptions() {
 export async function getDepartmentOptions() {
   const { data } = await api.get('/auth/departments/options')
   return data.data as { id: string; name: string; slug: string }[]
+}
+
+export async function getPlants(params?: Record<string, string>) {
+  const { data } = await api.get('/auth/plants', { params })
+  return data as import('@/types').ApiResponse<import('@/types').Plant[]>
+}
+
+export async function getPlantOptions() {
+  const { data } = await api.get('/auth/plants/options')
+  return data.data as import('@/types').Plant[]
+}
+
+export async function getPlant(id: string) {
+  const { data } = await api.get(`/auth/plants/${id}`)
+  return data.data as import('@/types').Plant
+}
+
+export async function createPlant(payload: Partial<import('@/types').Plant>) {
+  const { data } = await api.post('/auth/plants', payload)
+  return data.data as import('@/types').Plant
+}
+
+export async function updatePlant(id: string, payload: Partial<import('@/types').Plant>) {
+  const { data } = await api.put(`/auth/plants/${id}`, payload)
+  return data.data as import('@/types').Plant
+}
+
+export async function deletePlant(id: string) {
+  await api.delete(`/auth/plants/${id}`)
+}
+
+export async function togglePlantStatus(id: string) {
+  const { data } = await api.patch(`/auth/plants/${id}/status`)
+  return data.data as import('@/types').Plant
+}
+
+export async function getUserPlantAccess(id: string) {
+  const { data } = await api.get(`/auth/users/${id}/plants`)
+  return data.data as { plants: import('@/types').Plant[]; plantIds: string[]; primaryPlantId: string | null; assignments: import('@/types').PlantAssignment[]; scheduledAssignments: import('@/types').PlantAssignment[] }
+}
+
+export async function updateUserPlants(id: string, payload: { plantIds: string[]; primaryPlantId?: string | null; effectiveAt?: string | null; reason?: string | null }) {
+  const { data } = await api.put(`/auth/users/${id}/plants`, payload)
+  return data.data as { plants: import('@/types').Plant[]; plantIds: string[]; primaryPlantId: string | null; assignments: import('@/types').PlantAssignment[]; scheduledAssignments: import('@/types').PlantAssignment[] }
+}
+
+export async function cancelScheduledUserPlants(id: string) {
+  const { data } = await api.delete(`/auth/users/${id}/plants/scheduled`)
+  return data.data as { plants: import('@/types').Plant[]; plantIds: string[]; primaryPlantId: string | null; assignments: import('@/types').PlantAssignment[]; scheduledAssignments: import('@/types').PlantAssignment[] }
 }
 
 export async function getRole(id: string) {
@@ -324,22 +377,22 @@ export async function getUserPermissionActions(id: string) {
 
 export async function getUpcomingBirthdays() {
   const { data } = await api.get('/auth/users/birthdays/upcoming')
-  return data.data as (import('@/types').User & { daysUntilBirthday: number })[]
+  return (data?.data ?? []) as (import('@/types').User & { daysUntilBirthday: number })[]
 }
 
 export async function getTodayBirthdays() {
   const { data } = await api.get('/auth/today-birthdays')
-  return data.data as import('@/types').User[]
+  return (data?.data ?? []) as import('@/types').User[]
 }
 
 export async function getAbsentToday() {
   const { data } = await api.get('/auth/absent-today')
-  return data.data as import('@/types').User[]
+  return (data?.data ?? []) as import('@/types').User[]
 }
 
 export async function getLoggedInToday() {
   const { data } = await api.get('/auth/logged-in-today')
-  return data.data as import('@/types').User[]
+  return (data?.data ?? []) as import('@/types').User[]
 }
 
 export async function logout() {

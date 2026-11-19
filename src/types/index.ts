@@ -1,3 +1,36 @@
+export interface Plant {
+  id: string
+  name: string
+  code: string
+  address?: string | null
+  city?: string | null
+  state?: string | null
+  country?: string | null
+  pincode?: string | null
+  phone?: string | null
+  email?: string | null
+  gstNumber?: string | null
+  isActive: boolean
+  isHeadquarters?: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PlantAssignment {
+  id: string
+  plantId: string
+  plant?: Plant
+  isPrimary: boolean
+  status: 'active' | 'scheduled' | 'ended' | 'cancelled' | string
+  validFrom: string
+  validTo: string | null
+  transferGroupId: string | null
+  reason: string | null
+  assignedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface User {
   id: string
   email: string
@@ -19,6 +52,11 @@ export interface User {
   daysUntilBirthday?: number
   lastLoginAt: string | null
   whatsappSupportVisible?: boolean
+  plants?: Plant[]
+  primaryPlantId?: string | null
+  plantAssignments?: PlantAssignment[]
+  scheduledPlantAssignments?: PlantAssignment[]
+  allPlants?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -1703,8 +1741,10 @@ export interface AuthState {
   accessToken: string | null
   refreshToken: string | null
   isAuthenticated: boolean
+  activePlantId: string | null
   setAuth: (data: LoginResponse) => void
   setTokens: (accessToken: string, refreshToken: string) => void
+  setActivePlant: (plantId: string | null) => void
   logout: () => Promise<void>
   can: (permission: string) => boolean
   canManageRBAC: () => boolean
@@ -2250,6 +2290,8 @@ export interface Company {
   gstNumber: string | null
   email: string | null
   phone: string | null
+  facilityLabelSingular: string
+  facilityLabelPlural: string
   createdAt: string
   updatedAt: string
 }

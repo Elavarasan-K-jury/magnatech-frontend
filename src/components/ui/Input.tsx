@@ -5,9 +5,10 @@ import { cn } from '@/lib/utils'
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string
   error?: string
+  helperText?: string
 }
 
-export function Input({ label, error, className, id, ...props }: InputProps) {
+export function Input({ label, error, helperText, className, id, ...props }: InputProps) {
   return (
     <div className="space-y-1 group">
       {label && (
@@ -28,7 +29,7 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
         )}
         {...props}
       />
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error ? <p className="text-sm text-error">{error}</p> : helperText ? <p className="text-xs text-text-muted">{helperText}</p> : null}
     </div>
   )
 }

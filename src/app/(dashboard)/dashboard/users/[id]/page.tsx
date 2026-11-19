@@ -8,10 +8,12 @@ import { Select } from '@/components/ui/Select'
 import { Modal } from '@/components/ui/Modal'
 import { Card, CardHeader, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
+import { Textarea } from '@/components/ui/Textarea'
 import { useAuthStore } from '@/store/authStore'
-import { getUser, updateUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getUserPermissionActions, updateUserPermissions, resetUserPassword } from '@/lib/api'
-import type { User, TemporaryCredential } from '@/types'
-import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2, Copy } from 'lucide-react'
+import { getUser, updateUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getUserPermissionActions, updateUserPermissions, resetUserPassword, getPlantOptions, updateUserPlants, cancelScheduledUserPlants, getCompany } from '@/lib/api'
+import type { User, TemporaryCredential, Plant, PlantAssignment } from '@/types'
+import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2, Copy, Building2, CalendarClock } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 
 const ACTIONS = ['VIEW', 'CREATE', 'EDIT', 'DELETE']
@@ -53,11 +55,25 @@ export default function EditUserPage() {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', employeeCode: '', level: '', departmentId: '', roleId: '', whatsappSupportVisible: false })
   const [depts, setDepts] = useState<{ value: string; label: string }[]>([])
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([])
+  const [plantOptions, setPlantOptions] = useState<Plant[]>([])
+  const [plantLabelSingular, setPlantLabelSingular] = useState('Plant')
+  const [plantLabelPlural, setPlantLabelPlural] = useState('Plants')
+  const [selectedPlantIds, setSelectedPlantIds] = useState<string[]>([])
+  const [primaryPlantId, setPrimaryPlantId] = useState('')
+  const [effectiveAt, setEffectiveAt] = useState('')
+  const [transferReason, setTransferReason] = useState('')
+  const [savingPlants, setSavingPlants] = useState(false)
+  const [plantAssignments, setPlantAssignments] = useState<PlantAssignment[]>([])
+  const [scheduledAssignments, setScheduledAssignments] = useState<PlantAssignment[]>([])
 
   useEffect(() => {
     getUser(id).then((u) => {
       setUser(u)
       setForm({ firstName: u.firstName, lastName: u.lastName, email: u.email, employeeCode: u.employeeCode || '', level: u.level || '', departmentId: u.departmentId, roleId: u.roleId, whatsappSupportVisible: u.whatsappSupportVisible ?? false })
+      setSelectedPlantIds((u.plants || []).map((plant) => plant.id))
+      setPrimaryPlantId(u.primaryPlantId || '')
+      setPlantAssignments(u.plantAssignments || [])
+      setScheduledAssignments(u.scheduledPlantAssignments || [])
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [id])
@@ -81,6 +97,20 @@ export default function EditUserPage() {
   useEffect(() => {
     getDepartmentOptions().then((d) => setDepts(d.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
     getRoleOptions().then((r) => setRoles(r.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
+    getPlantOptions().then(setPlantOptions).catch(() => {})
+    getCompany().then((company) => {
+      setPlantLabelSingular(company.facilityLabelSingular || 'Plant')
+      setPlantLabelPlural(company.facilityLabelPlural || 'Plants')
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const previousOverflow = root.style.overflow
+    root.style.overflow = 'hidden'
+    return () => {
+      root.style.overflow = previousOverflow
+    }
   }, [])
 
   function setAction(permId: string, key: string, value: boolean) {
@@ -123,13 +153,72 @@ export default function EditUserPage() {
     }
   }
 
+  async function handleSavePlants() {
+    if (!user || selectedPlantIds.length === 0) {
+      toast.error(`Select at least one ${plantLabelSingular.toLowerCase()}`)
+      return
+    }
+    setSavingPlants(true)
+    try {
+      const access = await updateUserPlants(id, {
+        plantIds: selectedPlantIds,
+        primaryPlantId: primaryPlantId || selectedPlantIds[0],
+        effectiveAt: effectiveAt ? new Date(effectiveAt).toISOString() : null,
+        reason: transferReason || null,
+      })
+      setUser({
+        ...user,
+        plants: access.plants,
+        primaryPlantId: access.primaryPlantId,
+        plantAssignments: access.assignments,
+        scheduledPlantAssignments: access.scheduledAssignments,
+      })
+      setPlantAssignments(access.assignments)
+      setScheduledAssignments(access.scheduledAssignments)
+      setPrimaryPlantId(access.primaryPlantId || selectedPlantIds[0])
+      setEffectiveAt('')
+      setTransferReason('')
+      toast.success(effectiveAt ? `${plantLabelSingular} transfer scheduled` : `${plantLabelSingular} access updated`)
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
+        || (err as { message?: string })?.message
+        || `Failed to update ${plantLabelSingular.toLowerCase()} access`
+      toast.error(msg)
+    } finally {
+      setSavingPlants(false)
+    }
+  }
+
+  async function handleCancelScheduled() {
+    if (!user) return
+    try {
+      const access = await cancelScheduledUserPlants(id)
+      setUser({
+        ...user,
+        plants: access.plants,
+        primaryPlantId: access.primaryPlantId,
+        plantAssignments: access.assignments,
+        scheduledPlantAssignments: access.scheduledAssignments,
+      })
+      setPlantAssignments(access.assignments)
+      setScheduledAssignments(access.scheduledAssignments)
+      toast.success('Scheduled transfer cancelled')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
+        || (err as { message?: string })?.message
+        || 'Failed to cancel transfer'
+      toast.error(msg)
+    }
+  }
+
   async function handleToggle() {
     try {
       const updated = await toggleUserStatus(id)
       setUser(updated)
       toast.success('User status updated')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to toggle status')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg || 'Failed to toggle status')
     }
   }
 
@@ -141,8 +230,9 @@ export default function EditUserPage() {
       if (result.temporaryPassword) {
         setTempCredential({ email: result.email, temporaryPassword: result.temporaryPassword })
       }
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to reset password')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(msg || 'Failed to reset password')
     } finally {
       setResettingPwd(false)
     }
@@ -178,8 +268,8 @@ export default function EditUserPage() {
   if (!user) return <div className="text-error">User not found</div>
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="max-w-3xl mx-auto flex h-full flex-col">
+      <div className="flex shrink-0 items-center justify-between mb-4">
         <div>
           <button onClick={() => router.back()} className="flex items-center gap-2 text-sm text-text-muted hover:text-text-primary mb-2 transition-colors">
             <ArrowLeft className="w-4 h-4" /> Back
@@ -201,7 +291,8 @@ export default function EditUserPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 pb-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardHeader><h3 className="font-medium text-text-primary">Details</h3></CardHeader>
           <CardContent>
@@ -260,6 +351,106 @@ export default function EditUserPage() {
         </Card>
       </div>
 
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-primary" />
+              <h3 className="font-medium text-text-primary">{plantLabelPlural} Access</h3>
+            </div>
+            {scheduledAssignments.length > 0 && canEdit && (
+              <Button variant="secondary" size="sm" onClick={handleCancelScheduled}>
+                Cancel Scheduled Transfer
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(user.plants || []).length === 0 ? (
+              <p className="text-xs text-text-muted">No {plantLabelPlural.toLowerCase()} assigned.</p>
+            ) : (
+              (user.plants || []).map((plant) => (
+                <Badge key={plant.id} variant={plant.id === user.primaryPlantId ? 'success' : 'default'}>
+                  {plant.name} ({plant.code}){plant.id === user.primaryPlantId ? ' · Primary' : ''}
+                </Badge>
+              ))
+            )}
+          </div>
+
+          {scheduledAssignments.length > 0 && (
+            <div className="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-text-primary flex items-start gap-2">
+              <CalendarClock className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium">Scheduled transfer</p>
+                <p className="text-text-muted mt-0.5">
+                  Effective {new Date(scheduledAssignments[0].validFrom).toLocaleString()}: {scheduledAssignments.map((a) => a.plant?.name || a.plantId).join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {canEdit && (
+            <>
+              <MultiSearchSelect
+                label={`Assigned ${plantLabelPlural}`}
+                options={plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` }))}
+                value={selectedPlantIds}
+                onChange={(ids) => {
+                  setSelectedPlantIds(ids)
+                  if (!ids.includes(primaryPlantId)) setPrimaryPlantId(ids[0] || '')
+                }}
+                placeholder={`Select ${plantLabelPlural.toLowerCase()}`}
+              />
+              {selectedPlantIds.length > 1 && (
+                <Select
+                  label={`Primary ${plantLabelSingular}`}
+                  options={selectedPlantIds.map((plantId) => {
+                    const plant = plantOptions.find((x) => x.id === plantId)
+                    return { value: plantId, label: plant ? `${plant.name} (${plant.code})` : plantId }
+                  })}
+                  value={primaryPlantId}
+                  onChange={(e) => setPrimaryPlantId(e.target.value)}
+                />
+              )}
+              <Input
+                label="Effective From (leave blank for immediate)"
+                type="datetime-local"
+                value={effectiveAt}
+                onChange={(e) => setEffectiveAt(e.target.value)}
+              />
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1">Transfer Reason</label>
+                <Textarea rows={2} value={transferReason} onChange={(e) => setTransferReason(e.target.value)} placeholder="Optional" />
+              </div>
+              <Button onClick={handleSavePlants} loading={savingPlants}>
+                <Save className="w-4 h-4 mr-2" /> Save {plantLabelSingular} Access
+              </Button>
+            </>
+          )}
+
+          {plantAssignments.length > 0 && (
+            <div className="pt-2 border-t border-border">
+              <p className="text-xs font-medium text-text-muted mb-2">Assignment History</p>
+              <div className="space-y-1.5">
+                {[...plantAssignments].reverse().map((assignment) => (
+                  <div key={assignment.id} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-text-primary">
+                      {assignment.plant?.name || assignment.plantId} {assignment.isPrimary ? '· Primary' : ''}
+                    </span>
+                    <span className="text-text-muted">
+                      {new Date(assignment.validFrom).toLocaleDateString()}
+                      {assignment.validTo ? ` → ${new Date(assignment.validTo).toLocaleDateString()}` : ' → present'}
+                      {' · '}{assignment.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {permData && (
         <Card>
           <CardHeader>
@@ -283,7 +474,7 @@ export default function EditUserPage() {
                 <p className="text-xs text-text-muted mb-4">
                   Configure action-level permissions for this user.
                 </p>
-                <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                <div className="space-y-2">
                   {groupPerms(permData.permissions).map((g) => {
                     const hasCrud = Object.keys(g.crud).length > 0
                     if (!hasCrud && g.others.length === 0) return null
@@ -379,6 +570,8 @@ export default function EditUserPage() {
           </CardContent>
         </Card>
       )}
+
+      </div>
 
       <Modal open={showResetPwd} onClose={() => setShowResetPwd(false)} title="Reset Password">
         <div className="space-y-4">

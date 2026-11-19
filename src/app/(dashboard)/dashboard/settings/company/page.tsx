@@ -23,7 +23,7 @@ export default function CompanyPage() {
   const canDanger = isSuperAdmin()
   const [company, setCompany] = useState<Company | null>(null)
   const [form, setForm] = useState({
-    name: '', address: '', pincode: '', state: '', country: '', gstNumber: '', email: '', phone: '', logoUrl: '', logoUrlDark: '',
+    name: '', address: '', pincode: '', state: '', country: '', gstNumber: '', email: '', phone: '', logoUrl: '', logoUrlDark: '', facilityLabelSingular: 'Plant', facilityLabelPlural: 'Plants',
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -43,6 +43,7 @@ export default function CompanyPage() {
           name: data.name || '', address: data.address || '', pincode: data.pincode || '',
           state: data.state || '', country: data.country || '', gstNumber: data.gstNumber || '',
           email: data.email || '', phone: data.phone || '', logoUrl: data.logoUrl || '', logoUrlDark: data.logoUrlDark || '',
+          facilityLabelSingular: data.facilityLabelSingular || 'Plant', facilityLabelPlural: data.facilityLabelPlural || 'Plants',
         })
       } catch {
         toast.error('Failed to load company details')
@@ -194,6 +195,18 @@ export default function CompanyPage() {
               placeholder="e.g. India"
               value={form.country}
               onChange={(e) => setForm({ ...form, country: e.target.value })}
+            />
+            <Input
+              label="Facility Label (Singular)"
+              placeholder="e.g. Plant or Unit"
+              value={form.facilityLabelSingular}
+              onChange={(e) => setForm({ ...form, facilityLabelSingular: e.target.value })}
+            />
+            <Input
+              label="Facility Label (Plural)"
+              placeholder="e.g. Plants or Units"
+              value={form.facilityLabelPlural}
+              onChange={(e) => setForm({ ...form, facilityLabelPlural: e.target.value })}
             />
           </div>
 

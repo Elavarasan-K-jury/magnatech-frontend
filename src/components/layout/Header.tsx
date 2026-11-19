@@ -3,16 +3,18 @@
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useNotificationStore } from '@/store/notificationStore'
-import { LogOut, Sun, Moon, Bell, X } from 'lucide-react'
+import { LogOut, Sun, Moon, Bell, X, Building2 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
+import { Logo } from '@/components/ui/Logo'
 import { SupportWidget } from '@/components/support/SupportWidget'
 import { resolveFileUrl, timeAgo } from '@/lib/utils'
-import type { ThemeMode } from '@/types'
+import { getCompany, getPlantOptions } from '@/lib/api'
+import type { Plant, ThemeMode } from '@/types'
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
   { mode: 'light', label: 'Light', icon: Sun },
@@ -22,6 +24,11 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
 export function Header() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
+  const activePlantId = useAuthStore((s) => s.activePlantId)
+  const setActivePlant = useAuthStore((s) => s.setActivePlant)
+  const [facilityLabel, setFacilityLabel] = useState('Plants')
+  const [facilityLabelSingular, setFacilityLabelSingular] = useState('Plant')
+  const [allPlantOptions, setAllPlantOptions] = useState<Plant[] | null>(null)
   const { mode: themeMode, previewMode, save } = useThemeStore()
   const router = useRouter()
   const notifEnabled = useNotificationStore((s) => s.enabled)
@@ -30,10 +37,27 @@ export function Header() {
   const markRead = useNotificationStore((s) => s.markRead)
   const markAllRead = useNotificationStore((s) => s.markAllRead)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null)
+  const [pendingPlantChange, setPendingPlantChange] = useState<{ id: string; name: string } | null>(null)
   const [showThemeMenu, setShowThemeMenu] = useState(false)
   const [showBellMenu, setShowBellMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const bellMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!user) return
+    getCompany()
+      .then((company) => {
+        setFacilityLabel(company.facilityLabelPlural || 'Plants')
+        setFacilityLabelSingular(company.facilityLabelSingular || 'Plant')
+      })
+      .catch(() => {})
+    if (user.allPlants) {
+      getPlantOptions().then(setAllPlantOptions).catch(() => setAllPlantOptions([]))
+    }
+  }, [user])
+
+  const plants = user?.allPlants ? (allPlantOptions ?? []) : (user?.plants ?? [])
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -48,6 +72,30 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [showThemeMenu, showBellMenu])
 
+  function handlePlantChange(value: string) {
+    if (value === 'all') {
+      router.push('/dashboard/plants')
+      return
+    }
+    const next = value || null
+    if (next === activePlantId) return
+    const plant = plants.find((item) => item.id === next)
+    if (!plant) return
+    setPendingPlantChange({
+      id: plant.id,
+      name: `${plant.name} (${plant.code})${plant.isHeadquarters ? ' · HQ' : ''}`,
+    })
+  }
+
+  function confirmPlantChange() {
+    if (!pendingPlantChange) return
+    const { id, name } = pendingPlantChange
+    setPendingPlantChange(null)
+    setSwitchingTo(name)
+    setActivePlant(id)
+    window.setTimeout(() => { window.location.href = '/dashboard' }, 900)
+  }
+
   function openNotification(n: { id: string; link: string | null }) {
     markRead(n.id)
     setShowBellMenu(false)
@@ -58,6 +106,22 @@ export function Header() {
     <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40 shadow-[0_1px_2px_rgba(0,0,0,0.12),0_10px_28px_-24px_rgba(0,0,0,0.5)]">
       <GlobalSearch />
       <div className="flex items-center gap-3">
+        {(user?.allPlants || (user?.plants?.length ?? 0) > 0) && (
+          <label className="hidden md:flex items-center gap-1.5 text-xs text-text-muted">
+            <Building2 className="w-3.5 h-3.5" />
+            <select
+              value={activePlantId || (user?.allPlants ? 'all' : '')}
+              onChange={(e) => handlePlantChange(e.target.value)}
+              className="max-w-40 bg-transparent border border-border rounded-md px-2 py-1 text-xs text-text-primary outline-none focus:border-primary"
+              title={facilityLabel}
+            >
+              {user?.allPlants && <option value="all">All {facilityLabel}</option>}
+              {plants.map((plant) => (
+                <option key={plant.id} value={plant.id}>{plant.name} ({plant.code}){plant.isHeadquarters ? ' · HQ' : ''}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="relative" ref={menuRef}>
             <button
               onClick={() => setShowThemeMenu(!showThemeMenu)}
@@ -177,6 +241,20 @@ export function Header() {
         </button>
       </div>
 
+      <Modal
+        open={!!pendingPlantChange}
+        onClose={() => setPendingPlantChange(null)}
+        title={`Switch ${facilityLabelSingular}`}
+      >
+        <p className="text-xs text-text-muted mb-4">
+          Switch to <strong className="text-text-primary">{pendingPlantChange?.name}</strong>? The page will reload with this {facilityLabelSingular.toLowerCase()}&apos;s data.
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setPendingPlantChange(null)}>Cancel</Button>
+          <Button onClick={confirmPlantChange}>Switch</Button>
+        </div>
+      </Modal>
+
       <Modal open={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} title="Sign Out">
         <p className="text-xs text-text-muted mb-4">Are you sure you want to sign out?</p>
         <div className="flex justify-end gap-3">
@@ -184,6 +262,16 @@ export function Header() {
           <Button variant="danger" onClick={async () => { setShowLogoutConfirm(false); await logout(); window.location.href = '/login' }}>Sign Out</Button>
         </div>
       </Modal>
+      {switchingTo && (
+        <div className="plant-switch-overlay fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5" role="status" aria-live="polite">
+          <Logo className="h-16 w-48 sm:h-20 sm:w-60" />
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" aria-hidden="true" />
+          <div className="text-center">
+            <p className="text-sm font-semibold text-text-primary">Switching to {switchingTo}</p>
+            <p className="mt-1 text-xs text-text-muted">Loading {facilityLabel.toLowerCase()} data…</p>
+          </div>
+        </div>
+      )}
     </header>
   )
 }
