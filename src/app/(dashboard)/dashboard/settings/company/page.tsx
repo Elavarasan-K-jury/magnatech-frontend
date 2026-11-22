@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/Textarea'
 import { Modal } from '@/components/ui/Modal'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAuthStore } from '@/store/authStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import { Save, Building2, Upload, X, AlertTriangle, Trash2, RotateCcw, Database, HardDrive } from 'lucide-react'
 import { getCompany, updateCompany, uploadFile, getDataWipeStatus, performDataWipe, revertDataWipe } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -20,6 +21,7 @@ const DELETE_PHRASE = 'DELETE ALL'
 export default function CompanyPage() {
   const can = useAuthStore((s) => s.can)
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const canDanger = isSuperAdmin()
   const [company, setCompany] = useState<Company | null>(null)
   const [form, setForm] = useState({
@@ -196,18 +198,22 @@ export default function CompanyPage() {
               value={form.country}
               onChange={(e) => setForm({ ...form, country: e.target.value })}
             />
-            <Input
-              label="Facility Label (Singular)"
-              placeholder="e.g. Plant or Unit"
-              value={form.facilityLabelSingular}
-              onChange={(e) => setForm({ ...form, facilityLabelSingular: e.target.value })}
-            />
-            <Input
-              label="Facility Label (Plural)"
-              placeholder="e.g. Plants or Units"
-              value={form.facilityLabelPlural}
-              onChange={(e) => setForm({ ...form, facilityLabelPlural: e.target.value })}
-            />
+            {multiLevelOrg && (
+              <>
+                <Input
+                  label="Facility Label (Singular)"
+                  placeholder="e.g. Plant or Unit"
+                  value={form.facilityLabelSingular}
+                  onChange={(e) => setForm({ ...form, facilityLabelSingular: e.target.value })}
+                />
+                <Input
+                  label="Facility Label (Plural)"
+                  placeholder="e.g. Plants or Units"
+                  value={form.facilityLabelPlural}
+                  onChange={(e) => setForm({ ...form, facilityLabelPlural: e.target.value })}
+                />
+              </>
+            )}
           </div>
 
           <div>

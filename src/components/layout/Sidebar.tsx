@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -156,6 +157,7 @@ export function Sidebar() {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const hasModuleAccess = useAuthStore((s) => s.hasModuleAccess)
   const user = useAuthStore((s) => s.user)
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const hasRBAC = isSuperAdmin() || canManageRBAC()
   const { getName } = useFeatureNames()
   const [salesOpen, setSalesOpen] = useState(true)
@@ -197,9 +199,10 @@ export function Sidebar() {
   const visibleSales = salesItems.filter(
     (item) => entitled('erp.sales') && canSee(item)
   )
-  const visibleAdmin = adminItems.filter((item) =>
-    item.href === '/dashboard/plants' ? sa : (hasRBAC || canSee(item))
-  )
+  const visibleAdmin = adminItems.filter((item) => {
+    if (item.href === '/dashboard/plants') return multiLevelOrg && sa
+    return hasRBAC || canSee(item)
+  })
   const visibleEngineering = engineeringItems.filter(
     (item) =>
       entitled('erp.engineering') &&

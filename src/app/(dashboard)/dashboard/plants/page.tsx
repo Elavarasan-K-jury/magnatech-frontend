@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { getPlants, createPlant, updatePlant, deletePlant, togglePlantStatus, getCompany } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import type { Plant } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Factory, Building2, Check } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
@@ -30,6 +31,7 @@ export default function PlantsPage() {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
   const activePlantId = useAuthStore((s) => s.activePlantId)
   const setActivePlant = useAuthStore((s) => s.setActivePlant)
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const [plants, setPlants] = useState<Plant[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -50,8 +52,8 @@ export default function PlantsPage() {
   const admin = isSuperAdmin()
 
   useEffect(() => {
-    if (!admin) router.replace('/dashboard')
-  }, [admin, router])
+    if (!admin || !multiLevelOrg) router.replace('/dashboard')
+  }, [admin, multiLevelOrg, router])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -64,13 +66,14 @@ export default function PlantsPage() {
   }, [])
 
   useEffect(() => {
+    if (!admin || !multiLevelOrg) return
     let active = true
     getPlants()
       .then((res) => { if (active) setPlants(res.data) })
       .catch(() => {})
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [])
+  }, [admin, multiLevelOrg])
   useEffect(() => {
     getCompany().then((company) => {
       setLabel(company.facilityLabelPlural || 'Plants')
@@ -163,7 +166,7 @@ export default function PlantsPage() {
     window.setTimeout(() => { window.location.href = '/dashboard' }, 900)
   }
 
-  if (!admin) return null
+  if (!admin || !multiLevelOrg) return null
 
   const hasHeadquarters = plants.some((plant) => plant.isHeadquarters)
   const activePlant = plants.find((plant) => plant.id === activePlantId)

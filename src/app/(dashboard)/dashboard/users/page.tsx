@@ -13,6 +13,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { getUsers, createUser, deleteUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getRole, getModulesWithActions, updateUser, getPlantOptions, getCompany } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import type { User, Permission, PermissionAction, TemporaryCredential, Plant } from '@/types'
 import { Eye, Plus, Pencil, Trash2, ToggleRight, Check, Copy, KeyRound, Building2 } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
@@ -40,6 +41,7 @@ function groupPerms(perms: Permission[]) {
 export default function UsersPage() {
   const router = useRouter()
   const can = useAuthStore((s) => s.can)
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -89,7 +91,7 @@ export default function UsersPage() {
       (u) =>
         inDateRange(u.createdAt, dateFrom, dateTo) &&
         (!statusFilter || (statusFilter === 'active' ? u.isActive : !u.isActive)) &&
-        (!plantFilter || (u.plants || []).some((plant) => plant.id === plantFilter)) &&
+        (!multiLevelOrg || !plantFilter || (u.plants || []).some((plant) => plant.id === plantFilter)) &&
         (!q ||
           u.firstName.toLowerCase().includes(q) ||
           u.lastName.toLowerCase().includes(q) ||
@@ -98,13 +100,15 @@ export default function UsersPage() {
           (u.department?.name || '').toLowerCase().includes(q) ||
           (u.role?.name || '').toLowerCase().includes(q))
     )
-  }, [users, search, dateFrom, dateTo, statusFilter, plantFilter])
+  }, [users, search, dateFrom, dateTo, statusFilter, plantFilter, multiLevelOrg])
   useEffect(() => {
     getDepartmentOptions().then(d => setDepts(d.map(x => ({ value: x.id, label: x.name }))))
     getRoleOptions().then(r => setAllRoles(r.map(x => ({ id: x.id, name: x.name }))))
-    getPlantOptions().then(setPlantOptions).catch(() => {})
+    if (multiLevelOrg) {
+      getPlantOptions().then(setPlantOptions).catch(() => {})
+    }
     getCompany().then((company) => setPlantLabel(company.facilityLabelPlural || 'Plants')).catch(() => {})
-  }, [])
+  }, [multiLevelOrg])
 
   useEffect(() => {
     if (!createForm.roleId) {
@@ -165,7 +169,15 @@ export default function UsersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     const { password, ...rest } = createForm
-    const payload: Record<string, unknown> = { ...rest, password: password || undefined, level: rest.level || null, plantIds: createPlantIds, primaryPlantId: createPrimaryPlantId || createPlantIds[0] || null }
+    const payload: Record<string, unknown> = {
+      ...rest,
+      password: password || undefined,
+      level: rest.level || null,
+      ...(multiLevelOrg ? {
+        plantIds: createPlantIds,
+        primaryPlantId: createPrimaryPlantId || createPlantIds[0] || null,
+      } : {}),
+    }
     if (!roleHasAll && Object.keys(actionSelections).length > 0) {
       payload.permissionActions = Object.entries(actionSelections).map(([permissionId, actions]) => ({ permissionId, ...actions }))
     }
@@ -267,16 +279,18 @@ export default function UsersPage() {
               ]}
               className="w-44"
             />
-            <Select
-              label={plantLabel}
-              value={plantFilter}
-              onChange={(e) => setPlantFilter(e.target.value)}
-              options={[
-                { value: '', label: `All ${plantLabel}` },
-                ...plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` })),
-              ]}
-              className="w-52"
-            />
+            {multiLevelOrg && (
+              <Select
+                label={plantLabel}
+                value={plantFilter}
+                onChange={(e) => setPlantFilter(e.target.value)}
+                options={[
+                  { value: '', label: `All ${plantLabel}` },
+                  ...plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` })),
+                ]}
+                className="w-52"
+              />
+            )}
           </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
@@ -286,7 +300,7 @@ export default function UsersPage() {
               { key: 'email', header: 'Email' },
               { key: 'department', header: 'Department', render: (u: User) => u.department?.name || '-' },
               { key: 'role', header: 'Role', render: (u: User) => u.role?.name || '-' },
-              {
+              ...(multiLevelOrg ? [{
                 key: 'plants',
                 header: plantLabel,
                 render: (u: User) => {
@@ -302,7 +316,7 @@ export default function UsersPage() {
                     </div>
                   )
                 },
-              },
+              }] : []),
               { key: 'level', header: 'Level', render: (u: User) => u.level || '-' },
               { key: 'isActive', header: 'Status', render: (u: User) => (
                 <Badge variant={u.isActive ? 'success' : 'danger'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>
@@ -320,7 +334,7 @@ export default function UsersPage() {
 
                   )}
 
-                  {can('USERS_EDIT') && (
+                  {multiLevelOrg && can('USERS_EDIT') && (
                     <button
                       onClick={() => router.push(`/dashboard/users/${u.id}`)}
                       className="p-1.5 text-text-muted hover:text-primary rounded hover:bg-primary/10"
@@ -371,26 +385,30 @@ export default function UsersPage() {
             <Input label="Temporary Password (leave blank to generate securely)" type="password" value={createForm.password} onChange={e => setCreateForm({ ...createForm, password: e.target.value })} />
             <Select label="Department" required options={depts} placeholder="Select department" value={createForm.departmentId} onChange={e => { setCreateForm({ ...createForm, departmentId: e.target.value, roleId: '' }) }} />
             <Select label="Role" required options={filteredRoles} placeholder={createForm.departmentId ? 'Select role' : 'Select department first'} value={createForm.roleId} onChange={e => setCreateForm({ ...createForm, roleId: e.target.value })} />
-            <MultiSearchSelect
-              label={plantLabel}
-              options={plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` }))}
-              value={createPlantIds}
-              onChange={(ids) => {
-                setCreatePlantIds(ids)
-                if (!ids.includes(createPrimaryPlantId)) setCreatePrimaryPlantId(ids[0] || '')
-              }}
-              placeholder={`Select ${plantLabel.toLowerCase()}`}
-            />
-            {createPlantIds.length > 1 && (
-              <Select
-                label="Primary Plant"
-                options={createPlantIds.map((id) => {
-                  const plant = plantOptions.find((x) => x.id === id)
-                  return { value: id, label: plant ? `${plant.name} (${plant.code})` : id }
-                })}
-                value={createPrimaryPlantId}
-                onChange={(e) => setCreatePrimaryPlantId(e.target.value)}
-              />
+            {multiLevelOrg && (
+              <>
+                <MultiSearchSelect
+                  label={plantLabel}
+                  options={plantOptions.map((plant) => ({ value: plant.id, label: `${plant.name} (${plant.code})` }))}
+                  value={createPlantIds}
+                  onChange={(ids) => {
+                    setCreatePlantIds(ids)
+                    if (!ids.includes(createPrimaryPlantId)) setCreatePrimaryPlantId(ids[0] || '')
+                  }}
+                  placeholder={`Select ${plantLabel.toLowerCase()}`}
+                />
+                {createPlantIds.length > 1 && (
+                  <Select
+                    label="Primary Plant"
+                    options={createPlantIds.map((id) => {
+                      const plant = plantOptions.find((x) => x.id === id)
+                      return { value: id, label: plant ? `${plant.name} (${plant.code})` : id }
+                    })}
+                    value={createPrimaryPlantId}
+                    onChange={(e) => setCreatePrimaryPlantId(e.target.value)}
+                  />
+                )}
+              </>
             )}
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input type="checkbox" checked={createForm.whatsappSupportVisible} onChange={e => setCreateForm({ ...createForm, whatsappSupportVisible: e.target.checked })} className="w-4 h-4 accent-[var(--color-primary)]" />
@@ -509,7 +527,7 @@ export default function UsersPage() {
             <Input label="Level" value={viewUser.level || '-'} disabled />
             <Input label="Department" value={viewUser.department?.name || '-'} disabled />
             <Input label="Role" value={viewUser.role?.name || '-'} disabled />
-            <Input label={plantLabel} value={(viewUser.plants || []).map((plant) => `${plant.name} (${plant.code})`).join(', ') || '-'} disabled />
+            {multiLevelOrg && <Input label={plantLabel} value={(viewUser.plants || []).map((plant) => `${plant.name} (${plant.code})`).join(', ') || '-'} disabled />}
             <Input label="WhatsApp Support" value={viewUser.whatsappSupportVisible ? 'Visible' : 'Hidden'} disabled />
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={() => setViewUser(null)}>Close</Button>

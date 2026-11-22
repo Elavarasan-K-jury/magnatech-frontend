@@ -8,6 +8,7 @@ import { Header } from '@/components/layout/Header'
 import { GraceBanner } from '@/components/license/GraceBanner'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 
 const RECHECK_MS = 5 * 60 * 1000
 
@@ -18,8 +19,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const checkLicense = useLicenseStore((s) => s.checkLicense)
   const checkMc = useLicenseStore((s) => s.checkMc)
+  const capabilitiesLoaded = useCapabilityStore((s) => s.loaded)
+  const loadCapabilities = useCapabilityStore((s) => s.load)
   // SSR-safe hydration flag (false on server + first client paint, then true).
   const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false)
+
+  useEffect(() => {
+    if (hydrated) loadCapabilities()
+  }, [hydrated, loadCapabilities])
 
   useEffect(() => {
     if (hydrated && !isAuthenticated) {
@@ -54,7 +61,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [hydrated, isAuthenticated, checkLicense, checkMc, router])
 
-  if (!hydrated || !isAuthenticated) return null
+  if (!hydrated || !isAuthenticated || !capabilitiesLoaded) return null
 
   return (
     <div className="flex h-screen">

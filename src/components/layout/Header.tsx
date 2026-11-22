@@ -3,6 +3,7 @@
 import { useAuthStore } from '@/store/authStore'
 import { useThemeStore } from '@/store/themeStore'
 import { useNotificationStore } from '@/store/notificationStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import { LogOut, Sun, Moon, Bell, X, Building2 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -26,6 +27,7 @@ export function Header() {
   const logout = useAuthStore((s) => s.logout)
   const activePlantId = useAuthStore((s) => s.activePlantId)
   const setActivePlant = useAuthStore((s) => s.setActivePlant)
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const [facilityLabel, setFacilityLabel] = useState('Plants')
   const [facilityLabelSingular, setFacilityLabelSingular] = useState('Plant')
   const [allPlantOptions, setAllPlantOptions] = useState<Plant[] | null>(null)
@@ -52,10 +54,10 @@ export function Header() {
         setFacilityLabelSingular(company.facilityLabelSingular || 'Plant')
       })
       .catch(() => {})
-    if (user.allPlants) {
+    if (multiLevelOrg && user.allPlants) {
       getPlantOptions().then(setAllPlantOptions).catch(() => setAllPlantOptions([]))
     }
-  }, [user])
+  }, [user, multiLevelOrg])
 
   const plants = user?.allPlants ? (allPlantOptions ?? []) : (user?.plants ?? [])
 
@@ -106,7 +108,7 @@ export function Header() {
     <header className="h-11 bg-surface border-b border-border flex items-center justify-between px-4 sticky top-0 z-40 shadow-[0_1px_2px_rgba(0,0,0,0.12),0_10px_28px_-24px_rgba(0,0,0,0.5)]">
       <GlobalSearch />
       <div className="flex items-center gap-3">
-        {(user?.allPlants || (user?.plants?.length ?? 0) > 0) && (
+        {multiLevelOrg && (user?.allPlants || (user?.plants?.length ?? 0) > 0) && (
           <label className="hidden md:flex items-center gap-1.5 text-xs text-text-muted">
             <Building2 className="w-3.5 h-3.5" />
             <select

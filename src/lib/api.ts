@@ -2434,6 +2434,16 @@ export async function getCompany() {
   return data.data as Company
 }
 
+export interface DeploymentCapabilities {
+  multiLevelOrg: boolean
+}
+
+/** Public deployment capabilities (runtime env, not a build-time flag). */
+export async function getCapabilities() {
+  const { data } = await api.get('/capabilities')
+  return data.data as DeploymentCapabilities
+}
+
 export async function updateCompany(payload: Partial<Company>) {
   const { data } = await api.put('/settings/company', payload)
   return data.data as Company

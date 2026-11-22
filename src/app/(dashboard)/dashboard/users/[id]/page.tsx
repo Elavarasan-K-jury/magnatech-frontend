@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge'
 import { MultiSearchSelect } from '@/components/ui/MultiSearchSelect'
 import { Textarea } from '@/components/ui/Textarea'
 import { useAuthStore } from '@/store/authStore'
+import { useCapabilityStore } from '@/store/capabilityStore'
 import { getUser, updateUser, toggleUserStatus, getDepartmentOptions, getRoleOptions, getUserPermissionActions, updateUserPermissions, resetUserPassword, getPlantOptions, updateUserPlants, cancelScheduledUserPlants, getCompany } from '@/lib/api'
 import type { User, TemporaryCredential, Plant, PlantAssignment } from '@/types'
 import { ArrowLeft, Save, ToggleRight, Check, KeyRound, Loader2, Copy, Building2, CalendarClock } from 'lucide-react'
@@ -42,6 +43,7 @@ export default function EditUserPage() {
   const router = useRouter()
   const id = params.id as string
   const canEdit = useAuthStore((s) => s.can)('USERS_EDIT')
+  const multiLevelOrg = useCapabilityStore((s) => s.multiLevelOrg)
   const [user, setUser] = useState<User | null>(null)
   const [permData, setPermData] = useState<{ allAccess: boolean; permissions: { permissionId: string; slug: string; name: string; module: string; feature?: string | null; scope?: string; actions: { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean } }[] } | null>(null)
   const [actionSelections, setActionSelections] = useState<Record<string, { canCreate: boolean; canView: boolean; canEdit: boolean; canDelete: boolean }>>({})
@@ -97,12 +99,14 @@ export default function EditUserPage() {
   useEffect(() => {
     getDepartmentOptions().then((d) => setDepts(d.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
     getRoleOptions().then((r) => setRoles(r.map(x => ({ value: x.id, label: x.name })))).catch(() => {})
-    getPlantOptions().then(setPlantOptions).catch(() => {})
+    if (multiLevelOrg) {
+      getPlantOptions().then(setPlantOptions).catch(() => {})
+    }
     getCompany().then((company) => {
       setPlantLabelSingular(company.facilityLabelSingular || 'Plant')
       setPlantLabelPlural(company.facilityLabelPlural || 'Plants')
     }).catch(() => {})
-  }, [])
+  }, [multiLevelOrg])
 
   useEffect(() => {
     const root = document.documentElement
@@ -351,6 +355,7 @@ export default function EditUserPage() {
         </Card>
       </div>
 
+      {multiLevelOrg && (
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -450,6 +455,7 @@ export default function EditUserPage() {
           )}
         </CardContent>
       </Card>
+      )}
 
       {permData && (
         <Card>
