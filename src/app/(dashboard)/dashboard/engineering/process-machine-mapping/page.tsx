@@ -85,6 +85,15 @@ export default function ProcessMachineMappingPage() {
 
   const productOpts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
 
+  const productNameByKey = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of products) {
+      map.set(p.id, p.name)
+      map.set(p.productNo, p.name)
+    }
+    return map
+  }, [products])
+
   const machineOpts = useMemo(() => {
     if (machines.length > 0) {
       return machines.map((m) => ({ value: m.machineId, label: `${m.machineName} (${m.machineId})` }))
@@ -128,10 +137,11 @@ export default function ProcessMachineMappingPage() {
     return [...map.entries()].map(([key, items]) => ({
       key,
       productNumber: items[0].productNumber || '',
+      productName: productNameByKey.get(items[0].productNumber || '') || productNameByKey.get(items[0].productId) || '',
       revision: items[0].revision || '',
       items: [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     }))
-  }, [filtered])
+  }, [filtered, productNameByKey])
 
   const safePage = Math.min(page, Math.max(1, Math.ceil(groups.length / pageSize)))
   const pagedGroups = groups.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -383,6 +393,7 @@ export default function ProcessMachineMappingPage() {
                 <thead><tr className="border-b border-border">
                    <th className="px-3 py-2 w-8"></th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Processes</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Machines</th>
@@ -398,6 +409,7 @@ export default function ProcessMachineMappingPage() {
                             <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
                           </td>
                           <td className="px-3 py-2 text-text-primary font-medium">{group.productNumber || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{group.productName || '-'}</td>
                           <td className="px-3 py-2 text-text-primary">{group.revision || '-'}</td>
                           <td className="px-3 py-2">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{group.items.length} process{group.items.length > 1 ? 'es' : ''}</span>
@@ -426,7 +438,7 @@ export default function ProcessMachineMappingPage() {
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={6} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={7} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
