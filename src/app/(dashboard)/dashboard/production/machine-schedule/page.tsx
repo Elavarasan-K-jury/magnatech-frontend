@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useProductionStore } from '@/store/productionStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
+import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { getBatches, getRouteCards, withPickerFallback, getMaterialBatchOptions, getRouteCardOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
@@ -58,15 +59,21 @@ const statusOpts = [
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
+const normalizeText = (value: string | null | undefined) => String(value || '').trim().toLowerCase()
+
+const uniqueStrings = (values: (string | null | undefined)[]) =>
+  [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))]
+
 export default function MachineSchedulePage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { machineSchedules, addMachineSchedule, updateMachineSchedule, deleteMachineSchedule, fetchMachineSchedules } = useProductionStore()
   const { machines, fetchMachines } = useMaintenanceStore()
+  const { processMachineMappings, fetchProcessMachineMappings } = useEngineeringStore()
   const { tools, fetchTools } = useProductionStore()
   const { fixtureDetails, fetchFixtureDetails } = useProductionStore()
   const { logEntries, fetchLogEntries } = useProductionStore()
-  useEffect(() => { fetchMachineSchedules(); fetchMachines(); fetchTools(); fetchFixtureDetails(); fetchLogEntries() }, [])
+  useEffect(() => { fetchMachineSchedules(); fetchMachines(); fetchTools(); fetchFixtureDetails(); fetchLogEntries(); fetchProcessMachineMappings({ limit: '200' }) }, [])
   const [batches, setBatches] = useState<Batch[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
   useEffect(() => {
@@ -118,6 +125,41 @@ export default function MachineSchedulePage() {
     [machines, rows],
   )
 
+  const machineByName = useMemo(() => new Map(machines.map((m) => [m.machineName, m])), [machines])
+
+  const machineLabel = (name: string) => {
+    const machine = machineByName.get(name)
+    return machine
+      ? `${name}${machine.machineType ? ` | ${machine.machineType}` : ''}${machine.makeModel ? ` | ${machine.makeModel}` : ''}`
+      : name
+  }
+
+  const mappingByOperation = useMemo(() => {
+    const map = new Map<string, typeof processMachineMappings>()
+    for (const mapping of processMachineMappings) {
+      const key = normalizeText(mapping.operationDetail)
+      if (!key) continue
+      map.set(key, [...(map.get(key) || []), mapping])
+    }
+    return map
+  }, [processMachineMappings])
+
+  function mappedMachineNames(rc: RouteCard, line: { operationDetail: string }) {
+    const candidates = mappingByOperation.get(normalizeText(line.operationDetail)) || []
+    if (candidates.length === 0) return []
+    const partNumberName = rc.partNumberName || ''
+    let mapping = candidates.find((m) => rc.productId && (m.productId === rc.productId || m.productNumber === rc.productId))
+    if (!mapping && partNumberName) {
+      mapping = candidates.find((m) => m.productNumber && partNumberName.includes(m.productNumber))
+    }
+    if (!mapping && candidates.length === 1) mapping = candidates[0]
+    if (!mapping) return []
+    return uniqueStrings([
+      mapping.machineName,
+      ...(mapping.alternativeMachines || []).map((alt) => alt.name),
+    ])
+  }
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
     return machineSchedules.filter(
@@ -156,20 +198,23 @@ export default function MachineSchedulePage() {
   }
 
   function loadRows(rc: RouteCard) {
-    setRows((rc.lines || []).map((l) => ({
-      key: genKey(),
-      sequenceNo: Number(l.sequenceNo),
-      operationDetail: l.operationDetail,
-      machine: l.machineAssigned || '',
-      availableMachines: [l.machineAssigned || '', ...(l.alternateMachines || [])].filter(Boolean),
-      toolIds: l.toolIds || [],
-      fixtureIds: l.fixtureIds || [],
-      setupTime: l.setupTime || '',
-      machineTime: l.machineTime || '',
-      scheduledDate: todayStr(),
-      shift: 'General',
-      status: 'Scheduled',
-    })))
+    setRows((rc.lines || []).map((l) => {
+      const mappedMachines = mappedMachineNames(rc, l)
+      return {
+        key: genKey(),
+        sequenceNo: Number(l.sequenceNo),
+        operationDetail: l.operationDetail,
+        machine: l.machineAssigned || mappedMachines[0] || '',
+        availableMachines: uniqueStrings([l.machineAssigned, ...(l.alternateMachines || []), ...mappedMachines]),
+        toolIds: l.toolIds || [],
+        fixtureIds: l.fixtureIds || [],
+        setupTime: l.setupTime || '',
+        machineTime: l.machineTime || '',
+        scheduledDate: todayStr(),
+        shift: 'General',
+        status: 'Scheduled',
+      }
+    }))
     setErrors((prev) => { const n = { ...prev }; delete n.rows; delete n.machine; return n })
   }
 
@@ -470,7 +515,11 @@ export default function MachineSchedulePage() {
                       <Select
                         label="Machine *"
                         placeholder="Select machine..."
-                        options={r.availableMachines.length > 0 ? r.availableMachines.map((n) => ({ value: n, label: n })) : r.machine ? [{ value: r.machine, label: r.machine }, ...machineOpts.filter((o) => o.value !== r.machine)] : machineOpts}
+                        options={r.availableMachines.length > 0
+                          ? r.availableMachines.map((n) => ({ value: n, label: machineLabel(n) }))
+                          : r.machine
+                            ? [{ value: r.machine, label: machineLabel(r.machine) }, ...machineOpts.filter((o) => o.value !== r.machine)]
+                            : machineOpts}
                         value={r.machine}
                         onChange={(e) => setRow(r.key, 'machine', e.target.value)}
                         disabled={mode === 'view'}

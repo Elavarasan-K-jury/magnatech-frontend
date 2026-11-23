@@ -2575,7 +2575,9 @@ export async function getProcessDetailOptions() {
 export async function getProcessMachineMappingOptions() {
   const { data } = await api.get('/engineering/process-machine-mappings/options')
   return data.data as {
-    id: string; productId?: string; operationDetail?: string; machineId?: string; machineName?: string
+    id: string; productId?: string; productNumber?: string | null; operationDetail?: string;
+    machineId?: string; machineName?: string;
+    alternativeMachines?: { name: string; id?: string }[] | null
   }[]
 }
 

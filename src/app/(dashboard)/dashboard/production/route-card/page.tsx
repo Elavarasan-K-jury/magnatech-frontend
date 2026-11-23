@@ -49,6 +49,9 @@ const emptyForm: FormData = {
   revision: '', dateCreated: new Date().toISOString().slice(0, 10), lines: [],
 }
 
+const uniqueMachineNames = (values: (string | null | undefined)[]) =>
+  [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))]
+
 const statusOpts = [
   { value: 'Pending', label: 'Pending' },
   { value: 'In Progress', label: 'In Progress' },
@@ -196,6 +199,12 @@ export default function RouteCardPage() {
       if (productNo && m.productId === productNo) return true
       return false
     })
+    const mappedMachineNames = uniqueMachineNames([
+      mapping?.machineName,
+      ...(mapping?.alternativeMachines || []).map((alt) => alt.name),
+      ...(p.alternateMachines || []),
+    ])
+    const machineAssigned = mapping?.machineName || p.machine || mappedMachineNames[0] || ''
     return {
       ...emptyLine(),
       sequenceNo,
@@ -204,8 +213,8 @@ export default function RouteCardPage() {
       description: p.description || '',
       fixtureUsed: p.fixtureUsed || '', fixtureIds: p.fixtureIds || [],
       toolList: p.toolList || '', toolIds: p.toolIds || [],
-      machineAssigned: mapping?.machineName || p.machine || '',
-      alternateMachines: [],
+      machineAssigned,
+      alternateMachines: mappedMachineNames.filter((name) => name !== machineAssigned),
       setupTime: p.setupTime || '',
       machineTime: p.machineTime || '',
       ncProgram: p.ncProgram || '',
@@ -290,15 +299,12 @@ export default function RouteCardPage() {
       if (curProdNo && m.productId === curProdNo) return true
       return false
     })
-    if (!mapping) return []
-    const opts: { value: string; label: string }[] = []
-    if (mapping.machineName) opts.push({ value: mapping.machineName, label: mapping.machineName })
-    if (mapping.alternativeMachines) {
-      mapping.alternativeMachines
-        .filter((a) => a.name && a.name !== mapping.machineName)
-        .forEach((a) => opts.push({ value: a.name, label: a.name }))
-    }
-    return opts
+    return uniqueMachineNames([
+      line.machineAssigned,
+      ...(line.alternateMachines || []),
+      mapping?.machineName,
+      ...(mapping?.alternativeMachines || []).map((alt) => alt.name),
+    ]).map((name) => ({ value: name, label: name }))
   }
 
   const tableRows = useMemo(() => {
@@ -1254,10 +1260,14 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                       ) : mode !== 'view' ? (
                         <Select id={`line-alt-${line.key}`} options={getAltMachineOpts(line)} value={line.machineAssigned || line.alternateMachines[0] || ''} onChange={(e) => {
                           const val = e.target.value
+                          const alternatives = uniqueMachineNames([
+                            ...getAltMachineOpts(line).map((opt) => opt.value),
+                            ...line.alternateMachines,
+                          ]).filter((name) => name !== val)
                           setForm((prev) => ({
                             ...prev,
                             lines: prev.lines.map((l) =>
-                              l.key === line.key ? { ...l, machineAssigned: val, alternateMachines: [] } : l
+                              l.key === line.key ? { ...l, machineAssigned: val, alternateMachines: alternatives } : l
                             ),
                           }))
                         }} />
@@ -1266,7 +1276,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
                           {line.machineAssigned && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-primary/10 text-primary font-medium">{line.machineAssigned}</span>
                           )}
-                          {line.alternateMachines.filter(Boolean).map((m, i) => (
+                          {line.alternateMachines.filter((m) => m && m !== line.machineAssigned).map((m, i) => (
                             <span key={m + i} className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-text-muted/10 text-text-muted">{m}</span>
                           ))}
                         </div>
