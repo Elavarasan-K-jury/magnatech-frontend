@@ -602,6 +602,36 @@ export interface ProductDetail {
   updatedAt: string
 }
 
+export interface ProjectProduct {
+  id: string
+  productNo: string
+  name: string
+  revision: string | null
+  drawingNo: string | null
+  drawingRevision: string | null
+  processSheet: string | null
+  processSheetRevision: string | null
+  approvalStatus: string | null
+  status: string | null
+}
+
+export interface Project {
+  id: string
+  name: string
+  customerId: string
+  customerName: string
+  products: ProjectProduct[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProjectInput {
+  name: string
+  customerId: string
+  customerName: string
+  productIds: string[]
+}
+
 export interface PartDetail {
   id: string
   partNo: string
@@ -613,6 +643,57 @@ export interface PartDetail {
   manufacturingNo: string[] | null
   createdAt: string
   updatedAt: string
+}
+
+export interface SubAssemblyMaterial {
+  id: string
+  subAssemblyId: string
+  partId: string
+  partNo: string
+  partName: string
+  quantityRequired: number
+  unit: string
+  sequenceNo: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface SubAssemblyProduct {
+  id: string
+  productNo: string
+  name: string
+  revision: string | null
+  drawingNo: string | null
+  drawingRevision: string | null
+  approvalStatus: string
+  status: string | null
+}
+
+export interface SubAssembly {
+  id: string
+  productId: string
+  code: string
+  name: string
+  product?: SubAssemblyProduct | null
+  materials: SubAssemblyMaterial[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SubAssemblyMaterialInput {
+  partId: string
+  partNo?: string | null
+  partName?: string | null
+  quantityRequired: number
+  unit: string
+  sequenceNo?: number | null
+}
+
+export interface SubAssemblyInput {
+  productId: string
+  code: string
+  name: string
+  materials: SubAssemblyMaterialInput[]
 }
 
 export interface BOM {
@@ -627,6 +708,11 @@ export interface BOM {
   unit: string | null
   revision: string | null
   componentRevision: string | null
+  subAssemblyId: string | null
+  subAssemblyCode: string | null
+  subAssemblyName: string | null
+  subAssemblyQty: number | null
+  sequenceNo: number | null
   createdAt: string
   updatedAt: string
 }
@@ -943,6 +1029,26 @@ export interface MaterialReturnedNote {
   updatedAt?: string
 }
 
+export interface SubAssemblyBreakdownEntry {
+  subAssemblyId?: string | null
+  code?: string | null
+  name?: string | null
+  qtyPerProduct?: number | null
+  qtyTotal?: number | null
+  subAssemblyQtyPerProduct?: number | null
+  subAssemblyQtyTotal?: number | null
+}
+
+export interface ShortageSubAssemblySummary {
+  key: string
+  subAssemblyId: string | null
+  code: string | null
+  name: string | null
+  qtyPerProduct: number
+  qtyTotal: number
+  shortageQty: number
+}
+
 export interface MaterialRequirement {
   id: string
   mrNumber: string | null
@@ -955,6 +1061,10 @@ export interface MaterialRequirement {
   componentPartNo: string
   componentPartName: string | null
   unit: string | null
+  subAssemblyId?: string | null
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  subAssemblyBreakdown?: SubAssemblyBreakdownEntry[] | null
   quantityRequired: number
   quantityTotal: number
   issuedQuantity: number
@@ -1028,6 +1138,8 @@ export interface MachineSchedule {
   machineName: string
   workOrderBatchNumber: string | null
   operationDetail: string | null
+  assignedUserId: string | null
+  assignedUserName: string | null
   scheduledDate: string | null
   shift: string | null
   setupTime: string | null
@@ -2250,6 +2362,11 @@ export interface StockShortage {
   partNumber: string
   partName: string | null
   unit: string | null
+  productPartNo?: string | null
+  productPartName?: string | null
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  subAssemblyBreakdown?: SubAssemblyBreakdownEntry[] | null
   requiredQty: number
   pendingQty: number
   status: 'open' | 'po_created' | 'inward_created' | 'closed'
@@ -2266,6 +2383,51 @@ export interface StockShortage {
   lastPoDate: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface ShortageMaterialSummary {
+  key: string
+  partNumber: string
+  partName: string | null
+  unit: string | null
+  qtyPerProduct: number
+  qtyTotal: number
+  shortageQty: number
+  availableQty: number
+  status: 'open' | 'po_created' | 'inward_created' | 'closed' | 'covered'
+  poId: string | null
+  poNumber: string | null
+  inwardId: string | null
+  acceptedQty: number
+  rejectedQty: number
+  lastInspectedAt: string | null
+  mrNumbers: string[]
+  subAssemblyLabels: string[]
+  lastPoNumber: string | null
+  lastPurchasePrice: number | null
+  lastPurchaseUnit: string | null
+  lastPoDate: string | null
+}
+
+export interface StockShortageGroup {
+  key: string
+  workOrderId: string | null
+  workOrderBatchNumber: string | null
+  productPartNo: string | null
+  productPartName: string | null
+  workOrderQty: number
+  mrNumbers: string[]
+  subAssemblies: ShortageSubAssemblySummary[]
+  directMaterials: ShortageMaterialSummary[]
+  subAssemblyMaterials: ShortageMaterialSummary[]
+  status: 'open' | 'po_created' | 'inward_created' | 'covered'
+  rmShortageTotal: number
+  subAssemblyRequiredTotal: number
+}
+
+export interface StockShortageGroups {
+  groups: StockShortageGroup[]
+  reorderRows: StockShortage[]
 }
 
 export interface LastPurchase {

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap, CreditCard } from 'lucide-react'
+import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap, CreditCard, FolderOpen } from 'lucide-react'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaterialStore } from '@/store/materialStore'
@@ -39,7 +39,9 @@ const MODULES: ModuleDef[] = [
   { key: 'customer-order', label: 'Customer Order', href: '/dashboard/sales/customer-order', icon: Package, section: 'Sales / Marketing', keywords: ['customer order', 'orders', 'sales order'] },
   { key: 'work-order', label: 'Work Order / Sale Order', href: '/dashboard/sales/work-order', icon: Cpu, section: 'Sales / Marketing', keywords: ['work order', 'sale order', 'wo', 'batch'] },
   { key: 'sale-invoice', label: 'Sale Invoice', href: '/dashboard/sales/sale-invoice', icon: Search, section: 'Sales / Marketing', keywords: ['invoice', 'sale invoice', 'billing'] },
+  { key: 'projects', label: 'Projects', href: '/dashboard/engineering/projects', icon: FolderOpen, section: 'Engineering / Planning', keywords: ['project', 'projects', 'program'], perm: 'ENGINEERING_PROJECT_VIEW' },
   { key: 'product-detail', label: 'Product Detail', href: '/dashboard/engineering/product-detail', icon: Cpu, section: 'Engineering / Planning', keywords: ['product', 'products'] },
+  { key: 'sub-assy', label: 'Sub Assy', href: '/dashboard/engineering/sub-assy', icon: Search, section: 'Engineering / Planning', keywords: ['sub assy', 'sub assembly', 'subassembly', 'assembly'] },
   { key: 'part-detail', label: 'Raw Material Details', href: '/dashboard/engineering/part-detail', icon: Cpu, section: 'Engineering / Planning', keywords: ['part', 'parts', 'raw material', 'component', 'components'] },
   { key: 'bom', label: 'BOM (Bill of Materials)', href: '/dashboard/engineering/bom', icon: Search, section: 'Engineering / Planning', keywords: ['bom', 'bill of materials', 'material list'] },
   { key: 'ecn', label: 'Engineering Change Note', href: '/dashboard/engineering/engineering-change-note', icon: Search, section: 'Engineering / Planning', keywords: ['ecn', 'change note', 'engineering change'] },
@@ -235,6 +237,11 @@ export function GlobalSearch() {
         pushIf({ label: `${p.partNo} - ${p.name}`, subtitle: `${p.drawingNo || ''}${p.revision ? ` Rev: ${p.revision}` : ''}`, href: '/dashboard/engineering/part-detail', category: 'Engineering', type: 'record' })
       }
     })
+    eng.subAssemblies.forEach((sub) => {
+      if (matchField(sub.code, []) || matchField(sub.name, []) || matchField(sub.product?.productNo, []) || matchField(sub.product?.name, []) || matchDate(sub.createdAt)) {
+        pushIf({ label: `${sub.code} - ${sub.name}`, subtitle: `${sub.product ? `${sub.product.productNo} - ${sub.product.name}` : 'Sub Assy'}`, href: '/dashboard/engineering/sub-assy', category: 'Engineering', type: 'record' })
+      }
+    })
     eng.boms.forEach((b) => {
       if (matchField(b.productPartNo, []) || matchField(b.componentPartNo, []) || matchField(b.componentPartName, [])) {
         pushIf({ label: `BOM: ${b.productPartNo || ''}`, subtitle: `Component: ${b.componentPartNo || ''} (${b.componentPartName || ''})`, href: '/dashboard/engineering/bom', category: 'Engineering', type: 'record' })
@@ -315,8 +322,8 @@ export function GlobalSearch() {
       }
     })
     prod.machineSchedules.forEach((ms) => {
-      if (matchField(ms.machineName, []) || matchField(ms.workOrderBatchNumber, []) || matchField(ms.operationDetail, []) || matchDate(ms.scheduledDate)) {
-        pushIf({ label: ms.machineName, subtitle: `${ms.operationDetail || ''}${ms.scheduledDate ? ` | ${formatDate(ms.scheduledDate)}` : ''}`, href: '/dashboard/production/machine-schedule', category: 'Production', type: 'record' })
+      if (matchField(ms.machineName, []) || matchField(ms.workOrderBatchNumber, []) || matchField(ms.operationDetail, []) || matchField(ms.assignedUserName, []) || matchDate(ms.scheduledDate)) {
+        pushIf({ label: ms.machineName, subtitle: `${ms.operationDetail || ''}${ms.assignedUserName ? ` | Assigned: ${ms.assignedUserName}` : ''}${ms.scheduledDate ? ` | ${formatDate(ms.scheduledDate)}` : ''}`, href: '/dashboard/production/machine-schedule', category: 'Production', type: 'record' })
       }
     })
     prod.logEntries.forEach((le) => {

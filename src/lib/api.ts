@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -1139,6 +1139,32 @@ export async function deleteProduct(id: string) {
   await api.delete(`/engineering/products/${id}`)
 }
 
+/* ─────────── ENGINEERING - PROJECTS ─────────── */
+
+export async function getProjects(params?: Record<string, string>) {
+  const { data } = await api.get('/engineering/projects', { params })
+  return data as ApiResponse<Project[]>
+}
+
+export async function getProject(id: string) {
+  const { data } = await api.get(`/engineering/projects/${id}`)
+  return data.data as Project
+}
+
+export async function createProject(payload: ProjectInput) {
+  const { data } = await api.post('/engineering/projects', payload)
+  return data.data as Project
+}
+
+export async function updateProject(id: string, payload: Partial<ProjectInput>) {
+  const { data } = await api.put(`/engineering/projects/${id}`, payload)
+  return data.data as Project
+}
+
+export async function deleteProject(id: string) {
+  await api.delete(`/engineering/projects/${id}`)
+}
+
 /* ─────────── ENGINEERING - PARTS ─────────── */
 
 export async function getParts(params?: Record<string, string>) {
@@ -1189,6 +1215,37 @@ export async function updateBom(id: string, payload: Partial<BOM>) {
 
 export async function deleteBom(id: string) {
   await api.delete(`/engineering/boms/${id}`)
+}
+
+/* ─────────── ENGINEERING - SUB ASSEMBLIES ─────────── */
+
+export async function getSubAssemblies(params?: Record<string, string>) {
+  const { data } = await api.get('/engineering/sub-assemblies', { params })
+  return data as ApiResponse<SubAssembly[]>
+}
+
+export async function getSubAssembly(id: string) {
+  const { data } = await api.get(`/engineering/sub-assemblies/${id}`)
+  return data.data as SubAssembly
+}
+
+export async function getSubAssemblyOptions(params?: Record<string, string>) {
+  const { data } = await api.get('/engineering/sub-assemblies/options', { params })
+  return data.data as Pick<SubAssembly, 'id' | 'code' | 'name' | 'productId'>[]
+}
+
+export async function createSubAssembly(payload: SubAssemblyInput) {
+  const { data } = await api.post('/engineering/sub-assemblies', payload)
+  return data.data as SubAssembly
+}
+
+export async function updateSubAssembly(id: string, payload: Partial<SubAssemblyInput>) {
+  const { data } = await api.put(`/engineering/sub-assemblies/${id}`, payload)
+  return data.data as SubAssembly
+}
+
+export async function deleteSubAssembly(id: string) {
+  await api.delete(`/engineering/sub-assemblies/${id}`)
 }
 
 /* ─────────── ENGINEERING - ECN ─────────── */
@@ -2427,6 +2484,13 @@ export async function getStockShortages(includeClosed = false) {
     params: includeClosed ? { includeClosed: '1' } : {},
   })
   return data.data as StockShortage[]
+}
+
+export async function getStockShortageGroups(includeClosed = false) {
+  const { data } = await api.get('/materials/stock-shortages/grouped', {
+    params: includeClosed ? { includeClosed: '1' } : {},
+  })
+  return data.data as StockShortageGroups
 }
 
 export async function getCompany() {

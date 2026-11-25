@@ -11,7 +11,7 @@ import {
   Search, Truck, Warehouse, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
   PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
-  ClipboardCheck, CreditCard, Factory,
+  ClipboardCheck, CreditCard, Factory, FolderOpen,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
@@ -71,7 +71,9 @@ const salesItems: NavItem[] = [
 ]
 
 const engineeringItems = [
+  { href: '/dashboard/engineering/projects', label: 'Projects', icon: FolderOpen, modulePrefix: 'ENGINEERING_PROJECT', featureKey: 'projects' },
   { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENGINEERING_PRODUCT', featureKey: 'product_detail' },
+  { href: '/dashboard/engineering/sub-assy', label: 'Sub Assy', icon: Layers, modulePrefix: 'ENGINEERING_SUB_ASSY', featureKey: 'sub_assy' },
   { href: '/dashboard/engineering/process-detail', label: 'Process Detail', icon: ClipboardList, modulePrefix: 'ENGINEERING_PROCESS_DETAIL', featureKey: 'process_detail' },
   { href: '/dashboard/engineering/part-detail', label: 'Raw Material Details', icon: Cog, modulePrefix: 'ENGINEERING_PART', featureKey: 'raw_material' },
   { href: '/dashboard/engineering/bom', label: 'BOM', icon: Layers, modulePrefix: 'ENGINEERING_BOM', featureKey: 'bom' },

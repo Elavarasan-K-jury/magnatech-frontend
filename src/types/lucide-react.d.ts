@@ -57,6 +57,7 @@ declare module 'lucide-react' {
   export const FileText: Icon
   export const FileType: Icon
   export const Filter: Icon
+  export const FolderOpen: Icon
   export const FlaskConical: Icon
   export const Globe: Icon
   export const GraduationCap: Icon

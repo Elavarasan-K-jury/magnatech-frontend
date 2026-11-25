@@ -12,7 +12,7 @@ import { useProductionStore } from '@/store/productionStore'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { getBatches, getRouteCards, withPickerFallback, getMaterialBatchOptions, getRouteCardOptions } from '@/lib/api'
+import { getBatches, getRouteCards, withPickerFallback, getMaterialBatchOptions, getRouteCardOptions, getUserOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, X } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -20,10 +20,14 @@ import type { MachineSchedule, Batch, RouteCard } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 
+type UserOption = Awaited<ReturnType<typeof getUserOptions>>[number]
+
 interface ScheduleRow {
   key: string
   sequenceNo: number
   operationDetail: string
+  assignedUserId: string
+  assignedUserName: string
   machine: string
   availableMachines: string[]
   toolIds: string[]
@@ -64,6 +68,9 @@ const normalizeText = (value: string | null | undefined) => String(value || '').
 const uniqueStrings = (values: (string | null | undefined)[]) =>
   [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))]
 
+const userOptionLabel = (user: UserOption) =>
+  `${user.firstName} ${user.lastName}${user.employeeCode ? ` (${user.employeeCode})` : ''} | ${user.department?.name || 'No Dept'} | ${user.role?.name || 'No Role'}`
+
 export default function MachineSchedulePage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
@@ -76,9 +83,11 @@ export default function MachineSchedulePage() {
   useEffect(() => { fetchMachineSchedules(); fetchMachines(); fetchTools(); fetchFixtureDetails(); fetchLogEntries(); fetchProcessMachineMappings({ limit: '200' }) }, [])
   const [batches, setBatches] = useState<Batch[]>([])
   const [routeCards, setRouteCards] = useState<RouteCard[]>([])
+  const [users, setUsers] = useState<UserOption[]>([])
   useEffect(() => {
     withPickerFallback(getBatches({ limit: '500' }), getMaterialBatchOptions as unknown as () => Promise<Batch[]>).then((rows) => setBatches(rows)).catch(() => setBatches([]))
     withPickerFallback(getRouteCards({ limit: '500' }), getRouteCardOptions as unknown as () => Promise<RouteCard[]>).then((rows) => setRouteCards(rows)).catch(() => setRouteCards([]))
+    getUserOptions().then((rows) => setUsers(rows)).catch(() => setUsers([]))
   }, [])
 
   const [search, setSearch] = useState('')
@@ -134,6 +143,27 @@ export default function MachineSchedulePage() {
       : name
   }
 
+  const assignableUsers = useMemo(
+    () => users.filter((user) => (user.role?.name || '').trim().toLowerCase() !== 'system administrator'),
+    [users]
+  )
+
+  const userOpts = useMemo(
+    () => assignableUsers.map((user) => ({ value: user.id, label: userOptionLabel(user) })),
+    [assignableUsers]
+  )
+
+  const userOptionsFor = (row: ScheduleRow) => {
+    if (row.assignedUserId && !userOpts.some((option) => option.value === row.assignedUserId)) {
+      const current = users.find((user) => user.id === row.assignedUserId)
+      return [
+        { value: row.assignedUserId, label: current ? userOptionLabel(current) : `${row.assignedUserName || 'Unknown user'} (unavailable)` },
+        ...userOpts,
+      ]
+    }
+    return userOpts
+  }
+
   const mappingByOperation = useMemo(() => {
     const map = new Map<string, typeof processMachineMappings>()
     for (const mapping of processMachineMappings) {
@@ -170,6 +200,7 @@ export default function MachineSchedulePage() {
           m.machineName.toLowerCase().includes(q) ||
           (m.workOrderBatchNumber || '').toLowerCase().includes(q) ||
           (m.operationDetail || '').toLowerCase().includes(q) ||
+          (m.assignedUserName || '').toLowerCase().includes(q) ||
           (m.scheduleId || '').toLowerCase().includes(q))
     )
   }, [machineSchedules, search, dateFrom, dateTo, statusFilter])
@@ -204,6 +235,8 @@ export default function MachineSchedulePage() {
         key: genKey(),
         sequenceNo: Number(l.sequenceNo),
         operationDetail: l.operationDetail,
+        assignedUserId: '',
+        assignedUserName: '',
         machine: l.machineAssigned || mappedMachines[0] || '',
         availableMachines: uniqueStrings([l.machineAssigned, ...(l.alternateMachines || []), ...mappedMachines]),
         toolIds: l.toolIds || [],
@@ -239,6 +272,8 @@ export default function MachineSchedulePage() {
       key: genKey(),
       sequenceNo: 1,
       operationDetail: item.operationDetail || '',
+      assignedUserId: item.assignedUserId || '',
+      assignedUserName: item.assignedUserName || '',
       machine: item.machineName,
       availableMachines: [],
       toolIds: [],
@@ -286,6 +321,8 @@ export default function MachineSchedulePage() {
         await updateMachineSchedule(editId, {
           machineName: row.machine,
           operationDetail: row.operationDetail,
+          assignedUserId: row.assignedUserId || null,
+          assignedUserName: row.assignedUserName || null,
           scheduledDate: row.scheduledDate,
           shift: row.shift,
           setupTime: row.setupTime,
@@ -305,6 +342,8 @@ export default function MachineSchedulePage() {
           machineName: r.machine,
           workOrderBatchNumber: batchNumber,
           operationDetail: r.operationDetail,
+          assignedUserId: r.assignedUserId || null,
+          assignedUserName: r.assignedUserName || null,
           scheduledDate: r.scheduledDate,
           shift: r.shift,
           setupTime: r.setupTime,
@@ -336,6 +375,17 @@ export default function MachineSchedulePage() {
   function setRow<K extends keyof ScheduleRow>(key: string, k: K, v: ScheduleRow[K]) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [k]: v } : r)))
     setErrors((prev) => { const n = { ...prev }; delete n.machine; return n })
+  }
+
+  function setAssignedUser(key: string, userId: string) {
+    const user = users.find((item) => item.id === userId)
+    setRows((prev) => prev.map((r) => (r.key === key
+      ? { ...r, assignedUserId: userId, assignedUserName: user ? `${user.firstName} ${user.lastName}`.trim() : '' }
+      : r)))
+  }
+
+  function clearAssignedUser(key: string) {
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, assignedUserId: '', assignedUserName: '' } : r)))
   }
 
   function removeRow(key: string) {
@@ -397,7 +447,12 @@ export default function MachineSchedulePage() {
                       <td className="px-3 py-2 text-text-primary font-medium">{item.scheduleId}</td>
                       <td className="px-3 py-2 text-text-muted">{item.workOrderBatchNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.machineName}</td>
-                      <td className="px-3 py-2 text-text-muted">{item.operationDetail || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">
+                        <div>{item.operationDetail || '-'}</div>
+                        <div className="text-[10px] text-text-muted/70">
+                          {item.assignedUserName ? `Assigned: ${item.assignedUserName}` : 'Unassigned'}
+                        </div>
+                      </td>
                       <td className="px-3 py-2 text-text-muted">{item.scheduledDate || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.shift || '-'}</td>
                       <td className="px-3 py-2">
@@ -413,12 +468,12 @@ export default function MachineSchedulePage() {
                       <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${derivedStatus(item) === 'Completed' ? 'bg-success/10 text-success' : derivedStatus(item) === 'In Progress' ? 'bg-warning/10 text-warning' : 'bg-text-muted/10 text-text-muted'}`}>{derivedStatus(item)}</span></td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => openView(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View schedule"><Eye className="w-3.5 h-3.5" /></button>
                           {can('PRODUCTION_MACHINE_SCHEDULE_EDIT') && (
-                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Pencil className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => openEdit(item)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit schedule"><Pencil className="w-3.5 h-3.5" /></button>
                           )}
                           {can('PRODUCTION_MACHINE_SCHEDULE_DELETE') && (
-                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => setDeleteId(item.id)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete schedule"><Trash2 className="w-3.5 h-3.5" /></button>
                           )}
                         </div>
                       </td>
@@ -523,6 +578,30 @@ export default function MachineSchedulePage() {
                         value={r.machine}
                         onChange={(e) => setRow(r.key, 'machine', e.target.value)}
                         disabled={mode === 'view'}
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor={`msUser-${r.key}`} className="block text-[11px] font-medium text-text-muted">Assigned User</label>
+                        {mode !== 'view' && r.assignedUserId && (
+                          <button
+                            type="button"
+                            onClick={() => clearAssignedUser(r.key)}
+                            className="text-[10px] font-medium text-text-muted hover:text-error"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <SearchableSelect
+                        id={`msUser-${r.key}`}
+                        entity="user"
+                        options={userOptionsFor(r)}
+                        placeholder="Search user by name, department or role..."
+                        value={r.assignedUserId}
+                        onChange={(userId) => setAssignedUser(r.key, userId)}
+                        disabled={mode === 'view'}
+                        maxResults={20}
                       />
                     </div>
                     <div>

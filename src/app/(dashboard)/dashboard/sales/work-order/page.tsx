@@ -513,21 +513,41 @@ function openView(item: WorkOrder) {
             lines: setupRouteLines,
           })
           routeCardCreated = true
-          const mrRows: Partial<MaterialRequirement>[] = setupBomRows.map((bom) => ({
-            workOrderId: createdWo.id,
-            workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
-            batchNumber: batch.batchNumber,
-            workOrderDate: createdWo.workOrderDate || todayStr(),
-            productPartNo: productNo || null,
-            productPartName: productName || null,
-            componentPartNo: bom.componentPartNo || '',
-            componentPartName: bom.componentPartName || null,
-            unit: bom.unit || null,
-            quantityRequired: Number(bom.quantityRequired) || 0,
-            quantityTotal: (Number(bom.quantityRequired) || 0) * batchQty,
-            issuedQuantity: 0,
-            status: 'Open',
-          }))
+          const mrRows: Partial<MaterialRequirement>[] = setupBomRows.map((bom) => {
+            const qtyPerProduct = Number(bom.quantityRequired) || 0
+            const isSub = Boolean(bom.subAssemblyId || bom.subAssemblyCode || (bom.subAssemblyName && bom.subAssemblyName !== 'Direct'))
+            const subAssemblyId = bom.subAssemblyId || null
+            const subAssemblyCode = isSub ? bom.subAssemblyCode || null : null
+            const subAssemblyName = isSub ? (bom.subAssemblyName || bom.subAssemblyCode || 'Sub Assy') : 'Direct'
+            const subAssemblyQty = isSub ? (bom.subAssemblyQty != null ? Number(bom.subAssemblyQty) : 1) : null
+            return {
+              workOrderId: createdWo.id,
+              workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
+              batchNumber: batch.batchNumber,
+              workOrderDate: createdWo.workOrderDate || todayStr(),
+              productPartNo: productNo || null,
+              productPartName: productName || null,
+              componentPartNo: bom.componentPartNo || '',
+              componentPartName: bom.componentPartName || null,
+              unit: bom.unit || null,
+              subAssemblyId,
+              subAssemblyCode,
+              subAssemblyName,
+              subAssemblyBreakdown: [{
+                subAssemblyId,
+                code: subAssemblyCode,
+                name: subAssemblyName,
+                qtyPerProduct,
+                qtyTotal: qtyPerProduct * batchQty,
+                subAssemblyQtyPerProduct: subAssemblyQty,
+                subAssemblyQtyTotal: subAssemblyQty != null ? Math.round(subAssemblyQty * batchQty * 10000) / 10000 : null,
+              }],
+              quantityRequired: qtyPerProduct,
+              quantityTotal: qtyPerProduct * batchQty,
+              issuedQuantity: 0,
+              status: 'Open',
+            }
+          })
           await api.createMaterialRequirements(mrRows)
           createdCount += 1
         } catch (err) {

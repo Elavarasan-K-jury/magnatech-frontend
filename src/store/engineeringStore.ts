@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ProductDetail, PartDetail, BOM, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping } from '@/types'
+import type { ProductDetail, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, Project, ProjectInput } from '@/types'
 import * as api from '@/lib/api'
 import { normalizeStringList } from '@/lib/utils'
 
@@ -7,17 +7,21 @@ interface EngineeringStore {
   products: ProductDetail[]
   parts: PartDetail[]
   boms: BOM[]
+  subAssemblies: SubAssembly[]
   ecns: EngineeringChangeNote[]
   processDetails: ProcessDetail[]
   processMachineMappings: ProcessMachineMapping[]
+  projects: Project[]
   loading: boolean
 
   fetchProducts: (params?: Record<string, string>) => Promise<void>
   fetchParts: (params?: Record<string, string>) => Promise<void>
   fetchBoms: (params?: Record<string, string>) => Promise<void>
+  fetchSubAssemblies: (params?: Record<string, string>) => Promise<void>
   fetchEcns: (params?: Record<string, string>) => Promise<void>
   fetchProcessDetails: (params?: Record<string, string>) => Promise<void>
   fetchProcessMachineMappings: (params?: Record<string, string>) => Promise<void>
+  fetchProjects: (params?: Record<string, string>) => Promise<void>
 
   addProduct: (data: Omit<ProductDetail, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProductDetail>
   updateProduct: (id: string, data: Partial<ProductDetail>) => Promise<void>
@@ -32,6 +36,10 @@ interface EngineeringStore {
   updateBOM: (id: string, data: Partial<BOM>) => Promise<void>
   deleteBOM: (id: string) => Promise<void>
 
+  addSubAssembly: (data: SubAssemblyInput) => Promise<SubAssembly>
+  updateSubAssembly: (id: string, data: Partial<SubAssemblyInput>) => Promise<SubAssembly>
+  deleteSubAssembly: (id: string) => Promise<void>
+
   addECN: (data: EngineeringChangeNoteInput) => Promise<EngineeringChangeNote>
   updateECN: (id: string, data: Partial<EngineeringChangeNoteInput>) => Promise<void>
   deleteECN: (id: string) => Promise<void>
@@ -45,6 +53,10 @@ interface EngineeringStore {
   addProcessMachineMapping: (data: Omit<ProcessMachineMapping, 'id' | 'createdAt' | 'updatedAt'>) => Promise<ProcessMachineMapping>
   updateProcessMachineMapping: (id: string, data: Partial<ProcessMachineMapping>) => Promise<void>
   deleteProcessMachineMapping: (id: string) => Promise<void>
+
+  addProject: (data: ProjectInput) => Promise<Project>
+  updateProject: (id: string, data: Partial<ProjectInput>) => Promise<Project>
+  deleteProject: (id: string) => Promise<void>
 }
 
 function normalizePart(part: PartDetail): PartDetail {
@@ -59,9 +71,11 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   products: [],
   parts: [],
   boms: [],
+  subAssemblies: [],
   ecns: [],
   processDetails: [],
   processMachineMappings: [],
+  projects: [],
   loading: false,
 
   fetchProducts: async (params) => {
@@ -74,6 +88,10 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   fetchBoms: async (params) => {
     set({ boms: await api.withPickerFallback(api.getBoms(params), api.getBOMOptions as () => Promise<BOM[]>) })
   },
+  fetchSubAssemblies: async (params) => {
+    const res = await api.getSubAssemblies(params)
+    set({ subAssemblies: res.data })
+  },
   fetchEcns: async (params) => {
     const res = await api.getEcns(params)
     set({ ecns: res.data as EngineeringChangeNote[] })
@@ -83,6 +101,10 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   },
   fetchProcessMachineMappings: async (params) => {
     set({ processMachineMappings: await api.withPickerFallback(api.getProcessMachineMappings(params), api.getProcessMachineMappingOptions as () => Promise<ProcessMachineMapping[]>) })
+  },
+  fetchProjects: async (params) => {
+    const res = await api.getProjects(params)
+    set({ projects: res.data })
   },
 
   addProduct: async (data) => {
@@ -138,6 +160,21 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
     set((s) => ({ boms: s.boms.filter((b) => b.id !== id) }))
   },
 
+  addSubAssembly: async (data) => {
+    const record = await api.createSubAssembly(data)
+    set((s) => ({ subAssemblies: [record, ...s.subAssemblies] }))
+    return record
+  },
+  updateSubAssembly: async (id, data) => {
+    const record = await api.updateSubAssembly(id, data)
+    set((s) => ({ subAssemblies: s.subAssemblies.map((row) => (row.id === id ? record : row)) }))
+    return record
+  },
+  deleteSubAssembly: async (id) => {
+    await api.deleteSubAssembly(id)
+    set((s) => ({ subAssemblies: s.subAssemblies.filter((row) => row.id !== id) }))
+  },
+
   addECN: async (data) => {
     const record = await api.createEcn(data)
     set((s) => ({ ecns: [record, ...s.ecns] }))
@@ -186,5 +223,20 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   deleteProcessMachineMapping: async (id) => {
     await api.deleteProcessMachineMapping(id)
     set((s) => ({ processMachineMappings: s.processMachineMappings.filter((m) => m.id !== id) }))
+  },
+
+  addProject: async (data) => {
+    const record = await api.createProject(data)
+    set((s) => ({ projects: [record, ...s.projects] }))
+    return record
+  },
+  updateProject: async (id, data) => {
+    const record = await api.updateProject(id, data)
+    set((s) => ({ projects: s.projects.map((p) => (p.id === id ? record : p)) }))
+    return record
+  },
+  deleteProject: async (id) => {
+    await api.deleteProject(id)
+    set((s) => ({ projects: s.projects.filter((p) => p.id !== id) }))
   },
 }))
