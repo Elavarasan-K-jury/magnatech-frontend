@@ -8,10 +8,10 @@ import {
   LayoutDashboard, Users, Building2, ShieldCheck, LogOut, Shield,
   ChevronDown, ChevronRight, Settings, HardDrive,
   Package, ShoppingCart, ClipboardList, AlertTriangle, Layers,
-  Search, Truck, Warehouse, FileText, Box,
+  Search, FileText, Box,
   Eye, FileSpreadsheet, Cog, Cpu, Wrench, CheckCircle2,
   PackageSearch, Undo2, MessageSquare, Activity, GraduationCap, Tag, Mail, KeyRound, Database,
-  ClipboardCheck, CreditCard, Factory, FolderOpen,
+  ClipboardCheck, CreditCard, Factory, FolderOpen, Warehouse,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
@@ -70,6 +70,12 @@ const salesItems: NavItem[] = [
   { href: '/dashboard/sales/sale-invoice', label: 'Sale Invoice', icon: FileSpreadsheet, modulePrefix: 'SALES_SALE_INVOICE', featureKey: 'sale_invoice' },
 ]
 
+const designItems: NavItem[] = [
+  { href: '/dashboard/design-development/design-input-report', label: 'Design Input Report', icon: ClipboardCheck, modulePrefix: 'DESIGN_INPUT_REPORT', featureKey: 'design_input_report' },
+  { href: '/dashboard/design-development/plan-review', label: 'Design Development Plan Review', icon: ClipboardList, modulePrefix: 'DESIGN_PLAN_REVIEW', featureKey: 'design_plan_review' },
+  { href: '/dashboard/design-development/output-document-list', label: 'Design Development Output Document List', icon: FileSpreadsheet, modulePrefix: 'DESIGN_OUTPUT_DOCUMENT', featureKey: 'design_output_document' },
+]
+
 const engineeringItems = [
   { href: '/dashboard/engineering/projects', label: 'Projects', icon: FolderOpen, modulePrefix: 'ENGINEERING_PROJECT', featureKey: 'projects' },
   { href: '/dashboard/engineering/product-detail', label: 'Product Detail', icon: Cpu, modulePrefix: 'ENGINEERING_PRODUCT', featureKey: 'product_detail' },
@@ -86,11 +92,14 @@ const materialItems = [
   { href: '/dashboard/material-management/supplier-detail', label: 'Supplier Detail', icon: Building2, modulePrefix: 'VENDORS', featureKey: 'supplier_detail' },
   { href: '/dashboard/material-management/purchase-orders', label: 'Purchase Order', icon: ShoppingCart, modulePrefix: 'PURCHASE_ORDERS', featureKey: 'purchase_order' },
   { href: '/dashboard/material-management/shortage-stock', label: 'Shortage Stock', icon: AlertTriangle, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'shortage_stock' },
-  { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD', featureKey: 'material_inward' },
+  { href: '/dashboard/material-management/material-inward', label: 'Material Inward', icon: Package, modulePrefix: 'MATERIAL_INWARD', featureKey: 'material_inward', anyOf: ['MATERIAL_INWARD_VIEW', 'OUTSOURCING_INWARD_VIEW'] },
   { href: '/dashboard/material-management/stock-register', label: 'Stock Register', icon: ClipboardList, modulePrefix: 'MATERIAL_STOCK_REGISTER', featureKey: 'stock_register' },
   { href: '/dashboard/material-management/material-issue', label: 'Material Issue', icon: FileText, modulePrefix: 'MATERIAL_ISSUES', featureKey: 'material_issue' },
   { href: '/dashboard/material-management/material-returned', label: 'Material Returned', icon: Undo2, modulePrefix: 'MATERIAL_RETURNS', featureKey: 'material_returned' },
   { href: '/dashboard/material-management/rejection-return', label: 'Rejection Return', icon: AlertTriangle, modulePrefix: 'REJECTION_RETURNS', featureKey: 'rejection_return' },
+  { href: '/dashboard/material-management/outsourcing', label: 'Outsourcing', icon: Factory, modulePrefix: 'OUTSOURCING_ORDERS', featureKey: 'outsourcing' },
+  { href: '/dashboard/material-management/outsourcing-rm-picklist', label: 'RM Picklist Outsourcing', icon: ClipboardList, modulePrefix: 'OUTSOURCING_RM_PICKLIST', featureKey: 'outsourcing_rm_picklist' },
+  { href: '/dashboard/material-management/vendor-stock', label: 'Vendor Stock', icon: Warehouse, modulePrefix: 'VENDOR_STOCK', featureKey: 'vendor_stock' },
 ]
 
 const productionItems: NavItem[] = [
@@ -163,6 +172,7 @@ export function Sidebar() {
   const hasRBAC = isSuperAdmin() || canManageRBAC()
   const { getName } = useFeatureNames()
   const [salesOpen, setSalesOpen] = useState(true)
+  const [designOpen, setDesignOpen] = useState(true)
   const [engineeringOpen, setEngineeringOpen] = useState(true)
   const [adminOpen, setAdminOpen] = useState(true)
   const [sysConfigOpen, setSysConfigOpen] = useState(true)
@@ -201,6 +211,7 @@ export function Sidebar() {
   const visibleSales = salesItems.filter(
     (item) => entitled('erp.sales') && canSee(item)
   )
+  const visibleDesign = designItems.filter((item) => canSee(item))
   const visibleAdmin = adminItems.filter((item) => {
     if (item.href === '/dashboard/plants') return multiLevelOrg && sa
     return hasRBAC || canSee(item)
@@ -234,6 +245,9 @@ export function Sidebar() {
     (item) => entitled('erp.settings') && canSee(item)
   )
   const inSales = visibleSales.some((item) =>
+    pathname === item.href || pathname.startsWith(item.href + '/')
+  )
+  const inDesign = visibleDesign.some((item) =>
     pathname === item.href || pathname.startsWith(item.href + '/')
   )
   const inEngineering = visibleEngineering.some((item) =>
@@ -336,6 +350,36 @@ export function Sidebar() {
                       href={item.href}
                       className={linkCls(active)}
                     >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.featureKey ? getName(item.featureKey) : item.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {visibleDesign.length > 0 && (
+          <>
+            <button
+              onClick={() => setDesignOpen(!designOpen)}
+              className={sectionCls(inDesign)}
+            >
+              <div className="flex items-center gap-2.5">
+                <ClipboardCheck className="w-4 h-4" />
+                {getName('section_design')}
+              </div>
+              {designOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+
+            {designOpen && (
+              <div className="ml-1 my-1 space-y-0.5">
+                {visibleDesign.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname === item.href || pathname.startsWith(item.href + '/')
+                  return (
+                    <Link key={item.href} href={item.href} className={linkCls(active)}>
                       <Icon className="w-3.5 h-3.5" />
                       {item.featureKey ? getName(item.featureKey) : item.label}
                     </Link>

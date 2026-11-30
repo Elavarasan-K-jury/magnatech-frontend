@@ -30,6 +30,7 @@ interface FormData {
   productId: string
   code: string
   name: string
+  revision: string
   materials: MaterialRow[]
 }
 
@@ -60,6 +61,7 @@ const emptyForm = (): FormData => ({
   productId: '',
   code: '',
   name: '',
+  revision: '',
   materials: [emptyMaterial()],
 })
 
@@ -118,6 +120,7 @@ export default function SubAssemblyPage() {
     return subAssemblies.filter((row) =>
       row.code.toLowerCase().includes(q) ||
       row.name.toLowerCase().includes(q) ||
+      (row.revision || '').toLowerCase().includes(q) ||
       (row.product?.productNo || '').toLowerCase().includes(q) ||
       (row.product?.name || '').toLowerCase().includes(q) ||
       (row.materials || []).some((m) =>
@@ -152,6 +155,7 @@ export default function SubAssemblyPage() {
       productId: row.productId,
       code: row.code,
       name: row.name,
+      revision: row.revision || '',
       materials: (row.materials || []).length ? row.materials.map(materialToRow) : [emptyMaterial()],
     })
     setErrors({})
@@ -242,6 +246,7 @@ export default function SubAssemblyPage() {
         productId: form.productId,
         code: form.code.trim(),
         name: form.name.trim(),
+        revision: form.revision.trim() || null,
         materials: form.materials.map((row, index) => ({
           partId: row.partId,
           partNo: row.partNo || null,
@@ -325,6 +330,7 @@ export default function SubAssemblyPage() {
                   <tr className="border-b border-border">
                     <th className="px-3 py-2 w-8"></th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Sub Assy Code</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Sub Assy Name</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Raw Materials</th>
@@ -348,6 +354,7 @@ export default function SubAssemblyPage() {
                             </button>
                           </td>
                           <td className="px-3 py-2 font-semibold text-text-primary whitespace-nowrap">{row.code}</td>
+                          <td className="px-3 py-2 text-text-muted whitespace-nowrap">{row.revision || '-'}</td>
                           <td className="px-3 py-2 text-text-primary">{row.name}</td>
                           <td className="px-3 py-2 text-text-muted">
                             {row.product ? (
@@ -385,7 +392,7 @@ export default function SubAssemblyPage() {
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={7} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                               {materials.length === 0 ? (
                                 <p className="text-xs text-text-muted text-center py-2">No raw materials linked.</p>
                               ) : (
@@ -476,13 +483,22 @@ export default function SubAssemblyPage() {
                 error={errors.code}
               />
               <Input
-                id="subAssyName"
-                label="Sub Assy Name *"
-                placeholder="e.g. Mother Board"
-                value={form.name}
-                onChange={(e) => setValue('name', e.target.value)}
-                error={errors.name}
+                id="subAssyRevision"
+                label="Revision"
+                placeholder="e.g. A"
+                value={form.revision}
+                onChange={(e) => setValue('revision', e.target.value)}
               />
+              <div className="col-span-2">
+                <Input
+                  id="subAssyName"
+                  label="Sub Assy Name *"
+                  placeholder="e.g. Mother Board"
+                  value={form.name}
+                  onChange={(e) => setValue('name', e.target.value)}
+                  error={errors.name}
+                />
+              </div>
             </div>
           </div>
 

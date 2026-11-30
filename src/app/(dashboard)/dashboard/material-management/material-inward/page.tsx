@@ -16,6 +16,8 @@ import { inDateRange, fmtQty } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import type { MaterialInwardRecord } from '@/types'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { OutsourcingInwardSection } from './OutsourcingInwardSection'
 
 interface LineRow {
   key: string
@@ -105,9 +107,33 @@ interface PreviewRecord {
 
 export default function MaterialInwardPage() {
   const can = useAuthStore((s) => s.can)
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const canViewInHouse = can('MATERIAL_INWARD_VIEW')
+  const canViewOutsourcing = can('OUTSOURCING_INWARD_VIEW')
+  const [tab, setTab] = useState<'in-house' | 'outsourcing'>(() => {
+    const requested = searchParams.get('tab')
+    if (requested === 'outsourcing' && canViewOutsourcing) return 'outsourcing'
+    if (canViewInHouse) return 'in-house'
+    return 'outsourcing'
+  })
+  const selectTab = (next: 'in-house' | 'outsourcing') => {
+    setTab(next)
+    router.replace(
+      next === 'outsourcing'
+        ? '/dashboard/material-management/material-inward?tab=outsourcing'
+        : '/dashboard/material-management/material-inward',
+      { scroll: false }
+    )
+  }
   const { getName } = useFeatureNames()
   const { suppliers, purchaseOrders, purchaseOrderLines, materialInwards, addMaterialInward, updateMaterialInward, fetchSuppliers, fetchPurchaseOrders, fetchMaterialInwards } = useMaterialStore()
-  useEffect(() => { fetchSuppliers(); fetchPurchaseOrders(); fetchMaterialInwards() }, [])
+  useEffect(() => {
+    if (tab !== 'in-house' || !canViewInHouse) return
+    fetchSuppliers()
+    fetchPurchaseOrders()
+    fetchMaterialInwards()
+  }, [tab, canViewInHouse, fetchSuppliers, fetchPurchaseOrders, fetchMaterialInwards])
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -264,8 +290,8 @@ export default function MaterialInwardPage() {
         quantityReceived: l.quantityReceived != null ? String(l.quantityReceived) : '',
         unit: (l as { unit?: string | null }).unit || '',
         requiredDate: l.requiredDate || '',
-        make: (l as any).make || '',
-        manufacturer: (l as any).manufacturer || '',
+        make: l.make || '',
+        manufacturer: l.manufacturer || '',
         heatCode: (l as { heatCode?: string | null }).heatCode || '',
       })),
     })
@@ -377,9 +403,9 @@ export default function MaterialInwardPage() {
       return `<tr>
         <td>${en.l.partNumber || '-'}</td>
         <td>${en.l.description || '-'}</td>
-        <td>${(en.l as any).make || '-'}</td>
-        <td>${(en.l as any).manufacturer || '-'}</td>
-        <td>${(en.l as any).heatCode || '-'}</td>
+        <td>${en.l.make || '-'}</td>
+        <td>${en.l.manufacturer || '-'}</td>
+        <td>${en.l.heatCode || '-'}</td>
         <td>${en.l.revision || '-'}</td>
         <td>${en.l.unit || '-'}</td>
         <td style="text-align:right">${fmtQty(en.ordered)}</td>
@@ -460,11 +486,16 @@ export default function MaterialInwardPage() {
     }
     setSaving(true)
     const promise = editId
-      ? updateMaterialInward(editId, payload as any)
-      : addMaterialInward(payload as any)
+      ? updateMaterialInward(editId, payload as unknown as Partial<MaterialInwardRecord>)
+      : addMaterialInward(payload as unknown as Omit<MaterialInwardRecord, 'id' | 'createdAt' | 'updatedAt'>)
     promise
       .then(() => { toast.success(editId ? 'Material inward updated' : 'Material inward created') })
-      .catch((err: any) => { toast.error(err?.response?.data?.message || err?.message || 'Failed to save material inward') })
+      .catch((err: unknown) => {
+        const message = (err as { response?: { data?: { message?: string } } } | null)?.response?.data?.message
+          || (err as Error | null)?.message
+          || 'Failed to save material inward'
+        toast.error(message)
+      })
       .finally(() => { setSaving(false) })
     return true
   }
@@ -525,6 +556,38 @@ export default function MaterialInwardPage() {
         <span>Dashboard</span><span>/</span><span>Material Management</span><span>/</span><span className="text-text-primary font-medium">{getName('material_inward')}</span>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Material inward type">
+          {canViewInHouse && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'in-house'}
+              onClick={() => selectTab('in-house')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${tab === 'in-house' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'}`}
+            >
+              Direct Material
+            </button>
+          )}
+          {canViewOutsourcing && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'outsourcing'}
+              onClick={() => selectTab('outsourcing')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${tab === 'outsourcing' ? 'bg-primary/10 text-primary' : 'text-text-muted hover:bg-sidebar-hover hover:text-text-primary'}`}
+            >
+              Outsourcing
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-text-muted">
+          {tab === 'in-house' ? 'Inward receipts against purchase orders' : 'Inward receipts against outsourcing orders'}
+        </p>
+      </div>
+
+      {tab === 'in-house' ? (
+        <>
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -611,8 +674,8 @@ export default function MaterialInwardPage() {
                                           <td className="px-3 py-2 text-text-muted">{fmtDate(m.createdAt)}</td>
                                           <td className="px-3 py-2 text-text-primary">{l.partNumber || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">{l.description || '-'}</td>
-                                          <td className="px-3 py-2 text-text-muted">{(l as any).make || '-'}</td>
-                                          <td className="px-3 py-2 text-text-muted">{(l as any).manufacturer || '-'}</td>
+                                          <td className="px-3 py-2 text-text-muted">{l.make || '-'}</td>
+                                          <td className="px-3 py-2 text-text-muted">{l.manufacturer || '-'}</td>
                                           <td className="px-3 py-2 text-text-primary">{(l as { heatCode?: string | null }).heatCode || '-'}</td>
                                           <td className="px-3 py-2 text-text-muted">
                                             {fmtQty(en.already)}{l.unit ? ` ${l.unit}` : ''}
@@ -862,6 +925,10 @@ export default function MaterialInwardPage() {
           </div>
         )}
       </Modal>
+        </>
+      ) : (
+        <OutsourcingInwardSection />
+      )}
     </div>
   )
 }

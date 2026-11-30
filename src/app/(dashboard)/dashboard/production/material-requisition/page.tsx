@@ -138,6 +138,10 @@ function allocateShortage(shortage: number, quantities: number[]): number[] {
   })
 }
 
+function partKey(value: string | null | undefined): string {
+  return String(value || '').trim().toLowerCase()
+}
+
 function bomQtyFor(bomQtyMap: Map<string, number>, productPartNo: string | null | undefined, subAssemblyId: string | null | undefined): number | null {
   if (!subAssemblyId) return null
   const productKey = String(productPartNo || '').split(' - ')[0].trim().toLowerCase()
@@ -157,13 +161,13 @@ function subAssemblyRequiredQty(record: MaterialRequirement, entry: SubAssemblyB
   return perProduct != null && batchQty > 0 ? roundQty(perProduct * batchQty) : 0
 }
 
-function buildMrSections(records: MaterialRequirement[], stockMap: Map<string, number>, bomQtyMap: Map<string, number>): MRDetailSection[] {
+function buildMrSections(records: MaterialRequirement[], stockMap: Map<string, number>, stockLoaded: boolean, bomQtyMap: Map<string, number>): MRDetailSection[] {
   const sections = new Map<string, MRDetailSection>()
   const countedSubBatches = new Set<string>()
   for (const record of records) {
     const componentTotal = Number(record.quantityTotal) || 0
-    const stockKey = String(record.componentPartNo || '').trim()
-    const currentStock = stockMap.has(stockKey) ? stockMap.get(stockKey)! : null
+    const key = partKey(record.componentPartNo)
+    const currentStock = stockMap.has(key) ? stockMap.get(key)! : stockLoaded ? 0 : null
     const shortage = currentStock != null ? Math.max(0, componentTotal - currentStock) : null
     const entries = breakdownOf(record)
     const entryQuantities = entries.map((entry) => Number(entry.qtyTotal) || 0)
@@ -268,6 +272,7 @@ export default function MaterialRequisitionPage() {
   const [preview, setPreview] = useState<PreviewRecord | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [stockMap, setStockMap] = useState<Map<string, number>>(new Map())
+  const [stockLoaded, setStockLoaded] = useState(false)
   const [bomQtyMap, setBomQtyMap] = useState<Map<string, number>>(new Map())
 
   function toggleGroup(key: string) {
@@ -289,10 +294,18 @@ export default function MaterialRequisitionPage() {
     withPickerFallback(getStockRegister({ limit: '1000' }), getStockRegisterOptions as () => Promise<StockRegister[]>)
       .then((rows) => {
         const m = new Map<string, number>()
-        for (const s of rows || []) m.set(s.partNumber, Number(s.currentStock) || 0)
+        for (const s of rows || []) {
+          const key = partKey(s.partNumber)
+          if (!key) continue
+          m.set(key, (m.get(key) || 0) + (Number(s.currentStock) || 0))
+        }
         setStockMap(m)
+        setStockLoaded(true)
       })
-      .catch(() => setStockMap(new Map()))
+      .catch(() => {
+        setStockMap(new Map())
+        setStockLoaded(false)
+      })
     getBoms({ limit: '1000' })
       .then((res) => {
         const m = new Map<string, number>()
@@ -703,7 +716,7 @@ export default function MaterialRequisitionPage() {
   function buildPreview(records: MaterialRequirement[], created = false): PreviewRecord {
     const first = records[0]
     const qty = created ? batchQty : (Number(first?.quantityTotal) || 0) / (Number(first?.quantityRequired) || 1)
-    const sections = buildMrSections(records, stockMap, bomQtyMap)
+    const sections = buildMrSections(records, stockMap, stockLoaded, bomQtyMap)
     return {
       mrNumber: first?.mrNumber || header.mrNumber || '-',
       date: new Date().toLocaleDateString(),
@@ -803,7 +816,7 @@ export default function MaterialRequisitionPage() {
   const paged = filteredGroups.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function renderMrSectionTables(records: MaterialRequirement[]) {
-    const sections = buildMrSections(records, stockMap, bomQtyMap)
+    const sections = buildMrSections(records, stockMap, stockLoaded, bomQtyMap)
     if (sections.length === 0) {
       return <p className="text-xs text-text-muted py-3 text-center">No components.</p>
     }
@@ -861,13 +874,6 @@ export default function MaterialRequisitionPage() {
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr className="border-t border-border bg-surface-muted">
-                      <td colSpan={4} className="px-3 py-2 text-[10px] font-semibold text-text-muted uppercase tracking-wide">Direct Total</td>
-                      <td className="px-3 py-2 text-right text-text-primary font-semibold">{fmtQty(section.qtyTotal)}</td>
-                      <td colSpan={3} className="px-3 py-2"></td>
-                    </tr>
-                  </tfoot>
                 </table>
               </div>
             )}
@@ -918,7 +924,6 @@ export default function MaterialRequisitionPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Work Order / Batch</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Sub Assemblies</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Components</th>
-                  <th className="px-3 py-2 text-right font-medium text-text-muted">Total Required</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -926,7 +931,6 @@ export default function MaterialRequisitionPage() {
                     const first = g.records[0]
                     const open = expandedKeys.has(g.key)
                     const subLabels = subAssemblyLabels(g.records)
-                    const totalRequired = g.records.reduce((s, r) => s + (Number(r.quantityTotal) || 0), 0)
                     return (
                       <Fragment key={g.key}>
                       <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(g.key)}>
@@ -964,7 +968,6 @@ export default function MaterialRequisitionPage() {
                             {g.records.length} component{g.records.length !== 1 ? 's' : ''}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-right text-text-primary font-semibold whitespace-nowrap">{fmtQty(totalRequired)}</td>
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={(e) => { e.stopPropagation(); openView(g) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View"><Eye className="w-3.5 h-3.5" /></button>
@@ -979,7 +982,7 @@ export default function MaterialRequisitionPage() {
                       </tr>
                       {open && (
                         <tr>
-                          <td colSpan={9} className="px-6 py-3 bg-surface-muted">
+                          <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                             {renderMrSectionTables(g.records)}
                           </td>
                         </tr>

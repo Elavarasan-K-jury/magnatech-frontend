@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -21,7 +21,8 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
-import type { PurchaseInward, PurchaseInwardLine } from '@/types'
+import * as api from '@/lib/api'
+import type { PurchaseInward, OutsourcingInward } from '@/types'
 
 interface FormData {
   inspectionNo: string; date: string; supplierName: string; orderNumber: string
@@ -41,6 +42,23 @@ const resultOpts = [
   { value: 'Rejected', label: 'Rejected' },
   { value: 'Accepted with Deviation', label: 'Accepted with Deviation' },
 ]
+
+interface PendingInspectionRow {
+  key: string
+  source: 'purchase' | 'outsourcing'
+  inward: PurchaseInward | OutsourcingInward
+  lineId: string
+  partNumber: string
+  description: string | null
+  revision: string | null
+  unit: string | null
+  quantityReceived: number
+  make: string | null
+  manufacturer: string | null
+  supplierName: string
+  orderNumber: string
+  dcReference: string | null
+}
 
 export default function IncomingInspectionPage() {
   const can = useAuthStore((s) => s.can)
@@ -64,7 +82,8 @@ export default function IncomingInspectionPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [form, setForm] = useState<FormData>({ ...emptyForm })
   const [errors, setErrors] = useState<Errors>({})
-  const [inspectTarget, setInspectTarget] = useState<{ inward: PurchaseInward; line: PurchaseInwardLine } | null>(null)
+  const [outsourcingInwards, setOutsourcingInwards] = useState<OutsourcingInward[]>([])
+  const [inspectTarget, setInspectTarget] = useState<PendingInspectionRow | null>(null)
   const [inspectForm, setInspectForm] = useState({ inspectionNo: '', quantityAccepted: '', quantityRejected: '', rejectionReason: '', inspectedBy: '', qpRef: '' })
   const [inspectErrors, setInspectErrors] = useState<Record<string, string>>({})
   const [inspectReadings, setInspectReadings] = useState<MatrixReading[]>([])
@@ -78,12 +97,55 @@ export default function IncomingInspectionPage() {
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
 
+  const loadOutsourcingInwards = useCallback(() => {
+    api.getOutsourcingInwards({ limit: '500' })
+      .then((res) => setOutsourcingInwards(res.data || []))
+      .catch(() => toast.error('Failed to load outsourcing inwards'))
+  }, [])
+
+  useEffect(() => { loadOutsourcingInwards() }, [loadOutsourcingInwards])
+
   const inwards = materialInwards as unknown as PurchaseInward[]
-  const pendingLines = useMemo(
-    () => inwards.flatMap((i) => (i.lines || []).filter((l) => l.inspectionStatus === 'pending').map((l) => ({ inward: i, line: l }))),
-    [inwards]
-  )
-  const pendingCount = pendingLines.length
+  const pendingRows = useMemo<PendingInspectionRow[]>(() => {
+    const purchaseRows = inwards.flatMap((inward) => (inward.lines || [])
+      .filter((line) => line.inspectionStatus === 'pending')
+      .map((line) => ({
+        key: `purchase-${line.id}`,
+        source: 'purchase' as const,
+        inward,
+        lineId: line.id,
+        partNumber: line.partNumber || '',
+        description: line.description || null,
+        revision: line.revision || null,
+        unit: line.unit || null,
+        quantityReceived: Number(line.quantityReceived) || 0,
+        make: (line as { make?: string | null }).make || null,
+        manufacturer: (line as { manufacturer?: string | null }).manufacturer || null,
+        supplierName: inward.supplierName,
+        orderNumber: inward.orderNumber,
+        dcReference: inward.dcReference || null,
+      })))
+    const outsourcingRows = outsourcingInwards.flatMap((inward) => (inward.lines || [])
+      .filter((line) => line.inspectionStatus === 'pending')
+      .map((line) => ({
+        key: `outsourcing-${line.id}`,
+        source: 'outsourcing' as const,
+        inward,
+        lineId: line.id,
+        partNumber: line.subAssemblyCode || line.productNo || '',
+        description: line.description || line.subAssemblyName || null,
+        revision: line.revision || null,
+        unit: line.unit || null,
+        quantityReceived: Number(line.quantityReceived) || 0,
+        make: null,
+        manufacturer: null,
+        supplierName: inward.supplierName,
+        orderNumber: inward.orderNumber,
+        dcReference: inward.dcReference || null,
+      })))
+    return [...purchaseRows, ...outsourcingRows]
+  }, [inwards, outsourcingInwards])
+  const pendingCount = pendingRows.length
 
   interface InspectionRow {
     key: string
@@ -94,8 +156,11 @@ export default function IncomingInspectionPage() {
     partNumber: string
     orderNumber: string
     unit: string | null
+    sourceType: 'purchase' | 'outsourcing'
     purchaseInwardId: string | null
     purchaseInwardLineId: string | null
+    outsourcingInwardId: string | null
+    outsourcingInwardLineId: string | null
     quantityInspected: number | null
     quantityAccepted: number | null
     quantityRejected: number | null
@@ -108,7 +173,10 @@ export default function IncomingInspectionPage() {
       inspectionNo: r.inspectionNo, date: r.date || '',
       supplierName: r.supplierName, partNumber: r.partNumber,
       orderNumber: r.orderNumber || '',
-      unit: r.unit || null, purchaseInwardId: r.purchaseInwardId || null, purchaseInwardLineId: r.purchaseInwardLineId || null,
+      unit: r.unit || null,
+      sourceType: r.sourceType === 'outsourcing' ? 'outsourcing' : 'purchase',
+      purchaseInwardId: r.purchaseInwardId || null, purchaseInwardLineId: r.purchaseInwardLineId || null,
+      outsourcingInwardId: r.outsourcingInwardId || null, outsourcingInwardLineId: r.outsourcingInwardLineId || null,
       quantityInspected: r.quantityInspected ?? null,
       quantityAccepted: r.quantityAccepted ?? null,
       quantityRejected: r.quantityRejected ?? null,
@@ -129,7 +197,31 @@ export default function IncomingInspectionPage() {
         supplierName: i.supplierName,
         partNumber: l.partNumber || '',
         orderNumber: i.orderNumber,
-        unit: l.unit || null, purchaseInwardId: i.id, purchaseInwardLineId: l.id,
+        unit: l.unit || null,
+        sourceType: 'purchase',
+        purchaseInwardId: i.id, purchaseInwardLineId: l.id,
+        outsourcingInwardId: null, outsourcingInwardLineId: null,
+        quantityInspected: l.quantityReceived ?? null,
+        quantityAccepted: l.quantityAccepted ?? null,
+        quantityRejected: l.quantityRejected ?? null,
+        result: l.inspectionStatus === 'passed' ? 'Accepted' : l.inspectionStatus === 'rejected' ? 'Rejected' : 'Accepted with Deviation',
+      })
+    }))
+    outsourcingInwards.forEach((i) => (i.lines || []).forEach((l) => {
+      if (!l.inspectionStatus || l.inspectionStatus === 'pending') return
+      const covered = incomingInspections.some((r) => r.outsourcingInwardLineId === l.id)
+      if (covered) return
+      rows.push({
+        key: `outsourcing-line-${l.id}`, record: null,
+        inspectionNo: '',
+        date: l.inspectedAt || i.dcDate || '',
+        supplierName: i.supplierName,
+        partNumber: l.subAssemblyCode || l.productNo || '',
+        orderNumber: i.orderNumber,
+        unit: l.unit || null,
+        sourceType: 'outsourcing',
+        purchaseInwardId: null, purchaseInwardLineId: null,
+        outsourcingInwardId: i.id, outsourcingInwardLineId: l.id,
         quantityInspected: l.quantityReceived ?? null,
         quantityAccepted: l.quantityAccepted ?? null,
         quantityRejected: l.quantityRejected ?? null,
@@ -137,10 +229,9 @@ export default function IncomingInspectionPage() {
       })
     }))
     return rows
-  }, [incomingInspections, inwards])
+  }, [incomingInspections, inwards, outsourcingInwards])
 
   const supplierOpts = suppliers.filter((s) => s.isSupplierActive).map((s) => ({ value: s.supplierName, label: `${s.supplierName} (${s.supplierId})` }))
-  const inwardOpts = materialInwards.map((m) => ({ value: m.orderNumber, label: `${m.orderNumber} - ${m.supplierName}` }))
   const partOpts = useMemo(
     () => parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
     [parts]
@@ -155,7 +246,7 @@ export default function IncomingInspectionPage() {
   }, [qualityPlans])
   const qpOpts = useMemo(() => qpOptsFor(form.partNumber), [qpOptsFor, form.partNumber])
   const selectedPlan = qualityPlans.find((q) => q.planId === form.qpRef) || null
-  const inspectPartNumber = inspectTarget?.line.partNumber || ''
+  const inspectPartNumber = inspectTarget?.partNumber || ''
   const inspectQpOpts = useMemo(() => qpOptsFor(inspectPartNumber), [qpOptsFor, inspectPartNumber])
   const inspectSelectedPlan = qualityPlans.find((q) => q.planId === inspectForm.qpRef) || null
   const inspectSerials = useMemo(() => [...new Set(inspectReadings.map((r) => r.serialNumber))], [inspectReadings])
@@ -313,8 +404,9 @@ function openView(item: typeof incomingInspections[0]) {
       }
       toast.success(editId ? 'Inspection updated' : 'Inspection created')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to save')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -328,8 +420,9 @@ function openView(item: typeof incomingInspections[0]) {
       await deleteIncomingInspection(deleteId)
       toast.success('Inspection deleted')
       setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to delete')
     } finally {
       savingRef.current = false
     }
@@ -343,10 +436,10 @@ function openView(item: typeof incomingInspections[0]) {
     return `${prefix}${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`
   }
 
-  function openInspect(inward: PurchaseInward, line: PurchaseInwardLine) {
-    const partNo = line.partNumber || ''
+  function openInspect(row: PendingInspectionRow) {
+    const partNo = row.partNumber || ''
     const matches = qualityPlans.filter((q) => norm(q.productPartNo) === norm(partNo) && q.finalInspection !== true)
-    setInspectTarget({ inward, line })
+    setInspectTarget(row)
     setInspectForm({
       inspectionNo: nextInspectionNo(),
       quantityAccepted: '',
@@ -395,15 +488,15 @@ function openView(item: typeof incomingInspections[0]) {
 
   async function saveInspect() {
     if (!inspectTarget || savingRef.current) return
-    const { inward, line } = inspectTarget
+    const target = inspectTarget
     const e: Record<string, string> = {}
     const accepted = Number(inspectForm.quantityAccepted) || 0
     const rejected = Number(inspectForm.quantityRejected) || 0
-    const received = Number(line.quantityReceived) || 0
+    const received = Number(target.quantityReceived) || 0
     if (!inspectForm.inspectedBy.trim()) e.inspectedBy = 'Inspected By is required'
     if (inspectForm.quantityAccepted === '') e.quantityAccepted = 'Quantity Accepted is required'
     if (accepted < 0 || rejected < 0) e.quantityRejected = 'Quantities cannot be negative'
-    if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)}${line.unit ? ` ${line.unit}` : ''})`
+    if (accepted + rejected > received) e.quantityAccepted = `Accepted + rejected cannot exceed received (${fmtQty(received)}${target.unit ? ` ${target.unit}` : ''})`
     setInspectErrors(e)
     if (Object.keys(e).length > 0) return
     setInspectFormError('')
@@ -430,24 +523,41 @@ function openView(item: typeof incomingInspections[0]) {
     savingRef.current = true
     setSaving(true)
     try {
-      await inspectPurchaseInward(inward.id, {
-        inspectedBy: inspectForm.inspectedBy.trim(),
-        lines: [{
-          purchaseInwardLineId: line.id,
-          quantityAccepted: accepted,
-          quantityRejected: rejected,
-          rejectionReason: inspectForm.rejectionReason.trim() || null,
-        }],
-      })
+      if (target.source === 'purchase') {
+        await inspectPurchaseInward(target.inward.id, {
+          inspectedBy: inspectForm.inspectedBy.trim(),
+          lines: [{
+            purchaseInwardLineId: target.lineId,
+            quantityAccepted: accepted,
+            quantityRejected: rejected,
+            rejectionReason: inspectForm.rejectionReason.trim() || null,
+          }],
+        })
+      } else {
+        await api.inspectOutsourcingInward(target.inward.id, {
+          inspectedBy: inspectForm.inspectedBy.trim(),
+          lines: [{
+            outsourcingInwardLineId: target.lineId,
+            quantityAccepted: accepted,
+            quantityRejected: rejected,
+            rejectionReason: inspectForm.rejectionReason.trim() || null,
+          }],
+        })
+      }
       const result = rejected === 0 ? 'Accepted' : accepted === 0 ? 'Rejected' : 'Accepted with Deviation'
       const readingsPayload = inspectReadings
         .filter((r) => r.actualValue.trim() || r.remarks.trim())
         .map((r) => ({ qualityPlanId: plan!.id, qualityPlanLineId: r.qualityPlanLineId, serialNumber: r.serialNumber, actualValue: r.actualValue.trim(), remarks: r.remarks.trim() || undefined }))
       const payload: Parameters<typeof addIncomingInspection>[0] = {
         inspectionNo: inspectForm.inspectionNo, date: new Date().toISOString().slice(0, 10),
-        supplierName: inward.supplierName, orderNumber: inward.orderNumber || null,
-        partNumber: line.partNumber || '', qpRef: inspectForm.qpRef || null,
-        unit: line.unit || null, purchaseInwardId: inward.id, purchaseInwardLineId: line.id,
+        supplierName: target.inward.supplierName, orderNumber: target.inward.orderNumber || null,
+        partNumber: target.partNumber || '', qpRef: inspectForm.qpRef || null,
+        unit: target.unit || null,
+        sourceType: target.source,
+        purchaseInwardId: target.source === 'purchase' ? target.inward.id : null,
+        purchaseInwardLineId: target.source === 'purchase' ? target.lineId : null,
+        outsourcingInwardId: target.source === 'outsourcing' ? target.inward.id : null,
+        outsourcingInwardLineId: target.source === 'outsourcing' ? target.lineId : null,
         quantityInspected: received, quantityAccepted: accepted, quantityRejected: rejected,
         rejectionReason: inspectForm.rejectionReason.trim() || null,
         inspectedBy: inspectForm.inspectedBy.trim() || null,
@@ -455,12 +565,16 @@ function openView(item: typeof incomingInspections[0]) {
       }
       if (inspectForm.qpRef && readingsPayload.length) payload.lines = readingsPayload
       await addIncomingInspection(payload)
-      toast.success('Inspection saved — accepted quantity added to stock')
+      toast.success(target.source === 'outsourcing'
+        ? 'Inspection saved — vendor stock updated'
+        : 'Inspection saved — accepted quantity added to stock')
       setInspectTarget(null)
       fetchMaterialInwards()
+      loadOutsourcingInwards()
       fetchIncomingInspections()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save inspection')
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e?.response?.data?.message || e?.message || 'Failed to save inspection')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -490,15 +604,16 @@ function openView(item: typeof incomingInspections[0]) {
             </div>
             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">{pendingCount} pending</span>
           </div>
-          <p className="text-sm text-text-muted mt-0.5">GRN lines awaiting QA. Only accepted quantities are added to stock.</p>
+          <p className="text-sm text-text-muted mt-0.5">GRN and outsourcing receipt lines awaiting QA. Accepted outsourcing quantities reduce vendor stock.</p>
         </CardHeader>
         <CardContent>
           {pendingCount === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">No receipts pending inspection. New material inwards appear here automatically.</p>
+            <p className="text-xs text-text-muted py-4 text-center">No receipts pending inspection. New material and outsourcing inwards appear here automatically.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Source</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Order No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">DC Ref</th>
@@ -511,20 +626,25 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Action</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {pendingLines.map(({ inward, line }) => (
-                    <tr key={line.id} className="hover:bg-sidebar-hover transition-colors">
-                      <td className="px-3 py-2 text-text-primary">{inward.supplierName}</td>
-                      <td className="px-3 py-2 text-text-muted">{inward.orderNumber}</td>
-                      <td className="px-3 py-2 text-text-muted">{inward.dcReference || '-'}</td>
-                      <td className="px-3 py-2 text-text-primary font-medium">{line.partNumber || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted max-w-[220px] truncate">{line.description || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{(line as any).make || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{(line as any).manufacturer || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantityReceived)}{line.unit ? ` ${line.unit}` : ''}</td>
+                  {pendingRows.map((row) => (
+                    <tr key={row.key} className="hover:bg-sidebar-hover transition-colors">
+                      <td className="px-3 py-2">
+                        <span className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium ${row.source === 'outsourcing' ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}`}>
+                          {row.source === 'outsourcing' ? 'Outsourcing' : 'Purchase'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-text-primary">{row.supplierName}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.orderNumber}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.dcReference || '-'}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">{row.partNumber || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted max-w-[220px] truncate">{row.description || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.make || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.manufacturer || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.revision || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{fmtQty(row.quantityReceived)}{row.unit ? ` ${row.unit}` : ''}</td>
                       <td className="px-3 py-2 text-right">
                         {can('QUALITY_INCOMING_INSPECTION_CREATE') && (
-                          <Button size="sm" onClick={() => openInspect(inward, line)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
+                          <Button size="sm" onClick={() => openInspect(row)}><ClipboardCheck className="w-3.5 h-3.5 mr-1" />Inspect</Button>
                         )}
                       </td>
                     </tr>
@@ -582,6 +702,7 @@ function openView(item: typeof incomingInspections[0]) {
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Inspection No</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Source</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
@@ -596,6 +717,7 @@ function openView(item: typeof incomingInspections[0]) {
                     <tr key={item.key} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2 text-text-primary font-medium">{item.inspectionNo || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.date ? item.date.slice(0, 10) : '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.sourceType === 'outsourcing' ? 'Outsourcing' : 'Purchase'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.supplierName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
@@ -736,7 +858,7 @@ function openView(item: typeof incomingInspections[0]) {
       <SlidePanel mode="edit"
         open={!!inspectTarget}
         onClose={() => setInspectTarget(null)}
-        title={inspectTarget ? `Inspect Receipt - ${inspectTarget.line.partNumber || ''}` : 'Inspect Receipt'}
+        title={inspectTarget ? `Inspect Receipt - ${inspectTarget.partNumber || ''}` : 'Inspect Receipt'}
         width="full"
         footer={
           <div className="flex justify-end gap-3">
@@ -748,13 +870,15 @@ function openView(item: typeof incomingInspections[0]) {
         {inspectTarget && (
           <div className="space-y-4">
             <div className="rounded-lg border border-border p-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+              <div><span className="text-text-muted">Source: </span><span className="text-text-primary font-medium">{inspectTarget.source === 'outsourcing' ? 'Outsourcing' : 'Purchase'}</span></div>
               <div><span className="text-text-muted">Supplier: </span><span className="text-text-primary font-medium">{inspectTarget.inward.supplierName}</span></div>
+              <div><span className="text-text-muted">Order No: </span><span className="text-text-primary font-medium">{inspectTarget.inward.orderNumber || '-'}</span></div>
               <div><span className="text-text-muted">DC Reference: </span><span className="text-text-primary font-medium">{inspectTarget.inward.dcReference || '-'}</span></div>
-              <div><span className="text-text-muted">Part Number: </span><span className="text-text-primary font-medium">{inspectTarget.line.partNumber || '-'} {inspectTarget.line.revision ? `(Rev ${inspectTarget.line.revision})` : ''}</span></div>
-              <div><span className="text-text-muted">Description: </span><span className="text-text-primary font-medium">{inspectTarget.line.description || '-'}</span></div>
-              <div><span className="text-text-muted">Make: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).make || '-'}</span></div>
-              <div><span className="text-text-muted">Manufacturer: </span><span className="text-text-primary font-medium">{(inspectTarget.line as any).manufacturer || '-'}</span></div>
-              <div><span className="text-text-muted">Quantity Received: </span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.line.quantityReceived)}{inspectTarget.line.unit ? ` ${inspectTarget.line.unit}` : ''}</span></div>
+              <div><span className="text-text-muted">Part Number: </span><span className="text-text-primary font-medium">{inspectTarget.partNumber || '-'} {inspectTarget.revision ? `(Rev ${inspectTarget.revision})` : ''}</span></div>
+              <div><span className="text-text-muted">Description: </span><span className="text-text-primary font-medium">{inspectTarget.description || '-'}</span></div>
+              <div><span className="text-text-muted">Make: </span><span className="text-text-primary font-medium">{inspectTarget.make || '-'}</span></div>
+              <div><span className="text-text-muted">Manufacturer: </span><span className="text-text-primary font-medium">{inspectTarget.manufacturer || '-'}</span></div>
+              <div><span className="text-text-muted">Quantity Received: </span><span className="text-text-primary font-medium">{fmtQty(inspectTarget.quantityReceived)}{inspectTarget.unit ? ` ${inspectTarget.unit}` : ''}</span></div>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="inInspNo" label="Inspection No (Auto-generated)" placeholder="Auto-generated on open" disabled value={inspectForm.inspectionNo} />
@@ -841,8 +965,8 @@ function openView(item: typeof incomingInspections[0]) {
             <div className="rounded-lg border border-border bg-surface-muted px-4 py-3">
               <p className="text-[11px] font-semibold text-text-primary uppercase tracking-wide mb-3">QA Update</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-                <Input id="inQtyAcc" label={`Quantity Accepted *${inspectTarget.line.unit ? ` (${inspectTarget.line.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
-                <Input id="inQtyRej" label={`Quantity Rejected${inspectTarget.line.unit ? ` (${inspectTarget.line.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
+                <Input id="inQtyAcc" label={`Quantity Accepted *${inspectTarget.unit ? ` (${inspectTarget.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 10" value={inspectForm.quantityAccepted} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityAccepted: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityAccepted; return n }) }} error={inspectErrors.quantityAccepted} />
+                <Input id="inQtyRej" label={`Quantity Rejected${inspectTarget.unit ? ` (${inspectTarget.unit})` : ''}`} type="number" step="0.0001" placeholder="e.g. 0" value={inspectForm.quantityRejected} onChange={(e) => { setInspectForm((p) => ({ ...p, quantityRejected: e.target.value })); setInspectErrors((p) => { const n = { ...p }; delete n.quantityRejected; return n }) }} error={inspectErrors.quantityRejected} />
                 <div className="col-span-2">
                   <Input id="inRejReason" label="Rejection Reason" placeholder="e.g. Dimensional deviation on 2 bars" value={inspectForm.rejectionReason} onChange={(e) => setInspectForm((p) => ({ ...p, rejectionReason: e.target.value }))} />
                 </div>

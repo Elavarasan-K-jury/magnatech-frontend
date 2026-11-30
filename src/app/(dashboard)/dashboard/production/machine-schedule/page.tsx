@@ -34,6 +34,7 @@ interface ScheduleRow {
   fixtureIds: string[]
   setupTime: string
   machineTime: string
+  quantity: number | null
   scheduledDate: string
   shift: string
   status: string
@@ -44,6 +45,7 @@ interface Errors {
   routeCard?: string
   rows?: string
   machine?: string
+  quantity?: string
 }
 
 const todayStr = () => new Date().toISOString().slice(0, 10)
@@ -229,6 +231,9 @@ export default function MachineSchedulePage() {
   }
 
   function loadRows(rc: RouteCard) {
+    const batch = batches.find((b) => b.id === rc.batchId || b.batchNumber === rc.workOrderBatchNumber)
+    const batchQuantity = batch ? Number(batch.quantity) : NaN
+    const defaultQuantity = Number.isInteger(batchQuantity) && batchQuantity > 0 ? batchQuantity : null
     setRows((rc.lines || []).map((l) => {
       const mappedMachines = mappedMachineNames(rc, l)
       return {
@@ -243,12 +248,13 @@ export default function MachineSchedulePage() {
         fixtureIds: l.fixtureIds || [],
         setupTime: l.setupTime || '',
         machineTime: l.machineTime || '',
+        quantity: defaultQuantity,
         scheduledDate: todayStr(),
         shift: 'General',
         status: 'Scheduled',
       }
     }))
-    setErrors((prev) => { const n = { ...prev }; delete n.rows; delete n.machine; return n })
+    setErrors((prev) => { const n = { ...prev }; delete n.rows; delete n.machine; delete n.quantity; return n })
   }
 
   function handleRouteCardChange(val: string) {
@@ -280,6 +286,7 @@ export default function MachineSchedulePage() {
       fixtureIds: [],
       setupTime: item.setupTime || '',
       machineTime: item.machineTime || '',
+      quantity: item.quantity ?? null,
       scheduledDate: item.scheduledDate || todayStr(),
       shift: item.shift || 'General',
       status: item.status,
@@ -302,10 +309,14 @@ export default function MachineSchedulePage() {
       if (rows.length === 0) e.rows = 'Select a Route Card to load its processes'
       rows.forEach((r) => {
         if (!r.machine.trim()) e.machine = 'Machine is required for every process'
+        if (r.quantity == null || !Number.isInteger(r.quantity) || r.quantity <= 0) e.quantity = 'Quantity is required for every process'
         if (!r.scheduledDate.trim()) e.rows = 'Scheduled date is required for every process'
       })
     } else {
       if (rows.length === 0 || !rows[0].machine.trim()) e.machine = 'Machine Name is required'
+      if (rows.length > 0 && (rows[0].quantity == null || !Number.isInteger(rows[0].quantity) || rows[0].quantity <= 0)) {
+        e.quantity = 'Quantity is required'
+      }
     }
     return e
   }
@@ -327,6 +338,7 @@ export default function MachineSchedulePage() {
           shift: row.shift,
           setupTime: row.setupTime,
           machineTime: row.machineTime,
+          quantity: row.quantity,
           status: row.status,
         })
         await fetchMachineSchedules()
@@ -348,6 +360,7 @@ export default function MachineSchedulePage() {
           shift: r.shift,
           setupTime: r.setupTime,
           machineTime: r.machineTime,
+          quantity: r.quantity,
           status: r.status,
         })
       ))
@@ -374,7 +387,7 @@ export default function MachineSchedulePage() {
 
   function setRow<K extends keyof ScheduleRow>(key: string, k: K, v: ScheduleRow[K]) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [k]: v } : r)))
-    setErrors((prev) => { const n = { ...prev }; delete n.machine; return n })
+    setErrors((prev) => { const n = { ...prev }; delete n.machine; delete n.quantity; return n })
   }
 
   function setAssignedUser(key: string, userId: string) {
@@ -435,6 +448,7 @@ export default function MachineSchedulePage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Machine</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Operation</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Scheduled Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Shift</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Log Entry Production</th>
@@ -453,6 +467,7 @@ export default function MachineSchedulePage() {
                           {item.assignedUserName ? `Assigned: ${item.assignedUserName}` : 'Unassigned'}
                         </div>
                       </td>
+                      <td className="px-3 py-2 text-text-muted">{item.quantity != null ? fmtQty(item.quantity) : '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.scheduledDate || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.shift || '-'}</td>
                       <td className="px-3 py-2">
@@ -565,8 +580,8 @@ export default function MachineSchedulePage() {
                       })}
                     </div>
                   )}
-                  <div className="grid grid-cols-3 gap-x-3 gap-y-2">
-                    <div className="col-span-3">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    <div className="col-span-2">
                       <Select
                         label="Machine *"
                         placeholder="Select machine..."
@@ -580,7 +595,7 @@ export default function MachineSchedulePage() {
                         disabled={mode === 'view'}
                       />
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-2">
                       <div className="flex items-center justify-between mb-1">
                         <label htmlFor={`msUser-${r.key}`} className="block text-[11px] font-medium text-text-muted">Assigned User</label>
                         {mode !== 'view' && r.assignedUserId && (
@@ -605,6 +620,20 @@ export default function MachineSchedulePage() {
                       />
                     </div>
                     <div>
+                      <label className="block text-[11px] font-medium text-text-muted mb-1">Quantity *</label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        inputMode="numeric"
+                        disabled={mode === 'view'}
+                        className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                        value={r.quantity ?? ''}
+                        onChange={(e) => setRow(r.key, 'quantity', e.target.value === '' ? null : Number(e.target.value))}
+                        placeholder="Enter quantity"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[11px] font-medium text-text-muted mb-1">Scheduled Date *</label>
                       <input type="date" disabled={mode === 'view'} className="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60" value={r.scheduledDate} onChange={(e) => setRow(r.key, 'scheduledDate', e.target.value)} />
                     </div>
@@ -615,7 +644,7 @@ export default function MachineSchedulePage() {
               ))}
             </div>
           )}
-          {(errors.rows || errors.machine) && <p className="text-xs text-error mt-1">{errors.rows || errors.machine}</p>}
+          {(errors.rows || errors.machine || errors.quantity) && <p className="text-xs text-error mt-1">{errors.rows || errors.machine || errors.quantity}</p>}
         </div>
       </SlidePanel>
 

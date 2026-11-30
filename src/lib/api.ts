@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, PurchaseInwardLine, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, RmPicklistIssueDetails, RmPicklistIssueRowInput, RmPicklistDeliveryChallan, RmPicklistDeliveryChallanInput, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups, OutsourcingOrder, OutsourcingInward, LastOutsourcingPurchase, VendorStockGroup, VendorStockVendor, DesignInputReport, DesignInputReportInput, DesignPlanReview, DesignPlanReviewInput, DesignOutputDocument, DesignOutputDocumentInput } from '@/types'
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -612,6 +612,95 @@ export async function deletePurchaseInward(id: string) {
   await api.delete(`/materials/purchase-inward/${id}`)
 }
 
+export async function getOutsourcingOrders(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/outsourcing-orders', { params })
+  return data as ApiResponse<OutsourcingOrder[]>
+}
+
+export async function getOutsourcingRmPicklist(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/outsourcing-orders/rm-picklist', { params })
+  return data as ApiResponse<OutsourcingOrder[]>
+}
+
+export async function getOutsourcingOrder(id: string) {
+  const { data } = await api.get(`/materials/outsourcing-orders/${id}`)
+  return data.data as OutsourcingOrder
+}
+
+export async function createOutsourcingOrder(payload: Record<string, unknown>) {
+  const { data } = await api.post('/materials/outsourcing-orders', payload)
+  return data.data as OutsourcingOrder
+}
+
+export async function updateOutsourcingOrder(id: string, payload: Record<string, unknown>) {
+  const { data } = await api.put(`/materials/outsourcing-orders/${id}`, payload)
+  return data.data as OutsourcingOrder
+}
+
+export async function approveOutsourcingOrder(id: string) {
+  const { data } = await api.patch(`/materials/outsourcing-orders/${id}/approve`)
+  return data.data as OutsourcingOrder
+}
+
+export async function deleteOutsourcingOrder(id: string) {
+  await api.delete(`/materials/outsourcing-orders/${id}`)
+}
+
+export async function getLastOutsourcingPurchases(subAssemblyIds: string[], excludeOrderId?: string | null) {
+  const { data } = await api.get('/materials/outsourcing-orders/last-purchase', {
+    params: { subAssemblyIds: subAssemblyIds.join(','), ...(excludeOrderId ? { excludeOrderId } : {}) },
+  })
+  return data.data as LastOutsourcingPurchase[]
+}
+
+export async function getOutsourcingInwards(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/outsourcing-inwards', { params })
+  return data as ApiResponse<OutsourcingInward[]>
+}
+
+export async function getOutsourcingInward(id: string) {
+  const { data } = await api.get(`/materials/outsourcing-inwards/${id}`)
+  return data.data as OutsourcingInward
+}
+
+export async function createOutsourcingInward(payload: {
+  outsourcingOrderId: string
+  supplierId?: string | null
+  supplierName: string
+  orderNumber: string
+  dcReference?: string | null
+  dcDate?: string | null
+  status?: string | null
+  notes?: string | null
+  lines: {
+    outsourcingOrderLineId: string
+    productId?: string | null
+    productNo?: string | null
+    productName?: string | null
+    subAssemblyId?: string | null
+    subAssemblyCode?: string | null
+    subAssemblyName?: string | null
+    description?: string | null
+    revision?: string | null
+    quantityOrdered?: number | null
+    quantityReceived: number
+    unit?: string | null
+    requiredDate?: string | null
+  }[]
+}) {
+  const { data } = await api.post('/materials/outsourcing-inwards', payload)
+  return data.data as OutsourcingInward
+}
+
+export async function updateOutsourcingInward(id: string, payload: Partial<Parameters<typeof createOutsourcingInward>[0]>) {
+  const { data } = await api.put(`/materials/outsourcing-inwards/${id}`, payload)
+  return data.data as OutsourcingInward
+}
+
+export async function deleteOutsourcingInward(id: string) {
+  await api.delete(`/materials/outsourcing-inwards/${id}`)
+}
+
 export interface InspectionLinePayload {
   purchaseInwardLineId: string
   quantityAccepted: number
@@ -622,6 +711,18 @@ export interface InspectionLinePayload {
 export async function inspectPurchaseInward(id: string, payload: { inspectedBy: string; lines: InspectionLinePayload[] }) {
   const { data } = await api.patch(`/materials/purchase-inward/${id}/inspection`, payload)
   return data.data as PurchaseInward
+}
+
+export interface OutsourcingInspectionLinePayload {
+  outsourcingInwardLineId: string
+  quantityAccepted: number
+  quantityRejected: number
+  rejectionReason?: string | null
+}
+
+export async function inspectOutsourcingInward(id: string, payload: { inspectedBy: string; lines: OutsourcingInspectionLinePayload[] }) {
+  const { data } = await api.patch(`/materials/outsourcing-inwards/${id}/inspection`, payload)
+  return data.data as OutsourcingInward
 }
 
 export async function returnPurchaseInwardLines(id: string, payload: { returnedBy: string; lines: { purchaseInwardLineId: string; denote: string; quantityReturned: number; reason?: string | null }[] }) {
@@ -977,6 +1078,16 @@ export async function getMaterialIssues(params?: Record<string, string>) {
   return data as ApiResponse<MaterialIssue[]>
 }
 
+export async function getVendorStock(params?: Record<string, string>) {
+  const { data } = await api.get('/materials/vendor-stock', { params })
+  return data as ApiResponse<VendorStockGroup[]>
+}
+
+export async function getVendorStockVendors() {
+  const { data } = await api.get('/materials/vendor-stock/vendors')
+  return data.data as VendorStockVendor[]
+}
+
 export async function getMaterialRequirements(params?: Record<string, string>) {
   const { data } = await api.get('/materials/material-requirements', { params })
   return data as ApiResponse<MaterialRequirement[]>
@@ -1014,6 +1125,41 @@ export async function getMaterialIssue(id: string) {
 export async function createMaterialIssue(payload: Partial<MaterialIssue>) {
   const { data } = await api.post('/materials/material-issues', payload)
   return data.data as MaterialIssue
+}
+
+export async function getRmPicklistIssueDetails(orderId: string) {
+  const { data } = await api.get(`/materials/material-issues/rm-picklist/${orderId}`)
+  return data.data as RmPicklistIssueDetails
+}
+
+export async function createRmPicklistIssue(payload: {
+  issueNo: string
+  date?: string | null
+  outsourcingOrderId: string
+  remarks?: string | null
+  rows: RmPicklistIssueRowInput[]
+}) {
+  const { data } = await api.post('/materials/material-issues/rm-picklist', payload)
+  return data.data as MaterialIssue[]
+}
+
+export async function getRmPicklistDeliveryChallan(orderId: string, issueNo: string) {
+  const { data } = await api.get(`/materials/material-issues/rm-picklist/${orderId}/delivery-challan`, {
+    params: { issueNo },
+  })
+  return data.data as RmPicklistDeliveryChallan | null
+}
+
+export async function saveRmPicklistDeliveryChallan(orderId: string, payload: RmPicklistDeliveryChallanInput) {
+  const { data } = await api.post(`/materials/material-issues/rm-picklist/${orderId}/delivery-challan`, payload)
+  return data.data as RmPicklistDeliveryChallan
+}
+
+export async function exportRmPicklistDeliveryChallan(orderId: string, payload: Record<string, unknown>) {
+  const { data } = await api.post(`/materials/material-issues/rm-picklist/${orderId}/delivery-challan/export`, payload, {
+    responseType: 'blob',
+  })
+  return data as Blob
 }
 
 export async function updateMaterialIssue(id: string, payload: Partial<MaterialIssue>) {
@@ -1137,6 +1283,68 @@ export async function activateProduct(id: string) {
 
 export async function deleteProduct(id: string) {
   await api.delete(`/engineering/products/${id}`)
+}
+
+/* ─────────── DESIGN & DEVELOPMENT ─────────── */
+
+export async function getDesignInputReports(params?: Record<string, string>) {
+  const { data } = await api.get('/design/design-input-reports', { params })
+  return { data: data.data.data as DesignInputReport[], total: data.data.total as number }
+}
+export async function getDesignInputReport(id: string) {
+  const { data } = await api.get(`/design/design-input-reports/${id}`)
+  return data.data as DesignInputReport
+}
+export async function createDesignInputReport(payload: DesignInputReportInput) {
+  const { data } = await api.post('/design/design-input-reports', payload)
+  return data.data as DesignInputReport
+}
+export async function updateDesignInputReport(id: string, payload: Partial<DesignInputReportInput>) {
+  const { data } = await api.put(`/design/design-input-reports/${id}`, payload)
+  return data.data as DesignInputReport
+}
+export async function deleteDesignInputReport(id: string) {
+  await api.delete(`/design/design-input-reports/${id}`)
+}
+
+export async function getDesignPlanReviews(params?: Record<string, string>) {
+  const { data } = await api.get('/design/design-plan-reviews', { params })
+  return { data: data.data.data as DesignPlanReview[], total: data.data.total as number }
+}
+export async function getDesignPlanReview(id: string) {
+  const { data } = await api.get(`/design/design-plan-reviews/${id}`)
+  return data.data as DesignPlanReview
+}
+export async function createDesignPlanReview(payload: DesignPlanReviewInput) {
+  const { data } = await api.post('/design/design-plan-reviews', payload)
+  return data.data as DesignPlanReview
+}
+export async function updateDesignPlanReview(id: string, payload: Partial<DesignPlanReviewInput>) {
+  const { data } = await api.put(`/design/design-plan-reviews/${id}`, payload)
+  return data.data as DesignPlanReview
+}
+export async function deleteDesignPlanReview(id: string) {
+  await api.delete(`/design/design-plan-reviews/${id}`)
+}
+
+export async function getDesignOutputDocuments(params?: Record<string, string>) {
+  const { data } = await api.get('/design/design-output-documents', { params })
+  return { data: data.data.data as DesignOutputDocument[], total: data.data.total as number }
+}
+export async function getDesignOutputDocument(id: string) {
+  const { data } = await api.get(`/design/design-output-documents/${id}`)
+  return data.data as DesignOutputDocument
+}
+export async function createDesignOutputDocument(payload: DesignOutputDocumentInput) {
+  const { data } = await api.post('/design/design-output-documents', payload)
+  return data.data as DesignOutputDocument
+}
+export async function updateDesignOutputDocument(id: string, payload: Partial<DesignOutputDocumentInput>) {
+  const { data } = await api.put(`/design/design-output-documents/${id}`, payload)
+  return data.data as DesignOutputDocument
+}
+export async function deleteDesignOutputDocument(id: string) {
+  await api.delete(`/design/design-output-documents/${id}`)
 }
 
 /* ─────────── ENGINEERING - PROJECTS ─────────── */

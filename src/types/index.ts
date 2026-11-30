@@ -632,6 +632,149 @@ export interface ProjectInput {
   productIds: string[]
 }
 
+export interface DesignInputReport {
+  id: string
+  reportNo: string
+  reportDate: string | null
+  projectId: string | null
+  projectName: string | null
+  productId: string | null
+  productNo: string | null
+  productName: string | null
+  customerName: string | null
+  designStage: string | null
+  inputSource: string | null
+  requirementTitle: string | null
+  requirementDetails: string | null
+  acceptanceCriteria: string | null
+  status: string
+  preparedBy: string | null
+  reviewedBy: string | null
+  approvedBy: string | null
+  reviewDate: string | null
+  remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DesignInputReportInput {
+  reportNo: string
+  reportDate?: string | null
+  projectId?: string | null
+  projectName?: string | null
+  productId?: string | null
+  productNo?: string | null
+  productName?: string | null
+  customerName?: string | null
+  designStage?: string | null
+  inputSource?: string | null
+  requirementTitle?: string | null
+  requirementDetails?: string | null
+  acceptanceCriteria?: string | null
+  status?: string
+  preparedBy?: string | null
+  reviewedBy?: string | null
+  approvedBy?: string | null
+  reviewDate?: string | null
+  remarks?: string | null
+}
+
+export interface DesignPlanReview {
+  id: string
+  reviewNo: string
+  reviewDate: string | null
+  planReference: string | null
+  projectId: string | null
+  projectName: string | null
+  productId: string | null
+  productNo: string | null
+  productName: string | null
+  designStage: string | null
+  plannedActivities: string | null
+  reviewAgenda: string | null
+  participants: string | null
+  reviewFindings: string | null
+  decisions: string | null
+  actionItems: string | null
+  nextReviewDate: string | null
+  status: string
+  preparedBy: string | null
+  reviewedBy: string | null
+  approvedBy: string | null
+  remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DesignPlanReviewInput {
+  reviewNo: string
+  reviewDate?: string | null
+  planReference?: string | null
+  projectId?: string | null
+  projectName?: string | null
+  productId?: string | null
+  productNo?: string | null
+  productName?: string | null
+  designStage?: string | null
+  plannedActivities?: string | null
+  reviewAgenda?: string | null
+  participants?: string | null
+  reviewFindings?: string | null
+  decisions?: string | null
+  actionItems?: string | null
+  nextReviewDate?: string | null
+  status?: string
+  preparedBy?: string | null
+  reviewedBy?: string | null
+  approvedBy?: string | null
+  remarks?: string | null
+}
+
+export interface DesignOutputDocument {
+  id: string
+  documentNo: string
+  documentTitle: string
+  documentType: string | null
+  projectId: string | null
+  projectName: string | null
+  productId: string | null
+  productNo: string | null
+  productName: string | null
+  revision: string | null
+  issueDate: string | null
+  status: string
+  preparedBy: string | null
+  checkedBy: string | null
+  approvedBy: string | null
+  fileUrl: string | null
+  fileName: string | null
+  description: string | null
+  remarks: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DesignOutputDocumentInput {
+  documentNo: string
+  documentTitle: string
+  documentType?: string | null
+  projectId?: string | null
+  projectName?: string | null
+  productId?: string | null
+  productNo?: string | null
+  productName?: string | null
+  revision?: string | null
+  issueDate?: string | null
+  status?: string
+  preparedBy?: string | null
+  checkedBy?: string | null
+  approvedBy?: string | null
+  fileUrl?: string | null
+  fileName?: string | null
+  description?: string | null
+  remarks?: string | null
+}
+
 export interface PartDetail {
   id: string
   partNo: string
@@ -651,6 +794,9 @@ export interface SubAssemblyMaterial {
   partId: string
   partNo: string
   partName: string
+  revision?: string | null
+  make?: unknown
+  manufacturingNo?: string[] | null
   quantityRequired: number
   unit: string
   sequenceNo: number
@@ -674,6 +820,7 @@ export interface SubAssembly {
   productId: string
   code: string
   name: string
+  revision: string | null
   product?: SubAssemblyProduct | null
   materials: SubAssemblyMaterial[]
   createdAt: string
@@ -693,6 +840,7 @@ export interface SubAssemblyInput {
   productId: string
   code: string
   name: string
+  revision?: string | null
   materials: SubAssemblyMaterialInput[]
 }
 
@@ -944,6 +1092,222 @@ export interface PurchaseInward {
   updatedAt: string
 }
 
+export interface OutsourcingOrderLineMaterial {
+  id?: string
+  outsourcingOrderLineId?: string
+  partId?: string | null
+  partNo: string
+  partName?: string | null
+  revision?: string | null
+  make?: unknown
+  manufacturingNo?: string[] | null
+  quantityRequired: number
+  quantityTotal?: number
+  unit: string
+  sequenceNo: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface OutsourcingWorkOrderRef {
+  id: string
+  productId: string | null
+  workOrderBatchNumber: string
+  workOrderDate: string | null
+  partNumberName: string | null
+  revision: string | null
+  quantity: number | null
+  deliveryDate: string | null
+}
+
+export interface OutsourcingOrderItem {
+  id?: string
+  outsourcingOrderId?: string
+  productId: string
+  productNo?: string | null
+  productName?: string | null
+  subAssemblyId: string
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  description?: string | null
+  revision?: string | null
+  quantity: number
+  unit?: string | null
+  requiredDate?: string | null
+  note?: string | null
+  unitPrice?: number | null
+  discount?: number | null
+  taxableAmount?: number | null
+  materials?: OutsourcingOrderLineMaterial[]
+  rmLineCount?: number
+  rmTotalQty?: number
+  workOrders?: OutsourcingWorkOrderRef[]
+  received?: number
+  rejected?: number
+  pending?: number
+  fullyDelivered?: boolean
+}
+
+export interface OutsourcingOrder {
+  id: string
+  outsourcingPoNumber: string
+  rmPicklistNumber: string | null
+  supplierId: string
+  supplier?: { id: string; name: string; code: string }
+  poDate: string | null
+  supplierReference: string | null
+  supplierReferenceDate: string | null
+  currency: string | null
+  notes: string | null
+  requiredDate: string | null
+  notLaterDate: string | null
+  status: string
+  deliveryStatus?: 'open' | 'partial' | 'complete'
+  revision: number
+  cgst?: number | null
+  sgst?: number | null
+  igst?: number | null
+  totalPayableAmount?: number | null
+  sameBillingShipping?: boolean | null
+  shippingAddressLine1?: string | null
+  shippingAddressLine2?: string | null
+  shippingAddressLine3?: string | null
+  shippingAddressLine4?: string | null
+  shippingState?: string | null
+  shippingStateCode?: string | null
+  shippingGstin?: string | null
+  deliveryNote?: string | null
+  transportMode?: string | null
+  paymentTerms?: string | null
+  items?: OutsourcingOrderItem[]
+  lines?: OutsourcingOrderItem[]
+  termSelections?: { id: string; termId: string; isChecked: boolean; term?: POTerm }[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LastOutsourcingPurchase {
+  subAssemblyId: string
+  subAssemblyCode: string | null
+  subAssemblyName: string | null
+  outsourcingOrderId: string
+  outsourcingPoNumber: string
+  poDate: string | null
+  unitPrice: number | null
+  unit: string | null
+  discount: number | null
+}
+
+export interface OutsourcingInwardLine {
+  id: string
+  outsourcingInwardId: string
+  outsourcingOrderLineId: string
+  productId?: string | null
+  productNo?: string | null
+  productName?: string | null
+  subAssemblyId?: string | null
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  description?: string | null
+  revision?: string | null
+  quantityOrdered?: number | null
+  quantityReceived: number
+  unit?: string | null
+  requiredDate?: string | null
+  inspectionStatus?: string
+  quantityAccepted?: number | null
+  quantityRejected?: number | null
+  rejectionReason?: string | null
+  inspectedBy?: string | null
+  inspectedAt?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface OutsourcingInward {
+  id: string
+  outsourcingOrderId: string
+  supplierId: string | null
+  supplierName: string
+  orderNumber: string
+  dcReference: string | null
+  dcDate: string | null
+  status: string
+  notes: string | null
+  lines: OutsourcingInwardLine[]
+  outsourcingOrder?: OutsourcingOrder
+  createdAt: string
+  updatedAt: string
+}
+
+export interface VendorStockLine {
+  id: string
+  partNumber: string
+  description: string | null
+  revision: string | null
+  make: string | null
+  manufacturer: string | null
+  heatCode: string | null
+  unit: string | null
+  quantityIssued: number
+  quantityReceived: number
+  quantityPending: number
+  unitPrice: number | null
+  issuedValue: number
+  receivedValue: number
+  pendingValue: number
+  totalValue: number
+  pricePoNumber: string | null
+  pricePoDate: string | null
+  issueNos: string[]
+}
+
+export interface VendorStockGroup {
+  id: string
+  vendor: { id: string; name: string; code: string } | null
+  rmPicklistNumber: string | null
+  outsourcingPoNumber: string | null
+  poDate: string | null
+  productNo: string | null
+  productName: string | null
+  subAssemblyCode: string | null
+  subAssemblyName: string | null
+  subAssemblyOrdered: number
+  subAssemblyReceived: number
+  subAssemblyPending: number
+  lines: VendorStockLine[]
+  issuedQuantity: number
+  receivedQuantity: number
+  pendingQuantity: number
+  issuedValue: number
+  receivedValue: number
+  pendingValue: number
+  totalQuantity: number
+  totalValue: number
+  missingPriceCount: number
+}
+
+export interface VendorStockSummary {
+  vendors: number
+  picklists: number
+  rmLines: number
+  issuedQuantity: number
+  receivedQuantity: number
+  pendingQuantity: number
+  issuedValue: number
+  receivedValue: number
+  pendingValue: number
+  totalQuantity: number
+  totalValue: number
+  missingPrices: number
+}
+
+export interface VendorStockVendor {
+  id: string
+  name: string
+  code: string
+}
+
 export interface StockRegister {
   id: string
   partNumber: string
@@ -979,12 +1343,110 @@ export interface MaterialIssue {
   issuedTo?: string | null
   mrNumber?: string | null
   mrRequirementId?: string | null
+  issueType?: 'direct' | 'rm_picklist' | null
+  rmPicklistNumber?: string | null
+  outsourcingOrderId?: string | null
+  outsourcingPoNumber?: string | null
+  outsourcingOrderLineId?: string | null
+  outsourcingOrderLineMaterialId?: string | null
+  subAssemblyId?: string | null
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  requiredQty?: number | null
+  unit?: string | null
   remarks: string | null
   make: string | null
   manufacturer: string | null
   heatCode?: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface RmPicklistIssueMaterial {
+  id: string
+  outsourcingOrderLineId: string
+  partId?: string | null
+  partNo: string
+  partName?: string | null
+  revision?: string | null
+  make?: unknown
+  manufacturingNo?: string[] | null
+  unit?: string | null
+  quantityRequired: number
+  totalRequired: number
+  issuedQty: number
+  balanceQty: number
+  unitPrice?: number | null
+  pricePoNumber?: string | null
+  pricePoDate?: string | null
+}
+
+export interface RmPicklistIssueLine {
+  id: string
+  productId: string
+  productNo?: string | null
+  productName?: string | null
+  revision?: string | null
+  subAssemblyId: string
+  subAssemblyCode?: string | null
+  subAssemblyName?: string | null
+  quantity: number
+  unit?: string | null
+  materials: RmPicklistIssueMaterial[]
+}
+
+export interface RmPicklistIssueSupplier {
+  id: string
+  name: string
+  code: string
+  address?: string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  addressLine3?: string | null
+  addressLine4?: string | null
+  taxId?: string | null
+}
+
+export interface RmPicklistIssueDetails {
+  id: string
+  rmPicklistNumber: string | null
+  outsourcingPoNumber: string
+  poDate: string | null
+  status: string
+  supplier?: RmPicklistIssueSupplier | null
+  lines: RmPicklistIssueLine[]
+}
+
+export interface RmPicklistDeliveryChallan {
+  id: string
+  outsourcingOrderId: string
+  issueNo: string
+  challanNo: string | null
+  challanDate: string | null
+  natureOfJobWork: string | null
+  modeOfTransport: string | null
+  issueAt: string | null
+  expectedDuration: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RmPicklistDeliveryChallanInput {
+  issueNo: string
+  challanNo?: string | null
+  challanDate?: string | null
+  natureOfJobWork?: string | null
+  modeOfTransport?: string | null
+  issueAt?: string | null
+  expectedDuration?: string | null
+}
+
+export interface RmPicklistIssueRowInput {
+  outsourcingOrderLineMaterialId: string
+  quantityIssued: number
+  make?: string | null
+  manufacturer?: string | null
+  heatCode?: string | null
 }
 
 export interface MaterialReturn {
@@ -1144,6 +1606,7 @@ export interface MachineSchedule {
   shift: string | null
   setupTime: string | null
   machineTime: string | null
+  quantity: number | null
   status: string
   createdAt: string
   updatedAt: string
@@ -1412,8 +1875,11 @@ export interface IncomingInspection {
   partNumber: string
   qpRef: string | null
   unit?: string | null
+  sourceType?: 'purchase' | 'outsourcing' | null
   purchaseInwardId?: string | null
   purchaseInwardLineId?: string | null
+  outsourcingInwardId?: string | null
+  outsourcingInwardLineId?: string | null
   quantityInspected: number
   quantityAccepted: number | null
   quantityRejected: number | null
@@ -1825,6 +2291,7 @@ export interface ApiResponse<T = unknown> {
     total: number
     page: number
     limit: number
+    summary?: VendorStockSummary
   }
 }
 

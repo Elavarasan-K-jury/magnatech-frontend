@@ -8,7 +8,7 @@ interface ModalProps {
   onClose: () => void
   title: string
   children: React.ReactNode
-  size?: 'md' | 'lg'
+  size?: 'md' | 'lg' | 'xl' | '2xl'
   footer?: React.ReactNode
 }
 
@@ -27,7 +27,9 @@ export function Modal({ open, onClose, title, children, size = 'md', footer }: M
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="fixed inset-0 bg-black/70" onClick={onClose} />
-      <div className={`relative bg-surface rounded-xl shadow-xl w-full mx-4 flex flex-col border border-border ${size === 'lg' ? 'max-w-2xl' : 'max-w-lg'} ${footer ? 'max-h-[85vh]' : 'max-h-[85vh]'}`}>
+      <div className={`relative bg-surface rounded-xl shadow-xl w-full mx-4 flex flex-col border border-border ${
+        size === '2xl' ? 'max-w-6xl' : size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg'
+      } ${footer ? 'max-h-[85vh]' : 'max-h-[85vh]'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
           <h2 className="text-xs font-semibold text-text-primary">{title}</h2>
           <button onClick={onClose} className="p-1 text-text-muted hover:text-text-primary rounded-lg hover:bg-sidebar-hover">
