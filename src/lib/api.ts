@@ -1,5 +1,16 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, RmPicklistIssueDetails, RmPicklistIssueRowInput, RmPicklistDeliveryChallan, RmPicklistDeliveryChallanInput, SupplierScope, CustomerSegment, NameConfiguration, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups, OutsourcingOrder, OutsourcingInward, LastOutsourcingPurchase, VendorStockGroup, VendorStockVendor, DesignInputReport, DesignInputReportInput, DesignPlanReview, DesignPlanReviewInput, DesignOutputDocument, DesignOutputDocumentInput } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, RmPicklistIssueDetails, RmPicklistIssueRowInput, RmPicklistDeliveryChallan, RmPicklistDeliveryChallanInput, SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups, OutsourcingOrder, OutsourcingInward, LastOutsourcingPurchase, VendorStockGroup, VendorStockVendor, DesignInputReport, DesignInputReportInput, DesignPlanReview, DesignPlanReviewInput, DesignOutputDocument, DesignOutputDocumentInput } from '@/types'
+
+export interface UserOption {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  employeeCode: string | null
+  level?: string | null
+  role?: { name: string } | null
+  department?: { name: string } | null
+}
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1',
@@ -19,6 +30,54 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   }
   return config
 })
+
+let refreshPromise: Promise<string> | null = null
+let redirectingToLogin = false
+
+function clearAuthAndRedirect() {
+  if (typeof window === 'undefined') return
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+  localStorage.removeItem('user')
+  localStorage.removeItem('activePlantId')
+  window.dispatchEvent(new CustomEvent('auth:logout'))
+  if (!redirectingToLogin && !window.location.pathname.startsWith('/login')) {
+    redirectingToLogin = true
+    window.location.href = '/login'
+  }
+}
+
+function syncUserAfterRefresh(accessToken: string) {
+  void axios.get(`${api.defaults.baseURL}/auth/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }).then((res: AxiosResponse) => {
+    const fresh = res.data?.data
+    if (!fresh?.permissions || typeof window === 'undefined') return
+    const prev = JSON.parse(localStorage.getItem('user') || 'null') || {}
+    const merged = { ...prev, ...fresh }
+    localStorage.setItem('user', JSON.stringify(merged))
+    window.dispatchEvent(new CustomEvent('auth:user-updated', { detail: merged }))
+  }).catch(() => {})
+}
+
+function refreshAccessToken(): Promise<string> {
+  if (refreshPromise) return refreshPromise
+  const refreshToken = localStorage.getItem('refreshToken')
+  if (!refreshToken) return Promise.reject(new Error('No refresh token'))
+  const promise = axios.post(`${api.defaults.baseURL}/auth/refresh-token`, { refreshToken })
+    .then((res: AxiosResponse) => {
+      const accessToken = res.data?.data?.accessToken
+      if (!accessToken) throw new Error('No access token returned')
+      localStorage.setItem('accessToken', accessToken)
+      syncUserAfterRefresh(accessToken)
+      return accessToken as string
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+  refreshPromise = promise
+  return promise
+}
 
 api.interceptors.response.use(
   (res: AxiosResponse) => res,
@@ -64,37 +123,16 @@ api.interceptors.response.use(
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
     if (error.response?.status === 401 && !originalRequest._retry && typeof window !== 'undefined') {
       originalRequest._retry = true
-      const refreshToken = localStorage.getItem('refreshToken')
-      if (refreshToken) {
-        try {
-          const { data } = await axios.post(
-            `${api.defaults.baseURL}/auth/refresh-token`,
-            { refreshToken }
-          )
-          const newAccessToken = data.data.accessToken
-          localStorage.setItem('accessToken', newAccessToken)
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
-          // Refresh the cached user (permissions can change while the session
-          // lives) so sidebar/page gating picks up new grants without re-login.
-          try {
-            const me = await axios.get(`${api.defaults.baseURL}/auth/me`, {
-              headers: { Authorization: `Bearer ${newAccessToken}` },
-            })
-            const fresh = me.data?.data
-            if (fresh?.permissions) {
-              const prev = JSON.parse(localStorage.getItem('user') || 'null') || {}
-              const merged = { ...prev, ...fresh }
-              localStorage.setItem('user', JSON.stringify(merged))
-              window.dispatchEvent(new CustomEvent('auth:user-updated', { detail: merged }))
-            }
-          } catch { /* keep the cached user */ }
-          return api(originalRequest)
-        } catch {
-          localStorage.removeItem('accessToken')
-          localStorage.removeItem('refreshToken')
-          localStorage.removeItem('user')
-          window.location.href = '/login'
-        }
+      if (!localStorage.getItem('refreshToken')) {
+        clearAuthAndRedirect()
+        return Promise.reject(error)
+      }
+      try {
+        const newAccessToken = await refreshAccessToken()
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+        return api(originalRequest)
+      } catch {
+        clearAuthAndRedirect()
       }
     }
     return Promise.reject(error)
@@ -241,10 +279,12 @@ export async function getRoleOptions() {
 
 export async function getUserOptions() {
   const { data } = await api.get('/auth/users/options')
-  return data.data as {
-    id: string; firstName: string; lastName: string; email: string; employeeCode: string | null; level?: string | null
-    role?: { name: string } | null; department?: { name: string } | null
-  }[]
+  return data.data as UserOption[]
+}
+
+export async function getUserOptionsByPermission(permission: string) {
+  const { data } = await api.get('/auth/users/options', { params: { permission } })
+  return data.data as UserOption[]
 }
 
 export async function getDepartmentOptions() {
@@ -1303,6 +1343,22 @@ export async function updateDesignInputReport(id: string, payload: Partial<Desig
   const { data } = await api.put(`/design/design-input-reports/${id}`, payload)
   return data.data as DesignInputReport
 }
+export async function submitDesignInputReport(id: string) {
+  const { data } = await api.post(`/design/design-input-reports/${id}/submit`)
+  return data.data as DesignInputReport
+}
+export async function reviewDesignInputReport(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-input-reports/${id}/review`, payload)
+  return data.data as DesignInputReport
+}
+export async function approveDesignInputReport(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-input-reports/${id}/approve`, payload)
+  return data.data as DesignInputReport
+}
+export async function reopenDesignInputReport(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-input-reports/${id}/reopen`, payload)
+  return data.data as DesignInputReport
+}
 export async function deleteDesignInputReport(id: string) {
   await api.delete(`/design/design-input-reports/${id}`)
 }
@@ -1323,6 +1379,22 @@ export async function updateDesignPlanReview(id: string, payload: Partial<Design
   const { data } = await api.put(`/design/design-plan-reviews/${id}`, payload)
   return data.data as DesignPlanReview
 }
+export async function submitDesignPlanReview(id: string) {
+  const { data } = await api.post(`/design/design-plan-reviews/${id}/submit`)
+  return data.data as DesignPlanReview
+}
+export async function reviewDesignPlanReview(id: string, payload: { comments?: string | null; reviewDate?: string | null }) {
+  const { data } = await api.post(`/design/design-plan-reviews/${id}/review`, payload)
+  return data.data as DesignPlanReview
+}
+export async function approveDesignPlanReview(id: string, payload: { comments?: string | null; approvedDate?: string | null }) {
+  const { data } = await api.post(`/design/design-plan-reviews/${id}/approve`, payload)
+  return data.data as DesignPlanReview
+}
+export async function reopenDesignPlanReview(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-plan-reviews/${id}/reopen`, payload)
+  return data.data as DesignPlanReview
+}
 export async function deleteDesignPlanReview(id: string) {
   await api.delete(`/design/design-plan-reviews/${id}`)
 }
@@ -1341,6 +1413,22 @@ export async function createDesignOutputDocument(payload: DesignOutputDocumentIn
 }
 export async function updateDesignOutputDocument(id: string, payload: Partial<DesignOutputDocumentInput>) {
   const { data } = await api.put(`/design/design-output-documents/${id}`, payload)
+  return data.data as DesignOutputDocument
+}
+export async function submitDesignOutputDocument(id: string) {
+  const { data } = await api.post(`/design/design-output-documents/${id}/submit`)
+  return data.data as DesignOutputDocument
+}
+export async function reviewDesignOutputDocument(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-output-documents/${id}/review`, payload)
+  return data.data as DesignOutputDocument
+}
+export async function approveDesignOutputDocument(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-output-documents/${id}/approve`, payload)
+  return data.data as DesignOutputDocument
+}
+export async function reopenDesignOutputDocument(id: string, payload: { comments?: string | null }) {
+  const { data } = await api.post(`/design/design-output-documents/${id}/reopen`, payload)
   return data.data as DesignOutputDocument
 }
 export async function deleteDesignOutputDocument(id: string) {
@@ -1421,6 +1509,11 @@ export async function updateBom(id: string, payload: Partial<BOM>) {
   return data.data as BOM
 }
 
+export async function activateBomRevision(id: string) {
+  const { data } = await api.post(`/engineering/boms/${id}/activate`)
+  return data.data as BOM
+}
+
 export async function deleteBom(id: string) {
   await api.delete(`/engineering/boms/${id}`)
 }
@@ -1449,6 +1542,11 @@ export async function createSubAssembly(payload: SubAssemblyInput) {
 
 export async function updateSubAssembly(id: string, payload: Partial<SubAssemblyInput>) {
   const { data } = await api.put(`/engineering/sub-assemblies/${id}`, payload)
+  return data.data as SubAssembly
+}
+
+export async function activateSubAssemblyRevision(id: string) {
+  const { data } = await api.post(`/engineering/sub-assemblies/${id}/activate`)
   return data.data as SubAssembly
 }
 
@@ -2185,6 +2283,33 @@ export async function resetNameConfigurations() {
   return data.data as NameConfiguration[]
 }
 
+/* ─────────── SETTINGS - DOCUMENT SERIES ─────────── */
+
+export async function getDocumentSeries() {
+  const { data } = await api.get('/settings/document-series')
+  return data as ApiResponse<DocumentSeries[]>
+}
+
+export async function createDocumentSeries(payload: { moduleKey: string; prefix?: string | null; number: string; suffix?: string | null }) {
+  const { data } = await api.post('/settings/document-series', payload)
+  return data.data as DocumentSeries
+}
+
+export async function updateDocumentSeries(moduleKey: string, payload: { prefix?: string | null; number?: string; suffix?: string | null }) {
+  const { data } = await api.put(`/settings/document-series/${moduleKey}`, payload)
+  return data.data as DocumentSeries
+}
+
+export async function resetDocumentSeries(moduleKey: string) {
+  const { data } = await api.post(`/settings/document-series/${moduleKey}/reset`)
+  return data.data as DocumentSeries
+}
+
+export async function getDocumentSeriesValue(moduleKey: string) {
+  const { data } = await api.get(`/settings/document-series/resolve/${moduleKey}`)
+  return data.data as DocumentSeries
+}
+
 /* ─────────── SETTINGS - MACHINE TYPES ─────────── */
 
 export async function getMachineTypes(params?: Record<string, string>) {
@@ -2824,7 +2949,7 @@ export async function getSaleInvoiceOptions() {
 export async function getProductOptions() {
   const { data } = await api.get('/engineering/products/options')
   return data.data as {
-    id: string; productNo: string; name: string; status?: string; approvalStatus?: string; revision?: string
+    id: string; productNo: string; internalPn?: string | null; name: string; status?: string; approvalStatus?: string; revision?: string
     sourceCustomer?: string | null; sourceOrderNumber?: string | null; drawingNo?: string | null; drawingRevision?: string | null
   }[]
 }

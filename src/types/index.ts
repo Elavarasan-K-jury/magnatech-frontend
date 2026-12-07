@@ -581,6 +581,7 @@ export interface SaleInvoice {
 export interface ProductDetail {
   id: string
   productNo: string
+  internalPn: string | null
   name: string
   revision: string | null
   drawingNo: string | null
@@ -605,6 +606,7 @@ export interface ProductDetail {
 export interface ProjectProduct {
   id: string
   productNo: string
+  internalPn: string | null
   name: string
   revision: string | null
   drawingNo: string | null
@@ -632,6 +634,33 @@ export interface ProjectInput {
   productIds: string[]
 }
 
+export type DesignInputReportSection = 'raw_material' | 'construction' | 'mechanical' | 'electrical' | 'adequacy'
+
+export interface DesignInputReportRow {
+  id?: string
+  reportId?: string
+  section: DesignInputReportSection
+  slNo: string | null
+  sortOrder: number
+  data: Record<string, string>
+}
+
+export type DesignInputReportWorkflowAction = 'submitted' | 'resubmitted' | 'reviewed' | 'approved' | 'reopened'
+
+export interface DesignInputReportAction {
+  id: string
+  reportId: string
+  action: DesignInputReportWorkflowAction
+  fromStatus: string | null
+  toStatus: string | null
+  userId: string | null
+  userName: string | null
+  userRole: string | null
+  comments: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface DesignInputReport {
   id: string
   reportNo: string
@@ -641,18 +670,48 @@ export interface DesignInputReport {
   productId: string | null
   productNo: string | null
   productName: string | null
+  customerId: string | null
   customerName: string | null
+  customerPn: string | null
+  mtPn: string | null
+  revision: string | null
+  revisionDate: string | null
+  standard: string | null
+  logoUrl: string | null
+  summary: string | null
   designStage: string | null
   inputSource: string | null
   requirementTitle: string | null
   requirementDetails: string | null
   acceptanceCriteria: string | null
   status: string
+  submittedBy: string | null
+  submittedByUserId: string | null
+  submittedAt: string | null
   preparedBy: string | null
+  preparedByUserId: string | null
+  preparedByDesignation: string | null
   reviewedBy: string | null
+  reviewedByUserId: string | null
+  reviewedByDesignation: string | null
+  reviewedByRole: string | null
+  reviewedAt: string | null
+  reviewComments: string | null
   approvedBy: string | null
+  approvedByUserId: string | null
+  approvedByDesignation: string | null
+  approvedByRole: string | null
+  approvedAt: string | null
+  approvalComments: string | null
   reviewDate: string | null
+  approvedDate: string | null
+  reopenedBy: string | null
+  reopenedByUserId: string | null
+  reopenedAt: string | null
+  reopenComments: string | null
   remarks: string | null
+  rows: DesignInputReportRow[]
+  actions: DesignInputReportAction[]
   createdAt: string
   updatedAt: string
 }
@@ -665,43 +724,121 @@ export interface DesignInputReportInput {
   productId?: string | null
   productNo?: string | null
   productName?: string | null
+  customerId?: string | null
   customerName?: string | null
+  customerPn?: string | null
+  mtPn?: string | null
+  revision?: string | null
+  revisionDate?: string | null
+  standard?: string | null
+  logoUrl?: string | null
+  summary?: string | null
   designStage?: string | null
   inputSource?: string | null
   requirementTitle?: string | null
   requirementDetails?: string | null
   acceptanceCriteria?: string | null
   status?: string
+  submittedBy?: string | null
+  submittedByUserId?: string | null
+  submittedAt?: string | null
   preparedBy?: string | null
+  preparedByUserId?: string | null
+  preparedByDesignation?: string | null
   reviewedBy?: string | null
+  reviewedByUserId?: string | null
+  reviewedByDesignation?: string | null
+  reviewedByRole?: string | null
+  reviewedAt?: string | null
+  reviewComments?: string | null
   approvedBy?: string | null
+  approvedByUserId?: string | null
+  approvedByDesignation?: string | null
+  approvedByRole?: string | null
+  approvedAt?: string | null
+  approvalComments?: string | null
   reviewDate?: string | null
+  approvedDate?: string | null
+  reopenedBy?: string | null
+  reopenedByUserId?: string | null
+  reopenedAt?: string | null
+  reopenComments?: string | null
   remarks?: string | null
+  rows?: DesignInputReportRow[]
+}
+
+export type DesignPlanReviewSection = 'activity_plan' | 'review_minutes'
+
+export interface DesignPlanReviewRow {
+  id?: string
+  reviewId?: string
+  section: DesignPlanReviewSection
+  slNo: string | null
+  sortOrder: number
+  data: Record<string, string | string[]>
+}
+
+export type DesignPlanReviewWorkflowAction = 'submitted' | 'resubmitted' | 'reviewed' | 'approved' | 'reopened'
+
+export interface DesignPlanReviewAction {
+  id: string
+  reviewId: string
+  action: DesignPlanReviewWorkflowAction
+  fromStatus: string | null
+  toStatus: string | null
+  userId: string | null
+  userName: string | null
+  userRole: string | null
+  comments: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface DesignPlanReview {
   id: string
   reviewNo: string
   reviewDate: string | null
-  planReference: string | null
   projectId: string | null
   projectName: string | null
   productId: string | null
   productNo: string | null
   productName: string | null
+  customerId: string | null
+  customerName: string | null
+  customerPn: string | null
+  mtPn: string | null
+  revision: string | null
+  revisionDate: string | null
+  standard: string | null
+  logoUrl: string | null
   designStage: string | null
-  plannedActivities: string | null
-  reviewAgenda: string | null
-  participants: string | null
-  reviewFindings: string | null
-  decisions: string | null
-  actionItems: string | null
-  nextReviewDate: string | null
   status: string
+  submittedBy: string | null
+  submittedByUserId: string | null
+  submittedAt: string | null
   preparedBy: string | null
+  preparedByUserId: string | null
+  preparedByDesignation: string | null
   reviewedBy: string | null
+  reviewedByUserId: string | null
+  reviewedByDesignation: string | null
+  reviewedByRole: string | null
+  reviewedAt: string | null
+  reviewComments: string | null
   approvedBy: string | null
+  approvedByUserId: string | null
+  approvedByDesignation: string | null
+  approvedByRole: string | null
+  approvedAt: string | null
+  approvalComments: string | null
+  approvedDate: string | null
+  reopenedBy: string | null
+  reopenedByUserId: string | null
+  reopenedAt: string | null
+  reopenComments: string | null
   remarks: string | null
+  rows: DesignPlanReviewRow[]
+  actions: DesignPlanReviewAction[]
   createdAt: string
   updatedAt: string
 }
@@ -709,25 +846,72 @@ export interface DesignPlanReview {
 export interface DesignPlanReviewInput {
   reviewNo: string
   reviewDate?: string | null
-  planReference?: string | null
   projectId?: string | null
   projectName?: string | null
   productId?: string | null
   productNo?: string | null
   productName?: string | null
+  customerId?: string | null
+  customerName?: string | null
+  customerPn?: string | null
+  mtPn?: string | null
+  revision?: string | null
+  revisionDate?: string | null
+  standard?: string | null
+  logoUrl?: string | null
   designStage?: string | null
-  plannedActivities?: string | null
-  reviewAgenda?: string | null
-  participants?: string | null
-  reviewFindings?: string | null
-  decisions?: string | null
-  actionItems?: string | null
-  nextReviewDate?: string | null
   status?: string
   preparedBy?: string | null
+  preparedByUserId?: string | null
+  preparedByDesignation?: string | null
   reviewedBy?: string | null
+  reviewedByUserId?: string | null
+  reviewedByDesignation?: string | null
+  reviewedByRole?: string | null
+  reviewedAt?: string | null
+  reviewComments?: string | null
   approvedBy?: string | null
+  approvedByUserId?: string | null
+  approvedByDesignation?: string | null
+  approvedByRole?: string | null
+  approvedAt?: string | null
+  approvalComments?: string | null
+  approvedDate?: string | null
+  reopenedBy?: string | null
+  reopenedByUserId?: string | null
+  reopenedAt?: string | null
+  reopenComments?: string | null
   remarks?: string | null
+  rows?: DesignPlanReviewRow[]
+}
+
+export interface DesignOutputDocumentRow {
+  id?: string
+  documentId?: string
+  slNo: string | null
+  sortOrder: number
+  moduleKey: string | null
+  documentTitle: string
+  documentNo: string | null
+  revision: string | null
+  documentDate: string | null
+  remarks: string | null
+}
+
+export type DesignOutputDocumentWorkflowAction = 'submitted' | 'resubmitted' | 'reviewed' | 'approved' | 'reopened'
+
+export interface DesignOutputDocumentAction {
+  id: string
+  documentId: string
+  action: DesignOutputDocumentWorkflowAction
+  fromStatus: string | null
+  toStatus: string | null
+  userId: string | null
+  userName: string | null
+  userRole: string | null
+  comments: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface DesignOutputDocument {
@@ -740,16 +924,47 @@ export interface DesignOutputDocument {
   productId: string | null
   productNo: string | null
   productName: string | null
+  customerId: string | null
+  customerName: string | null
+  customerPn: string | null
+  mtPn: string | null
   revision: string | null
   issueDate: string | null
+  standard: string | null
+  logoUrl: string | null
+  summary: string | null
   status: string
+  submittedBy: string | null
+  submittedByUserId: string | null
+  submittedAt: string | null
   preparedBy: string | null
+  preparedByUserId: string | null
+  preparedByDesignation: string | null
   checkedBy: string | null
+  reviewedBy: string | null
+  reviewedByUserId: string | null
+  reviewedByDesignation: string | null
+  reviewedByRole: string | null
+  reviewedAt: string | null
+  reviewComments: string | null
+  reviewDate: string | null
   approvedBy: string | null
+  approvedByUserId: string | null
+  approvedByDesignation: string | null
+  approvedByRole: string | null
+  approvedAt: string | null
+  approvalComments: string | null
+  approvedDate: string | null
+  reopenedBy: string | null
+  reopenedByUserId: string | null
+  reopenedAt: string | null
+  reopenComments: string | null
   fileUrl: string | null
   fileName: string | null
   description: string | null
   remarks: string | null
+  rows: DesignOutputDocumentRow[]
+  actions: DesignOutputDocumentAction[]
   createdAt: string
   updatedAt: string
 }
@@ -763,16 +978,38 @@ export interface DesignOutputDocumentInput {
   productId?: string | null
   productNo?: string | null
   productName?: string | null
+  customerId?: string | null
+  customerName?: string | null
+  customerPn?: string | null
+  mtPn?: string | null
   revision?: string | null
   issueDate?: string | null
+  standard?: string | null
+  logoUrl?: string | null
+  summary?: string | null
   status?: string
   preparedBy?: string | null
-  checkedBy?: string | null
+  preparedByUserId?: string | null
+  preparedByDesignation?: string | null
+  reviewedBy?: string | null
+  reviewedByUserId?: string | null
+  reviewedByDesignation?: string | null
+  reviewedByRole?: string | null
+  reviewedAt?: string | null
+  reviewComments?: string | null
+  reviewDate?: string | null
   approvedBy?: string | null
+  approvedByUserId?: string | null
+  approvedByDesignation?: string | null
+  approvedByRole?: string | null
+  approvedAt?: string | null
+  approvalComments?: string | null
+  approvedDate?: string | null
   fileUrl?: string | null
   fileName?: string | null
   description?: string | null
   remarks?: string | null
+  rows?: DesignOutputDocumentRow[]
 }
 
 export interface PartDetail {
@@ -821,6 +1058,7 @@ export interface SubAssembly {
   code: string
   name: string
   revision: string | null
+  status: string | null
   product?: SubAssemblyProduct | null
   materials: SubAssemblyMaterial[]
   createdAt: string
@@ -861,6 +1099,7 @@ export interface BOM {
   subAssemblyName: string | null
   subAssemblyQty: number | null
   sequenceNo: number | null
+  status: string | null
   createdAt: string
   updatedAt: string
 }
@@ -2279,6 +2518,19 @@ export interface NameConfiguration {
   key: string
   defaultName: string
   displayName: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DocumentSeries {
+  id: string
+  moduleKey: string
+  moduleName: string
+  section: string
+  prefix: string | null
+  number: string
+  suffix: string | null
+  series: string
   createdAt: string
   updatedAt: string
 }

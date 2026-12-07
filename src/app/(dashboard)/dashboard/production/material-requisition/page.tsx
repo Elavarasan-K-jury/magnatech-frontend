@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, useCallback, useRef, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -803,7 +805,7 @@ export default function MaterialRequisitionPage() {
     <div class="line">Approved By</div>
     <div class="line">Store In-charge</div>
   </div>
-</body>
+${docNoFooterHtml('production.material_requisition')}</body>
 </html>`)
     w.document.close()
     w.focus()

@@ -24,7 +24,9 @@ const ACTION_MAP = { VIEW: 'canView', CREATE: 'canCreate', EDIT: 'canEdit', DELE
 
 function groupPerms(perms: Permission[]) {
   const groups: Record<string, { module: string; crud: Record<string, Permission[]>; others: Permission[] }> = {}
+  if (!Array.isArray(perms)) return []
   for (const p of perms) {
+    if (!p || typeof p.slug !== 'string' || typeof p.module !== 'string') continue
     if (!groups[p.module]) groups[p.module] = { module: p.module, crud: {}, others: [] }
     const action = ACTIONS.find((a) => p.slug.endsWith(`_${a}`))
     if (action) {
@@ -93,9 +95,9 @@ export default function UsersPage() {
         (!statusFilter || (statusFilter === 'active' ? u.isActive : !u.isActive)) &&
         (!multiLevelOrg || !plantFilter || (u.plants || []).some((plant) => plant.id === plantFilter)) &&
         (!q ||
-          u.firstName.toLowerCase().includes(q) ||
-          u.lastName.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
+          (u.firstName || '').toLowerCase().includes(q) ||
+          (u.lastName || '').toLowerCase().includes(q) ||
+          (u.email || '').toLowerCase().includes(q) ||
           (u.employeeCode || '').toLowerCase().includes(q) ||
           (u.department?.name || '').toLowerCase().includes(q) ||
           (u.role?.name || '').toLowerCase().includes(q))
@@ -439,8 +441,8 @@ export default function UsersPage() {
                       <div key={g.module} className="border-b border-border last:border-b-0">
                         <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
                           <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{g.module}</h4>
-                          <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer hover:text-text-primary">
-                            <input type="checkbox" checked={allChecked} onChange={() => toggleAllModulePerms(modulePermIds.map(id => rolePerms.find(p => p.id === id)!).filter(Boolean), !allChecked)} className="sr-only" />
+                          <label className="relative flex items-center gap-1.5 text-xs text-text-muted cursor-pointer hover:text-text-primary">
+                            <input type="checkbox" checked={allChecked} onChange={() => toggleAllModulePerms(modulePermIds.map(id => rolePerms.find(p => p.id === id)!).filter(Boolean), !allChecked)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                             <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${allChecked ? 'border-primary bg-primary' : 'border-border'}`}>
                               {allChecked && <Check className="w-2 h-2 text-white" />}
                             </span>
@@ -469,10 +471,10 @@ export default function UsersPage() {
                                       const checked = actionSelections[p.id]?.[key] ?? false
                                       return (
                                         <td key={action} className="text-center py-1.5 px-1.5">
-                                          <label className="inline-flex items-center justify-center cursor-pointer">
+                                          <label className="relative inline-flex items-center justify-center cursor-pointer">
                                             <input type="checkbox" checked={checked}
                                               onChange={() => setAction(p.id, key, !checked)}
-                                              className="sr-only peer" />
+                                              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 peer" />
                                             <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center transition-all ${
                                               checked ? 'border-primary bg-primary' : 'border-border peer-hover:border-primary/50'
                                             }`}>
@@ -492,10 +494,10 @@ export default function UsersPage() {
                             return (
                               <div key={p.id} className="flex items-center justify-between px-2 py-1.5 hover:bg-sidebar-hover/50 rounded">
                                 <span className="text-xs font-medium text-text-primary">{p.name}</span>
-                                <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer">
+                                <label className="relative flex items-center gap-1.5 text-xs text-text-muted cursor-pointer">
                                   <input type="checkbox" checked={!!checked}
                                     onChange={() => setAllPermActions(p.id, !checked)}
-                                    className="sr-only" />
+                                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                                   <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${
                                     checked ? 'border-primary bg-primary' : 'border-border'
                                   }`}>

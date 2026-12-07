@@ -1,11 +1,12 @@
 import { create } from 'zustand'
-import type { SupplierScope, CustomerSegment, NameConfiguration, MachineType, SkillMatrixField } from '@/types'
+import type { SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, SkillMatrixField } from '@/types'
 import * as api from '@/lib/api'
 
 interface SettingsStore {
   supplierScopes: SupplierScope[]
   customerSegments: CustomerSegment[]
   nameConfigurations: NameConfiguration[]
+  documentSeries: DocumentSeries[]
   machineTypes: MachineType[]
   skillMatrixFields: SkillMatrixField[]
   loading: boolean
@@ -33,12 +34,17 @@ interface SettingsStore {
   fetchNameConfigurations: () => Promise<void>
   updateNameConfigurations: (configurations: { key: string; displayName: string }[]) => Promise<void>
   resetNameConfigurations: () => Promise<void>
+
+  fetchDocumentSeries: () => Promise<void>
+  updateDocumentSeries: (moduleKey: string, data: Partial<DocumentSeries>) => Promise<void>
+  resetDocumentSeries: (moduleKey: string) => Promise<void>
 }
 
 export const useSettingsStore = create<SettingsStore>((set) => ({
   supplierScopes: [],
   customerSegments: [],
   nameConfigurations: [],
+  documentSeries: [],
   machineTypes: [],
   skillMatrixFields: [],
   loading: false,
@@ -108,6 +114,19 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   resetNameConfigurations: async () => {
     const records = await api.resetNameConfigurations()
     set({ nameConfigurations: records })
+  },
+
+  fetchDocumentSeries: async () => {
+    const res = await api.getDocumentSeries()
+    set({ documentSeries: res.data as DocumentSeries[] })
+  },
+  updateDocumentSeries: async (moduleKey, data) => {
+    const record = await api.updateDocumentSeries(moduleKey, data)
+    set((s) => ({ documentSeries: s.documentSeries.map((x) => (x.moduleKey === moduleKey ? record : x)) }))
+  },
+  resetDocumentSeries: async (moduleKey) => {
+    const record = await api.resetDocumentSeries(moduleKey)
+    set((s) => ({ documentSeries: s.documentSeries.map((x) => (x.moduleKey === moduleKey ? record : x)) }))
   },
 
   fetchSkillMatrixFields: async (params) => {

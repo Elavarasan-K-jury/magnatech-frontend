@@ -32,12 +32,14 @@ interface EngineeringStore {
   updatePart: (id: string, data: Partial<PartDetail>) => Promise<void>
   deletePart: (id: string) => Promise<void>
 
-  addBOM: (data: Omit<BOM, 'id' | 'createdAt' | 'updatedAt'>) => Promise<BOM>
+  addBOM: (data: Omit<BOM, 'id' | 'createdAt' | 'updatedAt' | 'status'>) => Promise<BOM>
   updateBOM: (id: string, data: Partial<BOM>) => Promise<void>
+  activateBOMRevision: (id: string) => Promise<BOM>
   deleteBOM: (id: string) => Promise<void>
 
   addSubAssembly: (data: SubAssemblyInput) => Promise<SubAssembly>
   updateSubAssembly: (id: string, data: Partial<SubAssemblyInput>) => Promise<SubAssembly>
+  activateSubAssemblyRevision: (id: string) => Promise<SubAssembly>
   deleteSubAssembly: (id: string) => Promise<void>
 
   addECN: (data: EngineeringChangeNoteInput) => Promise<EngineeringChangeNote>
@@ -155,6 +157,18 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
     const record = await api.updateBom(id, data)
     set((s) => ({ boms: s.boms.map((b) => (b.id === id ? record : b)) }))
   },
+  activateBOMRevision: async (id) => {
+    const record = await api.activateBomRevision(id)
+    set((s) => ({
+      boms: s.boms.map((row) => {
+        if (row.productPartNo !== record.productPartNo) return row
+        return row.revision === record.revision
+          ? { ...row, status: 'Active' }
+          : { ...row, status: 'Inactive' }
+      }),
+    }))
+    return record
+  },
   deleteBOM: async (id) => {
     await api.deleteBom(id)
     set((s) => ({ boms: s.boms.filter((b) => b.id !== id) }))
@@ -162,12 +176,31 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
 
   addSubAssembly: async (data) => {
     const record = await api.createSubAssembly(data)
-    set((s) => ({ subAssemblies: [record, ...s.subAssemblies] }))
+    set((s) => ({
+      subAssemblies: [
+        record,
+        ...s.subAssemblies.map((row) => (
+          row.productId === record.productId && row.code === record.code
+            ? { ...row, status: 'Inactive' }
+            : row
+        )),
+      ],
+    }))
     return record
   },
   updateSubAssembly: async (id, data) => {
     const record = await api.updateSubAssembly(id, data)
     set((s) => ({ subAssemblies: s.subAssemblies.map((row) => (row.id === id ? record : row)) }))
+    return record
+  },
+  activateSubAssemblyRevision: async (id) => {
+    const record = await api.activateSubAssemblyRevision(id)
+    set((s) => ({
+      subAssemblies: s.subAssemblies.map((row) => {
+        if (row.productId !== record.productId || row.code !== record.code) return row
+        return row.id === record.id ? { ...row, status: 'Active' } : { ...row, status: 'Inactive' }
+      }),
+    }))
     return record
   },
   deleteSubAssembly: async (id) => {

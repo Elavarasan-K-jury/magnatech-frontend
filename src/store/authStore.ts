@@ -131,4 +131,14 @@ if (typeof window !== 'undefined') {
       useAuthStore.setState({ user: detail, activePlantId })
     }
   }) as EventListener)
+
+  window.addEventListener('auth:logout', () => {
+    useAuthStore.setState({
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      activePlantId: null,
+    })
+  })
 }

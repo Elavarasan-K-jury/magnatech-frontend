@@ -14,7 +14,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { toast } from '@/components/ui/Toast'
-import { Eye, Plus, Pencil, Trash2, ChevronDown, X, Layers } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ChevronDown, X, Layers, RotateCcw } from 'lucide-react'
 import type { SubAssembly, SubAssemblyMaterial } from '@/types'
 
 interface MaterialRow {
@@ -47,6 +47,11 @@ const units = [
 ]
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
 
 const emptyMaterial = (): MaterialRow => ({
   key: genKey(),
@@ -81,14 +86,14 @@ export default function SubAssemblyPage() {
   const { getName } = useFeatureNames()
   const {
     products, parts, subAssemblies,
-    addSubAssembly, updateSubAssembly, deleteSubAssembly,
+    addSubAssembly, updateSubAssembly, activateSubAssemblyRevision, deleteSubAssembly,
     fetchProducts, fetchParts, fetchSubAssemblies,
   } = useEngineeringStore()
 
   useEffect(() => {
     fetchProducts({ limit: '500' })
     fetchParts({ limit: '500' })
-    fetchSubAssemblies({ limit: '500' })
+    fetchSubAssemblies({ limit: '500', includeInactive: 'true' })
   }, [])
 
   const [search, setSearch] = useState('')
@@ -101,6 +106,8 @@ export default function SubAssemblyPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [deleteItem, setDeleteItem] = useState<SubAssembly | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [activateItem, setActivateItem] = useState<SubAssembly | null>(null)
+  const [activating, setActivating] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -265,11 +272,11 @@ export default function SubAssemblyPage() {
         saved = await addSubAssembly(payload)
         toast.success('Sub Assy created')
       }
-      await fetchSubAssemblies({ limit: '500' })
+      await fetchSubAssemblies({ limit: '500', includeInactive: 'true' })
       setShowForm(false)
       setExpanded((prev) => new Set(prev).add(saved.id))
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save Sub Assy')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save Sub Assy'))
     } finally {
       setSaving(false)
     }
@@ -280,13 +287,27 @@ export default function SubAssemblyPage() {
     setDeleting(true)
     try {
       await deleteSubAssembly(deleteItem.id)
-      await fetchSubAssemblies({ limit: '500' })
+      await fetchSubAssemblies({ limit: '500', includeInactive: 'true' })
       toast.success('Sub Assy deleted')
       setDeleteItem(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete Sub Assy')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to delete Sub Assy'))
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function handleActivate() {
+    if (!activateItem) return
+    setActivating(true)
+    try {
+      await activateSubAssemblyRevision(activateItem.id)
+      toast.success(`Sub Assy revision ${activateItem.revision || '-'} activated — the previous revision is now inactive`)
+      setActivateItem(null)
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to activate Sub Assy revision'))
+    } finally {
+      setActivating(false)
     }
   }
 
@@ -331,6 +352,7 @@ export default function SubAssemblyPage() {
                     <th className="px-3 py-2 w-8"></th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Sub Assy Code</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Sub Assy Name</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Raw Materials</th>
@@ -355,6 +377,9 @@ export default function SubAssemblyPage() {
                           </td>
                           <td className="px-3 py-2 font-semibold text-text-primary whitespace-nowrap">{row.code}</td>
                           <td className="px-3 py-2 text-text-muted whitespace-nowrap">{row.revision || '-'}</td>
+                          <td className="px-3 py-2">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${row.status === 'Inactive' ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>{row.status || 'Active'}</span>
+                          </td>
                           <td className="px-3 py-2 text-text-primary">{row.name}</td>
                           <td className="px-3 py-2 text-text-muted">
                             {row.product ? (
@@ -382,6 +407,11 @@ export default function SubAssemblyPage() {
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
                               )}
+                              {row.status === 'Inactive' && can('ENGINEERING_SUB_ASSY_EDIT') && (
+                                <button onClick={() => setActivateItem(row)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Activate this revision">
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               {can('ENGINEERING_SUB_ASSY_DELETE') && (
                                 <button onClick={() => setDeleteItem(row)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover" title="Delete">
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -392,7 +422,7 @@ export default function SubAssemblyPage() {
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={8} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={9} className="px-6 py-3 bg-surface-muted">
                               {materials.length === 0 ? (
                                 <p className="text-xs text-text-muted text-center py-2">No raw materials linked.</p>
                               ) : (
@@ -578,6 +608,26 @@ export default function SubAssemblyPage() {
         <p className="text-xs text-text-muted">
           Are you sure you want to delete <span className="font-semibold text-text-primary">{deleteItem?.code} - {deleteItem?.name}</span>?
           Its raw material links will be removed. Sub Assemblies already used in a BOM cannot be deleted.
+        </p>
+      </Modal>
+
+      <Modal
+        open={!!activateItem}
+        onClose={() => setActivateItem(null)}
+        title="Activate Sub Assy Revision"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setActivateItem(null)}>Cancel</Button>
+            <Button onClick={handleActivate} loading={activating}>Activate</Button>
+          </div>
+        }
+      >
+        <p className="text-xs text-text-muted">
+          Activate <span className="font-semibold text-text-primary">{activateItem?.code}</span> revision{' '}
+          <span className="font-semibold text-text-primary">{activateItem?.revision || '-'}</span>?
+        </p>
+        <p className="text-xs text-text-muted mt-2">
+          Other revisions with the same code for this product will be set inactive. Continue?
         </p>
       </Modal>
     </div>

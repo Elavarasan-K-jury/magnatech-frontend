@@ -3,12 +3,14 @@
 import { useEffect } from 'react'
 import { useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Header } from '@/components/layout/Header'
 import { GraceBanner } from '@/components/license/GraceBanner'
 import { useAuthStore } from '@/store/authStore'
 import { useLicenseStore } from '@/store/licenseStore'
 import { useCapabilityStore } from '@/store/capabilityStore'
+import { loadDocumentSeries } from '@/lib/documentSeries'
 
 const RECHECK_MS = 5 * 60 * 1000
 
@@ -27,6 +29,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     if (hydrated) loadCapabilities()
   }, [hydrated, loadCapabilities])
+
+  useEffect(() => {
+    if (hydrated && isAuthenticated) loadDocumentSeries()
+  }, [hydrated, isAuthenticated])
 
   useEffect(() => {
     if (hydrated && !isAuthenticated) {
@@ -61,7 +67,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [hydrated, isAuthenticated, checkLicense, checkMc, router])
 
-  if (!hydrated || !isAuthenticated || !capabilitiesLoaded) return null
+  if (!hydrated || !isAuthenticated || !capabilitiesLoaded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex items-center gap-3 text-sm text-text-muted">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <span>
+            {!hydrated
+              ? 'Loading…'
+              : !isAuthenticated
+                ? 'Redirecting to sign in…'
+                : 'Loading workspace…'}
+          </span>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex h-screen">

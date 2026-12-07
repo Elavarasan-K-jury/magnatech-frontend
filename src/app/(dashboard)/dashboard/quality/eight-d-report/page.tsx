@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
@@ -272,7 +274,7 @@ function buildEightDPdfHtml(r: EightDReport, c: Company | null): string {
         .catch(function (err) { alert("Download failed: " + err.message) })
     }
   </script>
-</body></html>`
+${docNoFooterHtml('quality.eight_d_report')}</body></html>`
 }
 
 export default function EightDReportPage() {

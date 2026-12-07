@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useCallback, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -340,7 +342,7 @@ export function OutsourcingInwardSection() {
       </div>
       <table><thead><tr><th>Product</th><th>Sub Assy</th><th>Description</th><th>Rev</th><th>Unit</th><th style="text-align:right">Qty Ordered</th><th style="text-align:right">Qty Received</th><th>Required Date</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="sign"><div>Received By</div><div>Store In-charge</div><div>Verified By</div></div>
-      </body></html>`)
+      ${docNoFooterHtml('material.outsourcing_inward')}</body></html>`)
     win.document.close()
     win.print()
   }

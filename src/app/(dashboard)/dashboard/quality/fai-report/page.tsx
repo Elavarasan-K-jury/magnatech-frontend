@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -368,7 +370,7 @@ function buildFaiPdfHtml(r: FAIReport, c: Company | null): string {
         .catch(function (err) { alert("Download failed: " + err.message) })
     }
   </script>
-</body></html>`
+${docNoFooterHtml('quality.fai_report')}</body></html>`
 }
 
 export default function FAIReportPage() {

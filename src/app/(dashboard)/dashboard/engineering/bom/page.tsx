@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useMemo, useEffect, Fragment, useRef } from 'react'
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
+import { useState, useMemo, useEffect, useCallback, Fragment, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -12,12 +14,12 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock, RotateCcw } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany, getSubAssemblies } from '@/lib/api'
-import type { BOM, SubAssembly, SubAssemblyMaterial } from '@/types'
+import type { BOM, Company, SubAssembly, SubAssemblyMaterial } from '@/types'
 
 interface BomLine {
   id?: string
@@ -78,6 +80,11 @@ type Errors = Record<string, string>
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 const toQty = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null
   const n = typeof v === 'number' ? v : parseFloat(String(v))
@@ -114,10 +121,10 @@ const units = [
 export default function BOMPage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
-  const { products, parts, boms, addBOM, updateBOM, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
-  const [companyData, setCompanyData] = useState<any>(null)
+  const { products, parts, boms, addBOM, updateBOM, activateBOMRevision, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
+  const [companyData, setCompanyData] = useState<Company | null>(null)
   useEffect(() => {
-    fetchProducts({ limit: '200' }); fetchParts({ limit: '200' }); fetchBoms()
+    fetchProducts({ limit: '200' }); fetchParts({ limit: '200' }); fetchBoms({ includeInactive: 'true' })
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
   }, [])
 
@@ -128,6 +135,8 @@ export default function BOMPage() {
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [activateItem, setActivateItem] = useState<BOM | null>(null)
+  const [activating, setActivating] = useState(false)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [groupEditIds, setGroupEditIds] = useState<string[]>([])
   const [form, setForm] = useState<FormData>(emptyForm())
@@ -142,10 +151,10 @@ export default function BOMPage() {
   const subAssyReqRef = useRef(0)
 
   const productOpts = useMemo(() => {
-    const opts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo} - ${p.name}` }))
+    const opts = products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.id, label: `${p.productNo}${p.internalPn ? ` · ${p.internalPn}` : ''} - ${p.name}` }))
     if (form.productPartId && !opts.some((o) => o.value === form.productPartId)) {
       const p = products.find((x) => x.id === form.productPartId)
-      opts.push({ value: form.productPartId, label: p ? `${p.productNo} - ${p.name}` : (form.productPartNo || form.productPartId) })
+      opts.push({ value: form.productPartId, label: p ? `${p.productNo}${p.internalPn ? ` · ${p.internalPn}` : ''} - ${p.name}` : (form.productPartNo || form.productPartId) })
     }
     return opts
   }, [products, form.productPartId, form.productPartNo])
@@ -167,9 +176,24 @@ export default function BOMPage() {
   const availableSubAssyOpts = useMemo(() => {
     const added = new Set(form.subAssemblies.map((s) => s.subAssemblyId))
     return productSubAssemblies
-      .filter((s) => !added.has(s.id))
-      .map((s) => ({ value: s.id, label: `${s.code} - ${s.name}` }))
+      .filter((s) => s.status !== 'Inactive' && !added.has(s.id))
+      .map((s) => ({ value: s.id, label: `${s.code} - ${s.name}${s.revision ? ` · Rev ${s.revision}` : ''}` }))
   }, [productSubAssemblies, form.subAssemblies])
+
+  const productInfo = useCallback((bom: BOM) => {
+    const product = products.find((p) => String(p.id) === String(bom.productPartId))
+    const raw = String(bom.productPartNo || '').trim()
+    const [fallbackNo, ...fallbackName] = raw.split(' - ')
+    return {
+      productNo: product?.productNo || fallbackNo || '-',
+      internalPn: product?.internalPn || '-',
+      name: product?.name || fallbackName.join(' - ') || '-',
+    }
+  }, [products])
+
+  function bomGroupKey(bom: BOM) {
+    return `${bom.productPartId || bom.productPartNo || 'unknown'}||${bom.revision || ''}`
+  }
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -178,17 +202,20 @@ export default function BOMPage() {
         inDateRange(b.createdAt, dateFrom, dateTo) &&
         (!q ||
           (b.productPartNo || '').toLowerCase().includes(q) ||
+          (productInfo(b).productNo || '').toLowerCase().includes(q) ||
+          (productInfo(b).internalPn || '').toLowerCase().includes(q) ||
+          (productInfo(b).name || '').toLowerCase().includes(q) ||
           (b.componentPartNo || '').toLowerCase().includes(q) ||
           (b.componentPartName || '').toLowerCase().includes(q) ||
           (b.subAssemblyCode || '').toLowerCase().includes(q) ||
           (b.subAssemblyName || '').toLowerCase().includes(q))
     )
-  }, [boms, search, dateFrom, dateTo])
+  }, [boms, productInfo, search, dateFrom, dateTo])
 
   const groups = useMemo(() => {
     const map = new Map<string, BOM[]>()
     for (const b of filtered) {
-      const key = `${b.productPartNo || 'unknown'}||${b.revision || ''}`
+      const key = bomGroupKey(b)
       map.set(key, [...(map.get(key) || []), b])
     }
     return [...map.entries()].map(([key, items]) => ({
@@ -217,17 +244,17 @@ export default function BOMPage() {
     const reqId = ++subAssyReqRef.current
     setLoadingSubAssys(true)
     try {
-      const res = await getSubAssemblies({ productId, limit: '500' })
+      const res = await getSubAssemblies({ productId, limit: '500', includeInactive: 'true' })
       if (reqId !== subAssyReqRef.current) return [] as SubAssembly[]
       const rows = res.data || []
       setProductSubAssemblies(rows)
       setSubAssyProductId(productId)
       return rows
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (reqId === subAssyReqRef.current) {
         setProductSubAssemblies([])
         setSubAssyProductId(productId)
-        toast.error(err?.response?.data?.message || err?.message || 'Failed to load Sub Assemblies')
+        toast.error(errorMessage(err, 'Failed to load Sub Assemblies'))
       }
       return [] as SubAssembly[]
     } finally {
@@ -316,9 +343,10 @@ export default function BOMPage() {
       }
     }).sort((a, b) => a.sequenceNo - b.sequenceNo || a.code.localeCompare(b.code))
 
+    const matched = products.find((p) => String(p.id) === String(first.productPartId))
     return {
       productPartId: first.productPartId,
-      productPartNo: first.productPartNo || '',
+      productPartNo: matched?.productNo || String(first.productPartNo || '').split(' - ')[0].trim(),
       productPartType: first.productPartType || 'product',
       revision: first.revision || '',
       lines: direct,
@@ -329,8 +357,8 @@ export default function BOMPage() {
   function openGroup(items: BOM[], nextMode: 'view' | 'edit') {
     if (items.length === 0) return
     const productId = items[0].productPartId
-    const groupKey = `${items[0].productPartNo || 'unknown'}||${items[0].revision || ''}`
-    const allItems = boms.filter((b) => `${b.productPartNo || 'unknown'}||${b.revision || ''}` === groupKey)
+    const groupKey = bomGroupKey(items[0])
+    const allItems = boms.filter((b) => bomGroupKey(b) === groupKey)
     const source = allItems.length >= items.length ? allItems : items
     const cached = subAssyProductId === productId ? productSubAssemblies : []
     setForm(buildFormFromItems(source, cached))
@@ -364,7 +392,7 @@ export default function BOMPage() {
     setForm((prev) => ({
       ...prev,
       productPartId: id,
-      productPartNo: p ? `${p.productNo} - ${p.name}` : '',
+      productPartNo: p ? p.productNo : '',
       productPartType: 'product',
       revision: p && p.revision ? p.revision : '',
       subAssemblies: [],
@@ -591,11 +619,11 @@ export default function BOMPage() {
       for (const id of groupEditIds) {
         if (!presentIds.includes(id)) await deleteBOM(id)
       }
-      await fetchBoms()
+      await fetchBoms({ includeInactive: 'true' })
       toast.success(editId ? 'BOM updated' : 'BOM created')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save BOM')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save BOM'))
     } finally {
       setSaving(false)
     }
@@ -605,11 +633,25 @@ export default function BOMPage() {
     if (!deleteId) return
     try {
       await deleteBOM(deleteId)
-      await fetchBoms()
+      await fetchBoms({ includeInactive: 'true' })
       setDeleteId(null)
       toast.success('BOM deleted')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete BOM')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to delete BOM'))
+    }
+  }
+
+  async function handleActivateRevision() {
+    if (!activateItem) return
+    setActivating(true)
+    try {
+      await activateBOMRevision(activateItem.id)
+      toast.success(`BOM revision ${activateItem.revision || '-'} activated — the previous revision is now inactive`)
+      setActivateItem(null)
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to activate BOM revision'))
+    } finally {
+      setActivating(false)
     }
   }
 
@@ -647,9 +689,10 @@ export default function BOMPage() {
     const bodyRows = groups.map((group) => {
       const { subs, direct } = groupSections(group.items)
       const first = group.items[0]
+      const info = productInfo(first)
       const productRow = `
         <tr class="product-row">
-          <td colspan="8">${first.productPartNo || '-'}${first.revision ? ` &nbsp;·&nbsp; Rev ${first.revision}` : ''}</td>
+          <td colspan="8">${info.productNo} &nbsp;·&nbsp; ${info.internalPn} &nbsp;·&nbsp; ${info.name}${first.revision ? ` &nbsp;·&nbsp; Rev ${first.revision}` : ''}</td>
         </tr>`
       const subRows = subs.map((section) => section.items.map((item) => {
         const qtyPerProduct = section.qtyPerProduct
@@ -736,7 +779,7 @@ export default function BOMPage() {
     <span>Bill of Materials Report — ${c?.name || 'ERP'}</span>
     <span>Sub Assembly RMs are managed in Engineering → Sub Assy</span>
   </div>
-</body></html>`
+${docNoFooterHtml('engineering.bom')}</body></html>`
 
     const w = window.open('', '_blank')
     if (w) { w.document.write(printHtml); w.document.close() }
@@ -781,7 +824,10 @@ export default function BOMPage() {
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product No</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Internal P/N</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Structure</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
@@ -789,14 +835,20 @@ export default function BOMPage() {
                   {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.key)
                     const { subs, direct } = groupSections(group.items)
+                    const isActive = group.items.some((item) => item.status !== 'Inactive')
                     return (
                       <Fragment key={group.key}>
                         <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(group.key)}>
                           <td className="px-3 py-2">
                             <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.key) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
                           </td>
-                          <td className="px-3 py-2 text-text-primary font-medium">{group.items[0].productPartNo || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary font-medium">{productInfo(group.items[0]).productNo}</td>
+                          <td className="px-3 py-2 text-text-primary">{productInfo(group.items[0]).internalPn}</td>
+                          <td className="px-3 py-2 text-text-primary">{productInfo(group.items[0]).name}</td>
                           <td className="px-3 py-2 text-text-primary">{group.items[0].revision || '-'}</td>
+                          <td className="px-3 py-2">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${isActive ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>{isActive ? 'Active' : 'Inactive'}</span>
+                          </td>
                           <td className="px-3 py-2">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium mr-1">{subs.length} Sub Assembl{subs.length === 1 ? 'y' : 'ies'}</span>
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sidebar-hover text-text-muted text-[10px] font-medium">{direct.length} Direct RM</span>
@@ -807,12 +859,15 @@ export default function BOMPage() {
                               {can('ENGINEERING_BOM_EDIT') && (
                                 <button onClick={(e) => { e.stopPropagation(); openGroup(group.items, 'edit') }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit entire BOM structure"><Pencil className="w-3.5 h-3.5" /></button>
                               )}
+                              {!isActive && can('ENGINEERING_BOM_EDIT') && (
+                                <button onClick={(e) => { e.stopPropagation(); setActivateItem(group.items[0]) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Activate this BOM revision"><RotateCcw className="w-3.5 h-3.5" /></button>
+                              )}
                             </div>
                           </td>
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={5} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                               <div className="space-y-4">
                                 {subs.length === 0 && direct.length === 0 && (
                                   <p className="text-xs text-text-muted text-center py-2">No BOM lines.</p>
@@ -991,6 +1046,9 @@ export default function BOMPage() {
                             <Layers className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span className="text-xs font-semibold text-text-primary">{section.code}{section.name ? ` - ${section.name}` : ''}</span>
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{section.lines.length} RM</span>
+                            {productSubAssemblies.find((s) => s.id === section.subAssemblyId)?.status === 'Inactive' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-error/10 text-error text-[10px] font-medium">Inactive source</span>
+                            )}
                           </div>
                           <p className="text-[10px] text-text-muted mt-1">Raw materials, quantity and unit are managed on the Sub Assy page.</p>
                         </div>
@@ -1098,6 +1156,26 @@ export default function BOMPage() {
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete BOM Entry" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this direct raw material BOM line? This action cannot be undone.</p>
+      </Modal>
+
+      <Modal
+        open={!!activateItem}
+        onClose={() => setActivateItem(null)}
+        title="Activate BOM Revision"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setActivateItem(null)}>Cancel</Button>
+            <Button onClick={handleActivateRevision} loading={activating}>Activate</Button>
+          </div>
+        }
+      >
+        <p className="text-xs text-text-muted">
+          Activate revision <span className="font-semibold text-text-primary">{activateItem?.revision || '-'}</span> for{' '}
+          <span className="font-semibold text-text-primary">{activateItem?.productPartNo || 'this product'}</span>?
+        </p>
+        <p className="text-xs text-text-muted mt-2">
+          Other BOM revisions for this product will be set inactive. Continue?
+        </p>
       </Modal>
     </div>
   )

@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useCallback, useEffect, Fragment, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +17,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
+import { UNIT_OPTIONS } from '@/lib/units'
 import * as api from '@/lib/api'
 import { getCompany } from '@/lib/api'
 import type { BOM, LastPurchase, MaterialPurchaseOrder, POTerm } from '@/types'
@@ -641,7 +644,7 @@ export default function PurchaseOrderPage() {
           Page 1 of 1 | ${isInterState ? 'Inter-State' : 'Intra-State'} Purchase Order (IGST Compliant) | Generated via ERP System
         </div>
       </div>
-      </body></html>`)
+      ${docNoFooterHtml('material.purchase_order')}</body></html>`)
     win.document.close()
     win.print()
   }
@@ -1012,7 +1015,7 @@ export default function PurchaseOrderPage() {
                       }
                       setTimeout(recalcTotal, 0)
                     }} />
-                    <Input id={`line-unit-${line.key}`} label="Unit" placeholder="e.g. kg, pcs" value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
+                    <Select id={`line-unit-${line.key}`} label="Unit" options={UNIT_OPTIONS} placeholder="Select unit..." value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
                     <Input id={`line-unitprice-${line.key}`} label="Unit Price" type="number" placeholder="e.g. 10.00" value={line.unitPrice ?? ''} onChange={(e) => {
                       const up = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'unitPrice', up)

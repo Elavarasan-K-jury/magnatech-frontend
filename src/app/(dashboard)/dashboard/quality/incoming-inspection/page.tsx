@@ -565,9 +565,7 @@ function openView(item: typeof incomingInspections[0]) {
       }
       if (inspectForm.qpRef && readingsPayload.length) payload.lines = readingsPayload
       await addIncomingInspection(payload)
-      toast.success(target.source === 'outsourcing'
-        ? 'Inspection saved — vendor stock updated'
-        : 'Inspection saved — accepted quantity added to stock')
+      toast.success('Inspection saved — accepted quantity added to stock')
       setInspectTarget(null)
       fetchMaterialInwards()
       loadOutsourcingInwards()
@@ -604,7 +602,7 @@ function openView(item: typeof incomingInspections[0]) {
             </div>
             <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">{pendingCount} pending</span>
           </div>
-          <p className="text-sm text-text-muted mt-0.5">GRN and outsourcing receipt lines awaiting QA. Accepted outsourcing quantities reduce vendor stock.</p>
+          <p className="text-sm text-text-muted mt-0.5">GRN and outsourcing receipt lines awaiting QA. Accepted quantities are posted to Stock Register; outsourcing receipts also reduce vendor stock.</p>
         </CardHeader>
         <CardContent>
           {pendingCount === 0 ? (

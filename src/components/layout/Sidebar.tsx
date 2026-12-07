@@ -155,6 +155,7 @@ const settingsItems = [
   { href: '/dashboard/settings/supplier-scope', label: 'Supplier Scope', icon: Building2, modulePrefix: 'SETTINGS_SUPPLIER_SCOPE', featureKey: '' },
   { href: '/dashboard/settings/customer-segment', label: 'Customer Segment', icon: Users, modulePrefix: 'SETTINGS_CUSTOMER_SEGMENT', featureKey: '' },
   { href: '/dashboard/settings/machine-type', label: 'Machine Types', icon: Settings, modulePrefix: 'SETTINGS_MACHINE_TYPE', featureKey: '' },
+  { href: '/dashboard/settings/documented-series', label: 'Documented Series', icon: FileText, modulePrefix: 'SETTINGS_DOCUMENT_SERIES', featureKey: '' },
   { href: '/dashboard/settings/skill-matrix-field', label: 'Matrix Skills', icon: Layers, modulePrefix: 'SETTINGS_SKILL_MATRIX_FIELD', featureKey: 'skill_matrix_fields' },
   { href: '/dashboard/settings/purchase-order-terms', label: 'Purchase Order Terms', icon: FileText, modulePrefix: 'PURCHASE_ORDERS', featureKey: '' },
   { href: '/dashboard/settings/notification', label: 'Notifications', icon: Mail, modulePrefix: 'SETTINGS_NOTIFICATION', featureKey: '' },

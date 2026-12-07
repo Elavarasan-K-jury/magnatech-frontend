@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -276,7 +278,7 @@ export default function PartDetailPage() {
     <span>Raw Material Details Report — ${c?.name || 'ERP'}</span>
     <span>Page 1 of 1</span>
   </div>
-</body></html>`
+${docNoFooterHtml('engineering.part_detail')}</body></html>`
 
     const w = window.open('', '_blank')
     if (w) { w.document.write(printHtml); w.document.close() }

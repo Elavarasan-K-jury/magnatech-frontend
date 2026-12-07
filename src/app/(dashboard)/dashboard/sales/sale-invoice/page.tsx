@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -838,7 +840,7 @@ export default function SaleInvoicePage() {
     <span>Tax Invoice — ${escapeHtml(c?.name || 'ERP')}</span>
     <span>${escapeHtml(inv.invoiceNumber)}</span>
   </div>
-</body></html>`
+${docNoFooterHtml('sales.sale_invoice')}</body></html>`
 
     const w = window.open('', '_blank')
     if (w) {

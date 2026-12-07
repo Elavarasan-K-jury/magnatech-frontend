@@ -1,5 +1,7 @@
 'use client'
 
+import { DocumentSeriesFooter, docNoText } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import * as XLSX from 'xlsx'
@@ -193,6 +195,8 @@ export default function DimensionReportPage() {
         }),
       ])
     })
+    const docNo = docNoText('quality.dimension_report')
+    if (docNo) aoa.push([], [docNo])
     return aoa
   }
 
@@ -341,6 +345,7 @@ export default function DimensionReportPage() {
       {viewTarget && createPortal(
         <div id="print-root" className="text-xs text-text-primary">
           <DimensionReportDoc target={viewTarget} serials={serialsOf(viewTarget)} chunked />
+          <DocumentSeriesFooter moduleKey="quality.dimension_report" />
         </div>,
         document.body
       )}

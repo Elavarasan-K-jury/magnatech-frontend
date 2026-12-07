@@ -399,8 +399,8 @@ export default function PermissionsPage() {
                 {CRUD.map(action => {
                   const checked = moduleActions.includes(action)
                   return (
-                    <label key={action} className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer text-xs transition-colors ${checked ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:bg-sidebar-hover'}`}>
-                      <input type="checkbox" checked={checked} className="sr-only"
+                    <label key={action} className={`relative flex items-center gap-1 px-2 py-1 rounded cursor-pointer text-xs transition-colors ${checked ? 'bg-primary/10 text-primary font-medium' : 'text-text-muted hover:bg-sidebar-hover'}`}>
+                      <input type="checkbox" checked={checked} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                         onChange={() => setModuleActions(checked ? moduleActions.filter(a => a !== action) : [...moduleActions, action])} />
                       <span className={`w-3 h-3 rounded border-2 flex items-center justify-center flex-shrink-0 ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
                         {checked && <Check className="w-2 h-2 text-white" />}

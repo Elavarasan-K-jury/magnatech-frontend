@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -343,7 +345,7 @@ export default function TraceabilityPage() {
     <span>Batch Traceability Report — ${esc(c?.name) || 'ERP'}</span>
     <span>${esc(report.searchedBatch)} | Read-only genealogy export</span>
   </div>
-</body></html>`
+${docNoFooterHtml('quality.traceability')}</body></html>`
 
       const w = window.open('', '_blank')
       if (w) {

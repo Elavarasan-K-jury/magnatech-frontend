@@ -29,6 +29,7 @@ interface CustomerOption {
 interface ProductOption {
   id: string
   productNo: string
+  internalPn?: string | null
   name: string
   status?: string
   approvalStatus?: string
@@ -85,6 +86,7 @@ function ProductDetailsTable({ products }: { products: ProjectProduct[] }) {
         <thead>
           <tr className="border-b border-border">
             <th className="px-3 py-2 text-left font-medium text-text-muted whitespace-nowrap">Product Number</th>
+            <th className="px-3 py-2 text-left font-medium text-text-muted whitespace-nowrap">Internal P/N</th>
             <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
             <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
             <th className="px-3 py-2 text-left font-medium text-text-muted whitespace-nowrap">Drawing No</th>
@@ -99,6 +101,7 @@ function ProductDetailsTable({ products }: { products: ProjectProduct[] }) {
           {sorted.map((product) => (
             <tr key={product.id} className="hover:bg-sidebar-hover transition-colors">
               <td className="px-3 py-2 text-text-primary font-medium whitespace-nowrap">{product.productNo}</td>
+              <td className="px-3 py-2 text-text-muted whitespace-nowrap">{product.internalPn || '-'}</td>
               <td className="px-3 py-2 text-text-primary">{product.name}</td>
               <td className="px-3 py-2 text-text-muted whitespace-nowrap">{product.revision || '-'}</td>
               <td className="px-3 py-2 text-text-muted whitespace-nowrap">{product.drawingNo || '-'}</td>
@@ -150,6 +153,7 @@ function ProductMultiSelect({
         if (!q) return true
         return (
           product.productNo.toLowerCase().includes(q) ||
+          (product.internalPn || '').toLowerCase().includes(q) ||
           product.name.toLowerCase().includes(q) ||
           (product.revision || '').toLowerCase().includes(q) ||
           (product.drawingNo || '').toLowerCase().includes(q)
@@ -296,7 +300,7 @@ function ProductMultiSelect({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-medium text-text-primary truncate">
-                      {product.productNo} · {product.name}
+                      {product.productNo}{product.internalPn ? ` · ${product.internalPn}` : ''} · {product.name}
                     </span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-text-muted">
                       {product.revision ? `Rev ${product.revision}` : 'No revision'}

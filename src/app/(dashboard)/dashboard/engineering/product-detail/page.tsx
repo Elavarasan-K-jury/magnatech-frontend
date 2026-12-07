@@ -1,12 +1,13 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
@@ -21,10 +22,10 @@ import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { ProductDetail } from '@/types'
+import type { Company, ProductDetail } from '@/types'
 
 interface FormData {
-  productNo: string; name: string; revision: string; drawingNo: string
+  productNo: string; internalPn: string; name: string; revision: string; drawingNo: string
   drawingRevision: string; processSheet: string; processSheetRevision: string
   approvalStatus: string; sourceOrderNumber: string; sourceCustomer: string
   drawingFileUrl: string; drawingFileName: string; processSheetFileUrl: string; processSheetFileName: string
@@ -33,7 +34,7 @@ interface FormData {
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
-  productNo: '', name: '', revision: '', drawingNo: '',
+  productNo: '', internalPn: '', name: '', revision: '', drawingNo: '',
   drawingRevision: '', processSheet: '', processSheetRevision: '',
   approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
   drawingFileUrl: '', drawingFileName: '', processSheetFileUrl: '', processSheetFileName: '',
@@ -45,12 +46,17 @@ const approvalStatusOpts = [
   { value: 'Approved', label: 'Approved' },
 ]
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 export default function ProductDetailPage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { products, addProduct, updateProduct, activateProduct, deleteProduct, fetchProducts } = useEngineeringStore()
   const { quotations, fetchQuotations } = useSalesStore()
-  const [companyData, setCompanyData] = useState<any>(null)
+  const [companyData, setCompanyData] = useState<Company | null>(null)
   useEffect(() => {
     fetchProducts()
     fetchQuotations()
@@ -79,7 +85,7 @@ export default function ProductDetailPage() {
     const receivedNos = new Set<string>()
     const receivedIds = new Set<string>()
     quotations.forEach((q) => {
-      (q.lines || []).forEach((l: any) => {
+      (q.lines || []).forEach((l) => {
         if (l.orderReceived === true && l.productId) {
           receivedIds.add(l.productId)
         }
@@ -119,6 +125,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
           (!approvalFilter || p.approvalStatus === approvalFilter) &&
           (!q ||
             p.productNo.toLowerCase().includes(q) ||
+            (p.internalPn || '').toLowerCase().includes(q) ||
             p.name.toLowerCase().includes(q) ||
             (p.drawingNo || '').toLowerCase().includes(q) ||
             (p.processSheet || '').toLowerCase().includes(q))
@@ -178,7 +185,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
   function openAddRevision(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, name: item.name, revision: nextRevision(item.revision),
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: nextRevision(item.revision),
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
@@ -198,7 +205,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
   function openEdit(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, name: item.name, revision: item.revision || '',
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
@@ -218,7 +225,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
 function openView(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, name: item.name, revision: item.revision || '',
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
@@ -244,8 +251,8 @@ function openView(item: ProductDetail) {
       setForm((prev) => ({ ...prev, approvalStatus: 'Approved' }))
       setViewItem((prev) => (prev ? { ...prev, approvalStatus: 'Approved' } : prev))
       toast.success('Product approved')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to approve product')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to approve product'))
     }
   }
 
@@ -261,8 +268,8 @@ function openView(item: ProductDetail) {
       await activateProduct(item.id)
       await fetchProducts()
       toast.success(`Revision ${item.revision || '-'} activated — the previously active revision is now inactive`)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to activate revision')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to activate revision'))
     }
   }
   function handlePrint() {
@@ -275,6 +282,7 @@ function openView(item: ProductDetail) {
       g.items.map((item) => `
         <tr class="border-b border-gray-200">
           <td class="px-3 py-2 font-medium text-gray-900">${g.productNo}</td>
+          <td class="px-3 py-2 text-gray-700">${item.internalPn || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.name}</td>
           <td class="px-3 py-2 text-gray-700">Rev ${item.revision || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.drawingNo || '-'}</td>
@@ -338,7 +346,7 @@ function openView(item: ProductDetail) {
   </div>
   <table>
     <thead><tr>
-      <th>Product No</th><th>Product Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Process Sheet</th><th>PS Rev</th><th>RM Weight</th><th>FG Weight</th><th>Scrap Weight</th><th>Approval</th><th>Status</th><th>Created</th>
+      <th>Product No</th><th>Internal P/N</th><th>Product Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Process Sheet</th><th>PS Rev</th><th>RM Weight</th><th>FG Weight</th><th>Scrap Weight</th><th>Approval</th><th>Status</th><th>Created</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>
@@ -346,7 +354,7 @@ function openView(item: ProductDetail) {
     <span>Product Detail Report — ${c?.name || 'ERP'}</span>
     <span>Page 1 of 1</span>
   </div>
-</body></html>`
+${docNoFooterHtml('engineering.product_detail')}</body></html>`
 
     const w = window.open('', '_blank')
     if (w) { w.document.write(printHtml); w.document.close() }
@@ -372,8 +380,8 @@ function openView(item: ProductDetail) {
       await fetchProducts()
       toast.success(editId ? 'Product updated' : isAddRevision ? `Revision ${payload.revision || '-'} created — previous revision closed` : 'Product created')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save product')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save product'))
     } finally {
       setSaving(false)
     }
@@ -384,8 +392,8 @@ function openView(item: ProductDetail) {
     try {
       await del.confirmDelete(async (id) => { await deleteProduct(id) })
       toast.success('Product deleted')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete product')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to delete product'))
     }
   }
 
@@ -497,6 +505,7 @@ function openView(item: ProductDetail) {
                 <thead><tr className="border-b border-border">
                   <th className="px-3 py-2 w-8"></th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product No</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Internal P/N</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revisions</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
@@ -514,6 +523,7 @@ function openView(item: ProductDetail) {
                             <button onClick={(e) => { e.stopPropagation(); toggleGroup(group.productNo) }} className="p-1 text-text-muted hover:text-primary rounded"><ChevronDown className={`w-4 h-4 transition-transform ${open ? '' : '-rotate-90'}`} /></button>
                           </td>
                           <td className="px-3 py-2 text-text-primary font-medium">{group.productNo}</td>
+                          <td className="px-3 py-2 text-text-primary">{latest.internalPn || '-'}</td>
                           <td className="px-3 py-2 text-text-primary font-medium">{latest.name}</td>
                           <td className="px-3 py-2">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{group.items.length} revision{group.items.length > 1 ? 's' : ''}</span>
@@ -531,7 +541,7 @@ function openView(item: ProductDetail) {
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={5} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={6} className="px-6 py-3 bg-surface-muted">
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
@@ -617,6 +627,7 @@ function openView(item: ProductDetail) {
       >
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <Input id="productNo" label="Product No *" placeholder="e.g. PRD-001" value={form.productNo} onChange={(e) => setVal('productNo', e.target.value)} error={errors.productNo} disabled={isAddRevision || mode === 'view'} />
+          <Input id="internalPn" label="Internal P/N" placeholder="e.g. MT-PN-001" value={form.internalPn} onChange={(e) => setVal('internalPn', e.target.value)} />
           <Input id="name" label="Name *" placeholder="e.g. Brake Assembly" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} disabled={isAddRevision || mode === 'view'} />
           <Input id="revision" label={isAddRevision ? 'New Revision *' : 'Revision'} placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} error={errors.revision} />
           <div className="flex items-end gap-2">

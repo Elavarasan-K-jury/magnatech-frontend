@@ -1,5 +1,7 @@
 'use client'
 
+import { DocumentSeriesFooter } from '@/lib/documentSeries'
+
 import { useEffect, useMemo, useState } from 'react'
 import { FileDown, Printer, Save } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -561,6 +563,7 @@ export function RmPicklistDeliveryChallanModal({ open, context, canSave, onClose
       {context && (
         <div id="rm-dc-print-area" className="hidden print:block bg-white text-black">
           <DcDocument data={data} />
+          <DocumentSeriesFooter moduleKey="material.rm_picklist" className="border-black/20 text-black" />
         </div>
       )}
     </>

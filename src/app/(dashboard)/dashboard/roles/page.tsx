@@ -28,7 +28,7 @@ function extraLabel(slug: string): string {
 }
 
 function visiblePerms(feature: PermissionGroup['features'][number]): Permission[] {
-  return feature.permissions
+  return (feature.permissions || [])
     .filter((p) => p.scope !== 'hidden')
     .slice()
     .sort((a, b) => {
@@ -43,7 +43,7 @@ function featureIds(feature: PermissionGroup['features'][number]): string[] {
 }
 
 function descendantIds(group: PermissionGroup): string[] {
-  return group.features.flatMap(featureIds)
+  return (group.features || []).flatMap(featureIds)
 }
 
 function PermSection({ groups, selected, onChange }: {

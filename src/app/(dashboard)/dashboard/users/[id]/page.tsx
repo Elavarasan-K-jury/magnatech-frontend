@@ -24,6 +24,7 @@ function groupPerms(perms: { slug: string; name: string; module: string; feature
   const groups: Record<string, { module: string; crud: Record<string, { slug: string; name: string; feature?: string | null }[]>; others: { slug: string; name: string; feature?: string | null }[] }> = {}
   if (!Array.isArray(perms)) return []
   for (const p of perms) {
+    if (!p || typeof p.slug !== 'string' || typeof p.module !== 'string') continue
     if (p.scope === 'hidden') continue
     if (!groups[p.module]) groups[p.module] = { module: p.module, crud: {}, others: [] }
     const action = ACTIONS.find((a) => p.slug.endsWith(`_${a}`))
@@ -493,8 +494,8 @@ export default function EditUserPage() {
                       <div key={g.module} className="border border-border rounded-lg overflow-hidden bg-surface">
                         <div className="flex items-center justify-between px-4 py-2 bg-background border-b border-border">
                           <h4 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{g.module}</h4>
-                          <label className={`flex items-center gap-1.5 text-xs text-text-muted ${canEdit ? 'cursor-pointer hover:text-text-primary' : 'cursor-default'}`}>
-                            <input type="checkbox" checked={allChecked} disabled={!canEdit} onChange={() => toggleAllPerms(allPermIds, !allChecked)} className="sr-only" />
+                          <label className={`relative flex items-center gap-1.5 text-xs text-text-muted ${canEdit ? 'cursor-pointer hover:text-text-primary' : 'cursor-default'}`}>
+                            <input type="checkbox" checked={allChecked} disabled={!canEdit} onChange={() => toggleAllPerms(allPermIds, !allChecked)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                             <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${allChecked ? 'border-primary bg-primary' : 'border-border'}`}>
                               {allChecked && <Check className="w-2 h-2 text-white" />}
                             </span>
@@ -525,11 +526,11 @@ export default function EditUserPage() {
                                         const checked = permId ? (actionSelections[permId]?.[key] ?? false) : false
                                         return (
                                           <td key={action} className="text-center py-1.5 px-2">
-                                            <label className={`inline-flex items-center justify-center ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
+                                            <label className={`relative inline-flex items-center justify-center ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
                                               <input type="checkbox" checked={checked}
                                                 disabled={!canEdit}
                                                 onChange={() => permId && setAction(permId, key, !checked)}
-                                                className="sr-only peer" />
+                                                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 peer" />
                                               <span className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-all ${
                                                 checked ? 'border-primary bg-primary' : 'border-border peer-hover:border-primary/50'
                                               }`}>
@@ -552,10 +553,10 @@ export default function EditUserPage() {
                             return (
                               <div key={perm.permissionId} className="flex items-center justify-between px-2 py-1.5 hover:bg-sidebar-hover/50 rounded">
                                 <span className="text-xs font-medium text-text-primary">{perm.name}</span>
-                                <label className={`flex items-center gap-1.5 text-xs text-text-muted ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
+                                <label className={`relative flex items-center gap-1.5 text-xs text-text-muted ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}>
                                   <input type="checkbox" checked={!!checked} disabled={!canEdit}
                                     onChange={() => setAllPermActions(perm.permissionId, !checked)}
-                                    className="sr-only" />
+                                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                                   <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center ${
                                     checked ? 'border-primary bg-primary' : 'border-border'
                                   }`}>

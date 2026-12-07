@@ -100,6 +100,7 @@ const MODULES: ModuleDef[] = [
   { key: 'supplier-scope', label: 'Supplier Scope', href: '/dashboard/settings/supplier-scope', icon: Settings, section: 'Settings', keywords: ['supplier scope', 'supplier type'] },
   { key: 'customer-segment', label: 'Customer Segment', href: '/dashboard/settings/customer-segment', icon: Settings, section: 'Settings', keywords: ['customer segment', 'segment'] },
   { key: 'machine-type', label: 'Machine Types', href: '/dashboard/settings/machine-type', icon: Settings, section: 'Settings', keywords: ['machine type', 'machine types'] },
+  { key: 'documented-series', label: 'Documented Series', href: '/dashboard/settings/documented-series', icon: Settings, section: 'Settings', keywords: ['documented series', 'document series', 'doc no', 'document number', 'prefix'] },
   { key: 'po-terms', label: 'Purchase Order Terms', href: '/dashboard/settings/purchase-order-terms', icon: Settings, section: 'Settings', keywords: ['po terms', 'purchase order terms', 'terms'] },
   { key: 'notification', label: 'Notifications', href: '/dashboard/settings/notification', icon: Settings, section: 'Settings', keywords: ['notification', 'notifications', 'alert settings'] },
   { key: 'storage', label: 'File Storage', href: '/dashboard/system-configuration/storage', icon: Settings, section: 'System', keywords: ['storage', 'file storage', 'disk'] },

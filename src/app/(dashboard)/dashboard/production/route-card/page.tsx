@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -910,7 +912,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     <span>Production Route Card / Traveler — ${esc(c?.name) || 'ERP'}</span>
     <span>${esc(rc.routeCardNo)}</span>
   </div>
-</body></html>`
+${docNoFooterHtml('production.route_card')}</body></html>`
 
       const w = window.open('', '_blank')
       if (w) {

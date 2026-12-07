@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -344,7 +346,7 @@ export default function RejectionReturnPage() {
     <div class="line">Store In-charge</div>
     <div class="line">Supplier Acknowledged</div>
   </div>
-</body>
+${docNoFooterHtml('material.rejection_return')}</body>
 </html>`)
     w.document.close()
     w.focus()

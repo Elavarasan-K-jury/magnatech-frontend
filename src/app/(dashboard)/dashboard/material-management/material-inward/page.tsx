@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -454,7 +456,7 @@ export default function MaterialInwardPage() {
     <div class="line">Store In-charge</div>
     <div class="line">Verified By</div>
   </div>
-</body>
+${docNoFooterHtml('material.material_inward')}</body>
 </html>`)
     w.document.close()
     w.focus()

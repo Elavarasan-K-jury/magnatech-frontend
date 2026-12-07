@@ -1,5 +1,7 @@
 'use client'
 
+import { docNoFooterHtml } from '@/lib/documentSeries'
+
 import { useState, useMemo, useEffect, Fragment } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -335,7 +337,7 @@ export default function MaterialReturnedNotePage() {
     <div>Received By<div class="line"></div></div>
     <div>Store Incharge<div class="line"></div></div>
   </div>
-</body>
+${docNoFooterHtml('production.material_returned_note')}</body>
 </html>`)
     w.document.close()
   }
