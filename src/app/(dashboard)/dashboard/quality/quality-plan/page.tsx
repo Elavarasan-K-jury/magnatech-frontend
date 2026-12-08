@@ -59,6 +59,11 @@ const emptyForm: FormData = {
 
 const CSV_HEADERS = ['BalloonNo', 'Zone', 'DimnDesc', 'Characteristic', 'BasicDimn', 'Unit', 'TolLower', 'TolUpper', 'Instrument']
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 const UNITS = [
   { value: '', label: 'Select...' },
   { value: 'mm', label: 'mm (Millimeter)' },
@@ -73,6 +78,7 @@ const UNITS = [
   { value: 'g', label: 'g (Gram)' },
   { value: 'kg', label: 'kg (Kilogram)' },
   { value: 'mg', label: 'mg (Milligram)' },
+  { value: 'ml', label: 'ml (Milliliter)' },
   { value: 'ton', label: 'ton (Metric Ton)' },
   { value: 'N', label: 'N (Newton)' },
   { value: 'kN', label: 'kN (Kilonewton)' },
@@ -476,8 +482,8 @@ export default function QualityPlanPage() {
         await addQualityPlan({ header, lines })
       }
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -957,7 +963,7 @@ export default function QualityPlanPage() {
                   </tbody>
                 </table>
               ) : (
-                <p className="text-xs text-text-muted py-6 text-center">No lines in this plan. Click "Add Row" to add inspection lines.</p>
+                <p className="text-xs text-text-muted py-6 text-center">No lines in this plan. Click &quot;Add Row&quot; to add inspection lines.</p>
               )}
             </div>
             <div className="px-5 py-3 border-t border-border shrink-0 flex items-center justify-between">

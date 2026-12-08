@@ -30,12 +30,19 @@ const emptyForm: FormData = {
   lastPurchaseDate: '', storageLocation: '', remarks: '',
 }
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 const unitOpts = [
   { value: 'Nos', label: 'Nos' },
   { value: 'Set', label: 'Set' },
   { value: 'Meter', label: 'Meter' },
   { value: 'Liter', label: 'Liter' },
   { value: 'Kg', label: 'Kg' },
+  { value: 'mg', label: 'mg' },
+  { value: 'ml', label: 'ml' },
   { value: 'Other', label: 'Other' },
 ]
 
@@ -138,8 +145,8 @@ function openView(item: typeof spares[0]) {
         await addSpare(payload)
       }
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -270,7 +277,7 @@ function openView(item: typeof spares[0]) {
               maxResults={20}
             />
             {supplierOpts.length > 0 && (
-              <p className="text-[11px] text-text-muted mt-1">Only suppliers created with the <span className="text-primary">"Spares Supplier"</span> scope are listed.</p>
+              <p className="text-[11px] text-text-muted mt-1">Only suppliers created with the <span className="text-primary">&quot;Spares Supplier&quot;</span> scope are listed.</p>
             )}
           </div>
           <Input id="spLastPurchase" label="Last Purchase Date" type="date" value={form.lastPurchaseDate} onChange={(e) => setVal('lastPurchaseDate', e.target.value)} />
