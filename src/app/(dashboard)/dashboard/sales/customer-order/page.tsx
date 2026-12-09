@@ -14,13 +14,14 @@ import { Pagination } from '@/components/ui/Pagination'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
-import { Eye, Plus, Pencil, Trash2, Repeat2, X } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, Repeat2, X, Loader2, Upload, FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
-import { cn, inDateRange } from '@/lib/utils'
+import { cn, inDateRange, resolveFileUrl } from '@/lib/utils'
 import { toast } from '@/components/ui/Toast'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { CustomerOrder, Quotation } from '@/types'
+import { uploadFile } from '@/lib/api'
+import type { CustomerOrder, CustomerOrderAttachment, Quotation } from '@/types'
 
 interface LineRow {
   _key: number
@@ -29,6 +30,7 @@ interface LineRow {
   quantity: number | null; price: number | null
   orderQuantity: number | null; agreedQuantity: number | null
   agreedDate: string; deliveryDate: string; requiredDate: string
+  attachments: CustomerOrderAttachment[]
 }
 
 interface FormData {
@@ -41,7 +43,7 @@ let lineKey = 0
 const newLine = (): LineRow => ({
   _key: ++lineKey, orderNumber: '', date: '', productId: '', productNoName: '', revision: '',
   quantity: null, price: null, orderQuantity: null, agreedQuantity: null,
-  agreedDate: '', deliveryDate: '', requiredDate: '',
+  agreedDate: '', deliveryDate: '', requiredDate: '', attachments: [],
 })
 
 const emptyForm: FormData = {
@@ -54,11 +56,18 @@ function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function formatFileSize(bytes?: number | null) {
+  if (bytes == null) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export default function CustomerOrderPage() {
   const can = useAuthStore((s) => s.can)
   const { customerOrders, addCustomerOrder, updateCustomerOrder, deleteCustomerOrder, customers, quotations, fetchCustomers, fetchQuotations, fetchCustomerOrders } = useSalesStore()
   const { products, fetchProducts } = useEngineeringStore()
-  useEffect(() => { fetchCustomers(); fetchQuotations(); fetchCustomerOrders(); fetchProducts() }, [])
+  useEffect(() => { fetchCustomers(); fetchQuotations(); fetchCustomerOrders(); fetchProducts() }, [fetchCustomerOrders, fetchCustomers, fetchProducts, fetchQuotations])
   const [search, setSearch] = useState('')
   const { getName } = useFeatureNames()
   const [dateFrom, setDateFrom] = useState('')
@@ -70,6 +79,8 @@ export default function CustomerOrderPage() {
   const [form, setForm] = useState<FormData>({ ...emptyForm, lines: [newLine()] })
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [uploadingLineKeys, setUploadingLineKeys] = useState<Set<number>>(new Set())
+  const [dragLineKey, setDragLineKey] = useState<number | null>(null)
 
   const customerOpts = customers.filter((c) => c.isCustomerActive !== false).map((c) => ({ value: c.customerName, label: c.customerName }))
 
@@ -106,20 +117,9 @@ export default function CustomerOrderPage() {
     setLine(key, { revision })
   }
 
-  const alreadyOrderedProducts = useMemo(() => {
-    if (!form.quotationReference) return new Set<string>()
-    const ordered = new Set<string>()
-    customerOrders.forEach((co) => {
-      if (co.quotationReference === form.quotationReference) {
-        (co.lines || []).forEach((l) => ordered.add(l.productNoName))
-      }
-    })
-    return ordered
-  }, [form.quotationReference, customerOrders])
-
   // 'open' = has order-received lines not yet fully ordered; 'closed' = consumed or none
   function quotationState(q: Quotation): 'open' | 'closed' {
-    const received = (q.lines || []).filter((l) => (l as any).orderReceived === true)
+    const received = (q.lines || []).filter((l) => l.orderReceived === true)
     if (received.length === 0) return 'closed'
     const ordered = new Set<string>()
     customerOrders.forEach((co) => {
@@ -161,7 +161,7 @@ export default function CustomerOrderPage() {
     setVal('quotationReference', ref)
     if (!ref) return
     const matchingQuos = quotations.filter((q) => q.quotationReference === ref && q.customerName === form.customerName)
-    const quo = matchingQuos.find((q) => (q.lines || []).some((l) => (l as any).orderReceived === true)) || matchingQuos[0]
+    const quo = matchingQuos.find((q) => (q.lines || []).some((l) => l.orderReceived === true)) || matchingQuos[0]
     if (quo) {
       setVal('customerName', quo.customerName)
       const orderedNow = new Set<string>()
@@ -174,7 +174,7 @@ export default function CustomerOrderPage() {
       // Normal: only order-received lines not yet ordered
       const source = repeat
         ? (quo.lines || [])
-        : (quo.lines || []).filter((l) => (l as any).orderReceived === true && !orderedNow.has(l.productNoName))
+        : (quo.lines || []).filter((l) => l.orderReceived === true && !orderedNow.has(l.productNoName))
       if (source.length > 0) {
         setForm((prev) => ({
           ...prev,
@@ -183,11 +183,11 @@ export default function CustomerOrderPage() {
             orderNumber: '', date: todayStr(),
             productId: l.productId || l.productNoName,
             productNoName: l.productNoName,
-            revision: (l as any).revision || '',
+            revision: l.revision || '',
             quantity: l.quantity,
             price: l.price != null ? Number(l.price) : null,
             orderQuantity: l.quantity,
-            agreedQuantity: null, agreedDate: '', deliveryDate: '', requiredDate: '',
+            agreedQuantity: null, agreedDate: '', deliveryDate: '', requiredDate: '', attachments: [],
           })),
         }))
       } else {
@@ -222,12 +222,53 @@ export default function CustomerOrderPage() {
     if (errors.lines) setErrors((prev) => { const n = { ...prev }; delete n.lines; return n })
   }
 
-  function addLine() {
-    setForm((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }))
-  }
-
   function removeLine(key: number) {
     setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l._key !== key) }))
+  }
+
+  async function uploadLineAttachments(key: number, files: File[]) {
+    if (files.length === 0) return
+    setUploadingLineKeys((prev) => new Set(prev).add(key))
+    const uploaded: CustomerOrderAttachment[] = []
+    let failed = 0
+    for (const file of files) {
+      try {
+        const result = await uploadFile(file)
+        uploaded.push({
+          name: result.originalName,
+          url: result.url,
+          key: result.key,
+          mimetype: result.mimetype,
+          size: result.size,
+        })
+      } catch {
+        failed += 1
+      }
+    }
+    if (uploaded.length > 0) {
+      setForm((prev) => ({
+        ...prev,
+        lines: prev.lines.map((line) => line._key === key
+          ? { ...line, attachments: [...line.attachments, ...uploaded] }
+          : line),
+      }))
+      toast.success(`${uploaded.length} file${uploaded.length === 1 ? '' : 's'} uploaded`)
+    }
+    if (failed > 0) toast.error(`${failed} file${failed === 1 ? '' : 's'} failed to upload`)
+    setUploadingLineKeys((prev) => {
+      const next = new Set(prev)
+      next.delete(key)
+      return next
+    })
+  }
+
+  function removeLineAttachment(key: number, index: number) {
+    setForm((prev) => ({
+      ...prev,
+      lines: prev.lines.map((line) => line._key === key
+        ? { ...line, attachments: line.attachments.filter((_, i) => i !== index) }
+        : line),
+    }))
   }
 
   const totalValue = form.lines.reduce((s, l) => s + ((l.orderQuantity || l.quantity || 0) * (l.price || 0)), 0)
@@ -273,7 +314,7 @@ export default function CustomerOrderPage() {
           orderNumber: item.orderNumber, date: item.date || '',
           productId: l.productId || '',
           productNoName: l.productNoName,
-          revision: (l as any).revision || '',
+          revision: l.revision || '',
           quantity: l.quantity,
           price: l.price != null ? Number(l.price) : null,
           orderQuantity: l.orderQuantity,
@@ -281,13 +322,14 @@ export default function CustomerOrderPage() {
           agreedDate: l.agreedDate || '',
           deliveryDate: l.deliveryDate || '',
           requiredDate: l.requiredDate || '',
+          attachments: l.attachments || [],
         }))
       : [{ _key: ++lineKey, orderNumber: item.orderNumber, date: item.date || '',
           productId: item.productId || '', productNoName: item.partNumberName || '',
-          revision: (item as any).revision || '',
+          revision: item.revision || '',
           quantity: item.quantity, price: item.price != null ? Number(item.price) : null,
           orderQuantity: item.orderQuantity, agreedQuantity: item.agreedQuantity,
-          agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '' }]
+          agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '', attachments: [] }]
     setForm({
       customerName: item.customerName, quotationReference: item.quotationReference || '',
       isRepeatOrder: item.isRepeatOrder === true,
@@ -330,6 +372,7 @@ export default function CustomerOrderPage() {
             agreedDate: line.agreedDate || undefined,
             deliveryDate: line.deliveryDate || undefined,
             requiredDate: line.requiredDate || undefined,
+            attachments: line.attachments.length > 0 ? line.attachments : undefined,
           }],
         }
         if (editId) {
@@ -339,8 +382,9 @@ export default function CustomerOrderPage() {
         }
       }
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(error?.response?.data?.message || error?.message || 'Failed to save')
     } finally {
       setSaving(false)
     }
@@ -588,6 +632,100 @@ export default function CustomerOrderPage() {
                       <Input id={`coLineAgreedDate-${line._key}`} label="Agreed Date" type="date" value={line.agreedDate || ''} onChange={(e) => setLine(line._key, { agreedDate: e.target.value })} disabled={mode === 'view'} />
                       <Input id={`coLineDeliveryDate-${line._key}`} label="Delivery Date" type="date" value={line.deliveryDate || ''} onChange={(e) => setLine(line._key, { deliveryDate: e.target.value })} disabled={mode === 'view'} />
                       <Input id={`coLineRequiredDate-${line._key}`} label="Required Date" type="date" value={line.requiredDate || ''} onChange={(e) => setLine(line._key, { requiredDate: e.target.value })} disabled={mode === 'view'} />
+                      <div className="col-span-2">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="text-[11px] font-medium text-text-muted">Attachments <span className="font-normal">(optional, multiple allowed)</span></label>
+                          {uploadingLineKeys.has(line._key) && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-text-muted">
+                              <Loader2 className="w-3 h-3 animate-spin" /> Uploading...
+                            </span>
+                          )}
+                        </div>
+                        {mode !== 'view' && (
+                          <label
+                            htmlFor={`coLineFiles-${line._key}`}
+                            onDragOver={(e) => {
+                              e.preventDefault()
+                              if (!uploadingLineKeys.has(line._key)) setDragLineKey(line._key)
+                            }}
+                            onDragLeave={(e) => {
+                              if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                              setDragLineKey((prev) => (prev === line._key ? null : prev))
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault()
+                              setDragLineKey(null)
+                              if (uploadingLineKeys.has(line._key)) return
+                              const files = Array.from(e.dataTransfer.files || [])
+                              if (files.length > 0) void uploadLineAttachments(line._key, files)
+                            }}
+                            className={cn(
+                              'flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition-colors',
+                              dragLineKey === line._key
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border bg-surface-muted/40 hover:border-primary/40 hover:bg-surface-muted',
+                              uploadingLineKeys.has(line._key) && 'pointer-events-none opacity-70'
+                            )}
+                          >
+                            <input
+                              id={`coLineFiles-${line._key}`}
+                              type="file"
+                              multiple
+                              disabled={uploadingLineKeys.has(line._key)}
+                              onChange={(e) => {
+                                const files = Array.from(e.target.files || [])
+                                e.target.value = ''
+                                void uploadLineAttachments(line._key, files)
+                              }}
+                              className="sr-only"
+                            />
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                              {uploadingLineKeys.has(line._key)
+                                ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                : <Upload className="h-4 w-4 text-primary" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[11px] font-medium text-text-primary">
+                                {uploadingLineKeys.has(line._key)
+                                  ? 'Uploading files...'
+                                  : dragLineKey === line._key
+                                    ? 'Drop files to upload'
+                                    : 'Drag and drop files here'}
+                              </span>
+                              <span className="block text-[10px] text-text-muted">PDF, images, documents or archives · multiple files</span>
+                            </span>
+                            <span className="shrink-0 rounded-md border border-border bg-surface px-2.5 py-1 text-[10px] font-medium text-text-primary">
+                              Browse
+                            </span>
+                          </label>
+                        )}
+                        {line.attachments.length > 0 ? (
+                          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                            {line.attachments.map((attachment, index) => (
+                              <div key={`${attachment.url}-${index}`} className="group flex min-w-0 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10">
+                                  <FileText className="h-3.5 w-3.5 text-primary" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <a href={resolveFileUrl(attachment.url)} target="_blank" rel="noopener noreferrer" className="block truncate text-[11px] font-medium text-text-primary hover:text-primary hover:underline" title={attachment.name || 'Attachment'}>
+                                    {attachment.name || 'Attachment'}
+                                  </a>
+                                  {attachment.size != null && (
+                                    <p className="mt-0.5 text-[10px] text-text-muted">{formatFileSize(attachment.size)}</p>
+                                  )}
+                                </div>
+                                {mode !== 'view' && (
+                                  <button type="button" onClick={() => removeLineAttachment(line._key, index)} className="rounded-md p-1 text-text-muted opacity-70 transition-colors hover:bg-error/10 hover:text-error group-hover:opacity-100" title="Remove attachment">
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : mode === 'view' ? (
+                          <p className="rounded-lg border border-dashed border-border px-3 py-2 text-[10px] text-text-muted">No attachments.</p>
+                        ) : null}
+                      </div>
                       <div className="flex items-end pb-1">
                         <span className="text-xs text-text-muted">Total: <span className="font-semibold text-text-primary">{((line.orderQuantity || line.quantity || 0) * (line.price || 0)).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></span>
                       </div>

@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
+import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
@@ -18,7 +18,7 @@ import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { getCompany } from '@/lib/api'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
-import type { PartDetail } from '@/types'
+import type { Company, PartDetail } from '@/types'
 
 interface MakeMfgRow {
   key: string
@@ -39,18 +39,25 @@ const emptyForm: FormData = {
   rows: [{ key: genKey(), make: '', manufacturingNo: '' }],
 }
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 export default function PartDetailPage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
   const { parts, addPart, updatePart, deletePart, fetchParts } = useEngineeringStore()
-  const [companyData, setCompanyData] = useState<any>(null)
+  const [companyData, setCompanyData] = useState<Company | null>(null)
   useEffect(() => {
-    fetchParts()
+    fetchParts({ limit: '200' })
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
-  }, [])
+  }, [fetchParts])
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('create')
@@ -72,6 +79,10 @@ export default function PartDetailPage() {
           (Array.isArray(p.manufacturingNo) ? p.manufacturingNo.some((m) => m.toLowerCase().includes(q)) : (p.manufacturingNo || '').toLowerCase().includes(q)))
     )
   }, [parts, search, dateFrom, dateTo])
+
+
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
+  const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   function validate(): Errors {
     const e: Errors = {}
@@ -149,8 +160,8 @@ export default function PartDetailPage() {
       }
       toast.success(editId ? 'Part updated successfully' : 'Part created successfully')
       setShowForm(false)
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Failed to save part'
+    } catch (err: unknown) {
+      const msg = errorMessage(err, 'Failed to save part. Please check all fields.')
       toast.error(typeof msg === 'string' ? msg : 'Failed to save part. Please check all fields.')
     } finally {
       setSaving(false)
@@ -162,8 +173,8 @@ export default function PartDetailPage() {
     try {
       await del.confirmDelete(async (id) => { await deletePart(id) })
       toast.success('Part deleted successfully')
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Failed to delete part'
+    } catch (err: unknown) {
+      const msg = errorMessage(err, 'Failed to delete part')
       toast.error(typeof msg === 'string' ? msg : 'Failed to delete part')
     }
   }
@@ -306,12 +317,12 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
           <FilterBar
             searchPlaceholder="Search parts..."
             searchValue={search}
-            onSearchChange={setSearch}
+            onSearchChange={(value) => { setSearch(value); setPage(1) }}
             dateFrom={dateFrom}
             dateTo={dateTo}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo('') }}
+            onDateFromChange={(value) => { setDateFrom(value); setPage(1) }}
+            onDateToChange={(value) => { setDateTo(value); setPage(1) }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
             count={filtered.length}
           />
 
@@ -332,7 +343,7 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
                    <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                  </tr></thead>
                  <tbody className="divide-y divide-border">
-                   {filtered.map((item) => (
+                   {paged.map((item) => (
                      <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                        <td className="px-3 py-2 text-text-primary font-medium">{item.partNo}</td>
                        <td className="px-3 py-2 text-text-primary">{item.name}</td>
@@ -359,6 +370,15 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
               </table>
             </div>
           )}
+          <Pagination
+            total={filtered.length}
+            page={safePage}
+            pageSize={pageSize}
+            pageSizeOptions={[20, 40, 60, 100]}
+            alwaysShow
+            onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1) }}
+          />
         </CardContent>
       </Card>
 

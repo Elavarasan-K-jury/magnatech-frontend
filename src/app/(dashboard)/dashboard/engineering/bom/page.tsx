@@ -14,7 +14,7 @@ import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock, RotateCcw } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock, RotateCcw, Search } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -73,6 +73,7 @@ interface GroupSubAssy {
   name: string
   qtyPerProduct: number
   items: BOM[]
+  totalItems?: number
   sequenceNo: number
 }
 
@@ -123,12 +124,12 @@ const units = [
 export default function BOMPage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
-  const { products, parts, boms, addBOM, updateBOM, activateBOMRevision, deleteBOM, fetchProducts, fetchParts, fetchBoms } = useEngineeringStore()
+  const { products, parts, boms, addBOM, updateBOM, activateBOMRevision, deleteBOM, fetchProducts, fetchParts, fetchAllBoms } = useEngineeringStore()
   const [companyData, setCompanyData] = useState<Company | null>(null)
   useEffect(() => {
-    fetchProducts({ limit: '200' }); fetchParts({ limit: '200' }); fetchBoms({ includeInactive: 'true' })
+    fetchProducts({ limit: '200' }); fetchParts({ limit: '200' }); fetchAllBoms({ includeInactive: 'true' })
     getCompany().then((c) => setCompanyData(c)).catch(() => {})
-  }, [])
+  }, [fetchAllBoms, fetchParts, fetchProducts])
 
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
@@ -140,6 +141,7 @@ export default function BOMPage() {
   const [activateItem, setActivateItem] = useState<BOM | null>(null)
   const [activating, setActivating] = useState(false)
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
+  const [accordionSearch, setAccordionSearch] = useState<Record<string, string>>({})
   const [groupEditIds, setGroupEditIds] = useState<string[]>([])
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
@@ -621,7 +623,7 @@ export default function BOMPage() {
       for (const id of groupEditIds) {
         if (!presentIds.includes(id)) await deleteBOM(id)
       }
-      await fetchBoms({ includeInactive: 'true' })
+      await fetchAllBoms({ includeInactive: 'true' })
       toast.success(editId ? 'BOM updated' : 'BOM created')
       setShowForm(false)
     } catch (err: unknown) {
@@ -635,7 +637,7 @@ export default function BOMPage() {
     if (!deleteId) return
     try {
       await deleteBOM(deleteId)
-      await fetchBoms({ includeInactive: 'true' })
+      await fetchAllBoms({ includeInactive: 'true' })
       setDeleteId(null)
       toast.success('BOM deleted')
     } catch (err: unknown) {
@@ -681,6 +683,23 @@ export default function BOMPage() {
       }
     }).sort((a, b) => a.sequenceNo - b.sequenceNo || a.code.localeCompare(b.code))
     return { subs, direct }
+  }
+
+  function filterGroupSections(subs: GroupSubAssy[], direct: BOM[], query: string) {
+    const q = query.toLowerCase().trim()
+    if (!q) return { subs, direct, hasFilter: false }
+    const matchesLine = (item: BOM) =>
+      [item.componentPartNo, item.componentPartName, item.componentRevision, item.subAssemblyCode, item.subAssemblyName]
+        .some((value) => String(value || '').toLowerCase().includes(q))
+    const visibleSubs = subs
+      .map((section) => {
+        const totalItems = section.items.length
+        const sectionMatches = `${section.code} ${section.name}`.toLowerCase().includes(q)
+        const items = sectionMatches ? section.items : section.items.filter(matchesLine)
+        return { ...section, items, totalItems }
+      })
+      .filter((section) => section.items.length > 0)
+    return { subs: visibleSubs, direct: direct.filter(matchesLine), hasFilter: true }
   }
 
   function handlePrint() {
@@ -814,7 +833,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
             dateTo={dateTo}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1) }}
+            onReset={() => { setSearch(''); setDateFrom(''); setDateTo(''); setPage(1); setAccordionSearch({}) }}
             count={filtered.length}
           />
 
@@ -837,6 +856,11 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                   {pagedGroups.map((group) => {
                     const open = expandedKeys.has(group.key)
                     const { subs, direct } = groupSections(group.items)
+                    const accordionQ = accordionSearch[group.key] || ''
+                    const filteredSections = filterGroupSections(subs, direct, accordionQ)
+                    const visibleSubs = filteredSections.subs
+                    const visibleDirect = filteredSections.direct
+                    const hasAccordionSearch = filteredSections.hasFilter
                     const isActive = group.items.some((item) => item.status !== 'Inactive')
                     return (
                       <Fragment key={group.key}>
@@ -871,17 +895,40 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                           <tr>
                             <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                               <div className="space-y-4">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <div className="relative w-full max-w-sm">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
+                                    <Input
+                                      value={accordionQ}
+                                      onChange={(e) => setAccordionSearch((prev) => ({ ...prev, [group.key]: e.target.value }))}
+                                      placeholder="Search raw materials in this BOM..."
+                                      className="h-8 pl-8 text-xs"
+                                      aria-label={`Search raw materials in ${productInfo(group.items[0]).productNo}`}
+                                    />
+                                  </div>
+                                  {accordionQ && (
+                                    <button onClick={() => setAccordionSearch((prev) => ({ ...prev, [group.key]: '' }))} className="inline-flex items-center gap-1 text-[10px] text-text-muted hover:text-primary">
+                                      <X className="w-3 h-3" /> Clear
+                                    </button>
+                                  )}
+                                  {hasAccordionSearch && (
+                                    <span className="text-[10px] text-text-muted">{visibleSubs.reduce((sum, section) => sum + section.items.length, 0) + visibleDirect.length} matching RM</span>
+                                  )}
+                                </div>
                                 {subs.length === 0 && direct.length === 0 && (
                                   <p className="text-xs text-text-muted text-center py-2">No BOM lines.</p>
                                 )}
+                                {hasAccordionSearch && visibleSubs.length === 0 && visibleDirect.length === 0 && (
+                                  <p className="text-xs text-text-muted text-center py-2">No matching raw materials in this BOM.</p>
+                                )}
 
-                                {subs.map((section) => (
+                                {visibleSubs.map((section) => (
                                   <div key={section.subAssemblyId} className="rounded-lg border border-border overflow-hidden bg-surface">
                                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-muted border-b border-border">
                                       <div className="flex items-center gap-2">
                                         <Layers className="w-3.5 h-3.5 text-primary" />
                                         <span className="text-xs font-semibold text-text-primary">{section.code}{section.name ? ` - ${section.name}` : ''}</span>
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{section.items.length} RM</span>
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">{hasAccordionSearch && section.totalItems !== section.items.length ? `${section.items.length} of ${section.totalItems} RM` : `${section.items.length} RM`}</span>
                                       </div>
                                       <div className="flex items-center gap-3 text-[10px] text-text-muted">
                                         <span>Qty / Product: <span className="font-semibold text-text-primary">{section.qtyPerProduct}</span></span>
@@ -919,12 +966,12 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                                   <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-muted border-b border-border">
                                     <div>
                                       <span className="text-xs font-semibold text-text-primary">Direct Raw Materials (Product Level)</span>
-                                      <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full bg-sidebar-hover text-text-muted text-[10px] font-medium">{direct.length} RM</span>
+                                      <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full bg-sidebar-hover text-text-muted text-[10px] font-medium">{hasAccordionSearch && direct.length !== visibleDirect.length ? `${visibleDirect.length} of ${direct.length} RM` : `${direct.length} RM`}</span>
                                     </div>
                                     <span className="text-[10px] text-text-muted">Add or edit these on the BOM</span>
                                   </div>
-                                  {direct.length === 0 ? (
-                                    <p className="text-xs text-text-muted px-3 py-3">No direct raw materials.</p>
+                                  {visibleDirect.length === 0 ? (
+                                    <p className="text-xs text-text-muted px-3 py-3">{hasAccordionSearch ? 'No matching direct raw materials.' : 'No direct raw materials.'}</p>
                                   ) : (
                                     <table className="w-full text-xs">
                                       <thead><tr className="border-b border-border">
@@ -936,7 +983,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                                         <th className="px-3 py-2 text-right font-medium text-text-muted"></th>
                                       </tr></thead>
                                       <tbody className="divide-y divide-border">
-                                        {direct.map((item) => (
+                                        {visibleDirect.map((item) => (
                                           <tr key={item.id} className="hover:bg-sidebar-hover/40">
                                             <td className="px-3 py-2 text-text-primary font-medium">{item.componentPartNo || '-'}<span className="block text-[10px] text-text-muted font-normal">{item.componentPartName || ''}</span></td>
                                             <td className="px-3 py-2 text-text-muted">{item.componentRevision || '-'}</td>

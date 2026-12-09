@@ -424,6 +424,14 @@ export interface Quotation {
   updatedAt: string
 }
 
+export interface CustomerOrderAttachment {
+  name: string
+  url: string
+  key?: string | null
+  mimetype?: string | null
+  size?: number | null
+}
+
 export interface CustomerOrderLine {
   id: string
   customerOrderId: string
@@ -437,6 +445,7 @@ export interface CustomerOrderLine {
   agreedDate: string | null
   deliveryDate: string | null
   requiredDate: string | null
+  attachments?: CustomerOrderAttachment[] | null
   createdAt: string
   updatedAt: string
 }
@@ -485,6 +494,7 @@ export interface SaveQuotationPayload {
 export interface CustomerOrderLineInput {
   productId?: string
   productNoName: string
+  revision?: string | null
   quantity?: number | null
   price?: number | null
   orderQuantity?: number | null
@@ -492,6 +502,7 @@ export interface CustomerOrderLineInput {
   agreedDate?: string | null
   deliveryDate?: string | null
   requiredDate?: string | null
+  attachments?: CustomerOrderAttachment[] | null
 }
 
 export interface SaveCustomerOrderPayload {

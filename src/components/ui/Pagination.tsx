@@ -9,10 +9,17 @@ interface PaginationProps {
   pageSize: number
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
+  pageSizeOptions?: number[]
+  alwaysShow?: boolean
 }
 
-export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChange }: PaginationProps) {
-  if (total <= pageSize) return null
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100]
+
+export function Pagination({
+  total, page, pageSize, onPageChange, onPageSizeChange,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS, alwaysShow = false,
+}: PaginationProps) {
+  if (total === 0 || (!alwaysShow && total <= pageSize)) return null
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const current = Math.min(page, pages)
   const start = (current - 1) * pageSize + 1
@@ -29,7 +36,7 @@ export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChan
         <Select
           value={String(pageSize)}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          options={[10, 25, 50, 100].map((n) => ({ value: String(n), label: String(n) }))}
+          options={pageSizeOptions.map((n) => ({ value: String(n), label: String(n) }))}
           className="w-20 h-8 text-xs"
         />
         <span>

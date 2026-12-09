@@ -17,6 +17,7 @@ interface EngineeringStore {
   fetchProducts: (params?: Record<string, string>) => Promise<void>
   fetchParts: (params?: Record<string, string>) => Promise<void>
   fetchBoms: (params?: Record<string, string>) => Promise<void>
+  fetchAllBoms: (params?: Record<string, string>) => Promise<void>
   fetchSubAssemblies: (params?: Record<string, string>) => Promise<void>
   fetchEcns: (params?: Record<string, string>) => Promise<void>
   fetchProcessDetails: (params?: Record<string, string>) => Promise<void>
@@ -89,6 +90,17 @@ export const useEngineeringStore = create<EngineeringStore>((set) => ({
   },
   fetchBoms: async (params) => {
     set({ boms: await api.withPickerFallback(api.getBoms(params), api.getBOMOptions as () => Promise<BOM[]>) })
+  },
+  fetchAllBoms: async (params) => {
+    const pageSize = 200
+    const all: BOM[] = []
+    for (let page = 1; ; page += 1) {
+      const res = await api.getBoms({ ...params, page: String(page), limit: String(pageSize) })
+      const rows = res.data || []
+      all.push(...rows)
+      if (rows.length < pageSize) break
+    }
+    set({ boms: all })
   },
   fetchSubAssemblies: async (params) => {
     const res = await api.getSubAssemblies(params)
