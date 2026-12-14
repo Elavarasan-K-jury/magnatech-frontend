@@ -20,6 +20,15 @@ import { inDateRange } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { toast } from '@/components/ui/Toast'
+
+function errorMessage(err: unknown, fallback: string) {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+    if (message) return message
+  }
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
 import type { Quotation, QuotationLineInput, QuotationLine } from '@/types'
 
 interface LineRow extends QuotationLineInput {
@@ -35,7 +44,7 @@ interface FormData {
 type Errors = Partial<Record<keyof FormData, string>>
 
 let lineKey = 0
-const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', revision: '', quantity: null, price: null, leadTime: '', orderReceived: false })
+const newLine = (): LineRow => ({ _key: ++lineKey, productNoName: '', unit: 'pcs', revision: '', quantity: null, price: null, leadTime: '', orderReceived: false })
 
 const emptyForm: FormData = {
   quotationReference: '', date: '', customerName: '', lines: [newLine()],
@@ -79,10 +88,11 @@ export default function QuotationPage() {
       setLine(key, {
         productId: product.id,
         productNoName: `${product.productNo} - ${product.name}`,
+        unit: product.unit || 'pcs',
         revision: product.revision || '',
       })
     } else {
-      setLine(key, { productId: '', productNoName: '', revision: '' })
+      setLine(key, { productId: '', productNoName: '', unit: 'pcs', revision: '' })
     }
   }
 
@@ -106,7 +116,7 @@ export default function QuotationPage() {
     setLine(key, { revision })
   }
 
-  const revisionsByProduct = useMemo(() => {
+  const revisionsByProduct = (() => {
     const map = new Map<string, { revision: string; status: string }[]>()
     products.forEach((p) => {
       if (!p.revision) return
@@ -115,7 +125,7 @@ export default function QuotationPage() {
       map.set(p.id, existing)
     })
     return map
-  }, [products])
+  })()
 
   const [showInactiveRevisionModal, setShowInactiveRevisionModal] = useState<{ productName: string; revision: string } | null>(null)
 
@@ -181,8 +191,8 @@ export default function QuotationPage() {
 
   function openEdit(item: Quotation) {
     const lines: LineRow[] = item.lines && item.lines.length
-      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, revision: l.revision || '', quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: (l as QuotationLine).leadTime || '', orderReceived: (l as QuotationLine).orderReceived || false }))
-      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', revision: item.revision || '', quantity: item.quantity, price: item.price != null ? Number(item.price) : null, leadTime: item.leadTime || '', orderReceived: item.orderReceived || false }]
+      ? item.lines.map((l) => ({ _key: ++lineKey, productId: l.productId || undefined, productNoName: l.productNoName, unit: l.unit || 'pcs', revision: l.revision || '', quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: (l as QuotationLine).leadTime || '', orderReceived: (l as QuotationLine).orderReceived || false }))
+      : [{ _key: ++lineKey, productNoName: item.partNumberName || '', unit: (item.lines?.[0]?.unit || 'pcs'), revision: item.revision || '', quantity: item.quantity, price: item.price != null ? Number(item.price) : null, leadTime: item.leadTime || '', orderReceived: item.orderReceived || false }]
     setForm({
       quotationReference: item.quotationReference, date: item.date || '',
       customerName: item.customerName, lines,
@@ -223,7 +233,7 @@ export default function QuotationPage() {
         date: form.date,
         customerName: form.customerName,
       },
-      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, revision: l.revision, quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: l.leadTime || undefined, orderReceived: l.orderReceived })),
+      lines: form.lines.map((l) => ({ productId: l.productId, productNoName: l.productNoName, unit: l.unit, revision: l.revision, quantity: l.quantity, price: l.price != null ? Number(l.price) : null, leadTime: l.leadTime || undefined, orderReceived: l.orderReceived })),
     }
     try {
       if (editId) {
@@ -232,9 +242,8 @@ export default function QuotationPage() {
         await addQuotation(payload)
       }
       setShowForm(false)
-    } catch (err: unknown) {
-      const msg = (err as any)?.response?.data?.message || (err as Error)?.message || 'Failed to save'
-      toast.error(msg)
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -301,7 +310,6 @@ export default function QuotationPage() {
                     const open = expandedKeys.has(group.ref)
                     const latest = group.items[0]
                     const allLines = group.items.flatMap((q) => (q.lines || []).map((l) => ({ ...l, _quotation: q })))
-                    const anyOrderReceived = allLines.some((l) => l.orderReceived)
                     return (
                       <Fragment key={group.ref}>
                         <tr className={`transition-colors cursor-pointer ${open ? 'bg-sidebar-hover' : 'hover:bg-sidebar-hover'}`} onClick={() => toggleGroup(group.ref)}>
@@ -343,9 +351,10 @@ export default function QuotationPage() {
                                   </tr></thead>
                                   <tbody className="divide-y divide-border">
                                     {allLines.map((line, i) => (
-                                      <tr key={`${(line as any)._quotation?.id}-${i}`} className="hover:bg-sidebar-hover transition-colors">
+                                      <tr key={`${line._quotation?.id}-${i}`} className="hover:bg-sidebar-hover transition-colors">
                                         <td className="px-3 py-2 text-text-primary font-medium">{line.productNoName}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.revision || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{line.unit || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.quantity ?? '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.price != null ? Number(line.price).toFixed(2) : '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.leadTime || '-'}</td>
@@ -434,6 +443,7 @@ export default function QuotationPage() {
                       value={line.revision || ''}
                       onChange={(e) => handleRevisionChange(line._key, e.target.value)}
                     />
+                    <Input id={`quoLineUnit-${line._key}`} label="Unit" value={line.unit || ''} readOnly />
                     <Input id={`quoLineQty-${line._key}`} label="Quantity" type="number" placeholder="e.g. 100" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLinePrice-${line._key}`} label="Price" type="number" step="0.01" placeholder="e.g. 250.00" value={line.price ?? ''} onChange={(e) => setLine(line._key, { price: e.target.value ? parseFloat(e.target.value) : null })} />
                     <Input id={`quoLineLead-${line._key}`} label="Lead Time" placeholder="e.g. 4 weeks" value={line.leadTime} onChange={(e) => setLine(line._key, { leadTime: e.target.value })} />

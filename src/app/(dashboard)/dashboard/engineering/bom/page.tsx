@@ -6,19 +6,19 @@ import { useState, useMemo, useEffect, useCallback, Fragment, useRef } from 'rea
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock, RotateCcw, Search } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Layers, RefreshCw, Lock, RotateCcw, Search, FileDown, Upload, AlertTriangle } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
-import { getCompany, getSubAssemblies } from '@/lib/api'
+import { getCompany, getSubAssemblies, getPartOptions } from '@/lib/api'
 import type { BOM, Company, SubAssembly, SubAssemblyMaterial } from '@/types'
 
 interface BomLine {
@@ -32,6 +32,8 @@ interface BomLine {
   unit: string
   make: string
   manufacturingNo: string
+  imported?: boolean
+  importMissing?: boolean
 }
 
 interface SubAssyLine {
@@ -109,20 +111,111 @@ const emptyForm = (): FormData => ({
   subAssemblies: [],
 })
 
-const units = [
-  { value: 'pcs', label: 'pcs' },
-  { value: 'kg', label: 'kg' },
-  { value: 'g', label: 'g' },
-  { value: 'mg', label: 'mg' },
-  { value: 'm', label: 'm' },
-  { value: 'mm', label: 'mm' },
-  { value: 'l', label: 'l' },
-  { value: 'ml', label: 'ml' },
-  { value: 'set', label: 'set' },
-]
+const BOM_RM_CSV_HEADERS = ['Part No', 'Quantity Required']
+
+const BOM_RM_CSV_SAMPLE = [
+  BOM_RM_CSV_HEADERS.join(','),
+  'RM-AL6061,4',
+  'RM-SS304,2',
+  'RM-BEARING-6204,8',
+].join('\n')
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cur = ''
+  let inQuotes = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cur += '"'; i++ } else { inQuotes = false }
+      } else cur += ch
+    } else if (ch === '"') inQuotes = true
+    else if (ch === ',') { row.push(cur); cur = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(cur); rows.push(row); row = []; cur = ''
+    } else cur += ch
+  }
+  if (cur.length || row.length) { row.push(cur); rows.push(row) }
+  return rows.filter((r) => r.some((c) => c.trim() !== ''))
+}
+
+const BOM_DRAFT_VERSION = 1
+const BOM_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+interface BomDraft {
+  version: number
+  savedAt: number
+  form: FormData
+}
+
+function createBomDraftKey(userId?: string | null, plantId?: string | null) {
+  return `bom:create-draft:v${BOM_DRAFT_VERSION}:${userId || 'anon'}:${plantId || 'none'}`
+}
+
+function hasDraftContent(form: FormData) {
+  return Boolean(
+    form.productPartId ||
+    form.productPartNo ||
+    form.revision ||
+    form.subAssemblies.length ||
+    form.lines.some((line) => line.componentPartId || line.componentPartNo || line.quantityRequired != null || line.unit)
+  )
+}
+
+function readBomDraft(key: string): FormData | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<BomDraft>
+    const age = parsed.savedAt ? Date.now() - parsed.savedAt : null
+    const form = parsed.form
+    const valid =
+      parsed.version === BOM_DRAFT_VERSION &&
+      age !== null &&
+      age <= BOM_DRAFT_MAX_AGE_MS &&
+      !!form &&
+      Array.isArray(form.lines) &&
+      Array.isArray(form.subAssemblies) &&
+      hasDraftContent(form)
+    if (!valid) {
+      window.localStorage.removeItem(key)
+      return null
+    }
+    return form
+  } catch {
+    window.localStorage.removeItem(key)
+    return null
+  }
+}
+
+function writeBomDraft(key: string, form: FormData) {
+  if (typeof window === 'undefined') return
+  try {
+    if (!hasDraftContent(form)) {
+      window.localStorage.removeItem(key)
+      return
+    }
+    const draft: BomDraft = { version: BOM_DRAFT_VERSION, savedAt: Date.now(), form }
+    window.localStorage.setItem(key, JSON.stringify(draft))
+  } catch {
+    return
+  }
+}
+
+function clearBomDraft(key: string) {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(key)
+}
 
 export default function BOMPage() {
   const can = useAuthStore((s) => s.can)
+  const userId = useAuthStore((s) => s.user?.id)
+  const activePlantId = useAuthStore((s) => s.activePlantId)
+  const draftKey = useMemo(() => createBomDraftKey(userId, activePlantId), [userId, activePlantId])
   const { getName } = useFeatureNames()
   const { products, parts, boms, addBOM, updateBOM, activateBOMRevision, deleteBOM, fetchProducts, fetchParts, fetchAllBoms } = useEngineeringStore()
   const [companyData, setCompanyData] = useState<Company | null>(null)
@@ -146,6 +239,11 @@ export default function BOMPage() {
   const [form, setForm] = useState<FormData>(emptyForm())
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [bomImport, setBomImport] = useState<{ fileName: string; rows: { partNo: string; quantity: number }[] } | null>(null)
+  const [bomImportError, setBomImportError] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [missingRmConfirm, setMissingRmConfirm] = useState<{ matched: number; missing: string[] } | null>(null)
+  const importFileRef = useRef<HTMLInputElement | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [productSubAssemblies, setProductSubAssemblies] = useState<SubAssembly[]>([])
@@ -239,7 +337,7 @@ export default function BOMPage() {
     })
   }
 
-  async function loadProductSubAssemblies(productId: string) {
+  const loadProductSubAssemblies = useCallback(async (productId: string) => {
     if (!productId) {
       setProductSubAssemblies([])
       setSubAssyProductId('')
@@ -264,7 +362,28 @@ export default function BOMPage() {
     } finally {
       if (reqId === subAssyReqRef.current) setLoadingSubAssys(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    const draft = readBomDraft(draftKey)
+    if (!draft) return
+    const timer = window.setTimeout(() => {
+      setForm(draft)
+      setErrors({})
+      setEditId(null)
+      setGroupEditIds([])
+      setSubAssyPick('')
+      setMode('create')
+      setShowForm(true)
+      if (draft.productPartId) void loadProductSubAssemblies(draft.productPartId)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [draftKey, loadProductSubAssemblies])
+
+  useEffect(() => {
+    if (!showForm || mode !== 'create' || editId) return
+    writeBomDraft(draftKey, form)
+  }, [draftKey, editId, form, mode, showForm])
 
   function enrichFormWithMasters(current: FormData, masters: SubAssembly[]): FormData {
     return {
@@ -380,8 +499,11 @@ export default function BOMPage() {
   }
 
   function openCreate() {
-    setForm(emptyForm())
+    const draft = readBomDraft(draftKey)
+    setForm(draft ?? emptyForm())
     setErrors({})
+    setBomImport(null)
+    setBomImportError('')
     setEditId(null)
     setGroupEditIds([])
     setProductSubAssemblies([])
@@ -389,6 +511,12 @@ export default function BOMPage() {
     setSubAssyPick('')
     setMode('create')
     setShowForm(true)
+    if (draft?.productPartId) void loadProductSubAssemblies(draft.productPartId)
+  }
+
+  function cancelForm() {
+    if (mode === 'create' && !editId) clearBomDraft(draftKey)
+    setShowForm(false)
   }
 
   function handleProductChange(id: string) {
@@ -423,6 +551,120 @@ export default function BOMPage() {
     setForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }))
   }
 
+  function downloadSampleCsv() {
+    const blob = new Blob([BOM_RM_CSV_SAMPLE], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'bom-raw-materials-sample.csv'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  async function handleCsvFile(file: File) {
+    setBomImportError('')
+    setBomImport(null)
+    try {
+      const text = await file.text()
+      const rows = parseCsv(text)
+      if (rows.length === 0) {
+        setBomImportError('CSV file is empty.')
+        return
+      }
+      const normalizeHeader = (value: string) => value.replace(/^\ufeff/, '').trim().toLowerCase().replace(/\s+/g, ' ')
+      const expected = BOM_RM_CSV_HEADERS.map(normalizeHeader)
+      const headers = rows[0].map(normalizeHeader)
+      const headersMatch = headers.length === expected.length && expected.every((header) => headers.includes(header))
+      if (!headersMatch) {
+        setBomImportError(`Column mismatch. Expected headers: ${BOM_RM_CSV_HEADERS.join(', ')}.`)
+        return
+      }
+      const partIndex = headers.indexOf(expected[0])
+      const qtyIndex = headers.indexOf(expected[1])
+      const seen = new Set<string>()
+      const parsed: { partNo: string; quantity: number }[] = []
+      for (let rowIndex = 1; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex]
+        const partNo = (row[partIndex] || '').trim()
+        const rawQty = (row[qtyIndex] || '').trim()
+        if (!partNo) {
+          setBomImportError(`Row ${rowIndex + 1}: Part No is required.`)
+          return
+        }
+        if (!rawQty) {
+          setBomImportError(`Row ${rowIndex + 1}: Quantity Required is required.`)
+          return
+        }
+        const quantity = Number(rawQty)
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          setBomImportError(`Row ${rowIndex + 1}: Quantity Required must be a number greater than 0.`)
+          return
+        }
+        const key = partNo.toUpperCase()
+        if (seen.has(key)) {
+          setBomImportError(`Row ${rowIndex + 1}: duplicate Part No "${partNo}" in the CSV.`)
+          return
+        }
+        seen.add(key)
+        parsed.push({ partNo, quantity: roundQty(quantity) })
+      }
+      if (parsed.length === 0) {
+        setBomImportError('No data rows found in the CSV.')
+        return
+      }
+      setBomImport({ fileName: file.name, rows: parsed })
+    } catch {
+      setBomImportError('Could not read the CSV file.')
+    }
+  }
+
+  async function proceedImport() {
+    if (!bomImport) return
+    setImporting(true)
+    try {
+      const master = await getPartOptions()
+      const byPartNo = new Map(master.map((part) => [String(part.partNo || '').trim().toUpperCase(), part]))
+      const importedLines: BomLine[] = bomImport.rows.map((row) => {
+        const part = byPartNo.get(row.partNo.trim().toUpperCase())
+        return {
+          key: genKey(),
+          componentPartId: part?.id || '',
+          componentPartNo: part?.partNo || row.partNo,
+          componentPartName: part?.name || '',
+          revision: part?.revision || '',
+          quantityRequired: row.quantity,
+          unit: part?.unit || '',
+          make: fmtList(part?.make),
+          manufacturingNo: fmtList(part?.manufacturingNo),
+          imported: true,
+          importMissing: !part,
+        }
+      })
+      const missingCount = importedLines.filter((line) => line.importMissing).length
+      setForm((prev) => {
+        const existing = prev.lines.filter((line) =>
+          line.componentPartId || line.componentPartNo || line.componentPartName || line.quantityRequired != null || line.unit
+        )
+        return { ...prev, lines: [...existing, ...importedLines] }
+      })
+      setErrors((prev) => {
+        if (!prev.lines) return prev
+        const next = { ...prev }
+        delete next.lines
+        return next
+      })
+      setBomImport(null)
+      if (importFileRef.current) importFileRef.current.value = ''
+      toast.success(`Imported ${importedLines.length} raw material${importedLines.length !== 1 ? 's' : ''}${missingCount > 0 ? ` — ${missingCount} not found` : ''}`)
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to import raw materials'))
+    } finally {
+      setImporting(false)
+    }
+  }
+
   function handlePartChange(key: string, id: string) {
     const p = parts.find((x) => x.id === id)
     setForm((prev) => ({
@@ -436,6 +678,8 @@ export default function BOMPage() {
               revision: p && p.revision ? p.revision : '',
               make: fmtList(p?.make),
               manufacturingNo: fmtList(p?.manufacturingNo),
+              unit: p?.unit || l.unit,
+              importMissing: false,
             }
           : l
       ),
@@ -537,7 +781,7 @@ export default function BOMPage() {
       line.componentPartId || line.componentPartNo || line.componentPartName || line.quantityRequired != null || line.unit
     )
     directRows.forEach((line, i) => {
-      if (!line.componentPartId) lineErrors.push(`Raw Material ${i + 1}: select a raw material`)
+      if (!line.componentPartId && !line.importMissing) lineErrors.push(`Raw Material ${i + 1}: select a raw material`)
       if (!(Number(line.quantityRequired) > 0)) lineErrors.push(`Raw Material ${i + 1}: quantity must be greater than 0`)
     })
     form.subAssemblies.forEach((section, i) => {
@@ -555,14 +799,57 @@ export default function BOMPage() {
     return e
   }
 
-  async function handleSave() {
+  async function handleSave(skipMissing = false) {
     const e = validate()
     setErrors(e)
     if (Object.keys(e).length > 0) return
+
+    let linesForSave = form.lines
+    const importedLines = linesForSave.filter((line) => line.imported)
+    if (importedLines.length > 0 && !skipMissing) {
+      try {
+        const master = await getPartOptions()
+        const byPartNo = new Map(master.map((part) => [String(part.partNo || '').trim().toUpperCase(), part]))
+        linesForSave = linesForSave.map((line) => {
+          if (!line.imported) return line
+          const part = byPartNo.get(String(line.componentPartNo || '').trim().toUpperCase())
+          if (!part) return { ...line, componentPartId: '', importMissing: true }
+          return {
+            ...line,
+            componentPartId: part.id,
+            componentPartNo: part.partNo,
+            componentPartName: part.name,
+            revision: part.revision || '',
+            unit: part.unit || '',
+            make: fmtList(part.make),
+            manufacturingNo: fmtList(part.manufacturingNo),
+            importMissing: false,
+          }
+        })
+        setForm((prev) => ({ ...prev, lines: linesForSave }))
+        const missingLines = linesForSave.filter((line) => line.imported && (!line.componentPartId || line.importMissing))
+        if (missingLines.length > 0) {
+          const matchedCount = linesForSave.filter((line) => line.imported && line.componentPartId && !line.importMissing).length
+          if (matchedCount === 0) {
+            setErrors({ lines: 'None of the imported raw materials match the RM master. Correct the CSV or select valid RMs.' })
+            return
+          }
+          setMissingRmConfirm({
+            matched: matchedCount,
+            missing: [...new Set(missingLines.map((line) => line.componentPartNo || 'Unknown'))],
+          })
+          return
+        }
+      } catch (err: unknown) {
+        toast.error(errorMessage(err, 'Failed to validate imported raw materials'))
+        return
+      }
+    }
+
     setSaving(true)
     try {
       const presentIds: string[] = []
-      const directRows = form.lines.filter((line) => line.componentPartId && line.quantityRequired != null)
+      const directRows = linesForSave.filter((line) => line.componentPartId && line.quantityRequired != null && !(skipMissing && line.importMissing))
 
       for (const [index, line] of directRows.entries()) {
         const payload = {
@@ -625,6 +912,8 @@ export default function BOMPage() {
       }
       await fetchAllBoms({ includeInactive: 'true' })
       toast.success(editId ? 'BOM updated' : 'BOM created')
+      if (!editId) clearBomDraft(draftKey)
+      setMissingRmConfirm(null)
       setShowForm(false)
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Failed to save BOM'))
@@ -702,52 +991,93 @@ export default function BOMPage() {
     return { subs: visibleSubs, direct: direct.filter(matchesLine), hasFilter: true }
   }
 
-  function handlePrint() {
+  function buildBomPrint(targetGroups: { key: string; items: BOM[] }[], scope: 'all' | 'single') {
     const c = companyData
     const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
     const logoTag = c?.logoUrl ? `<img src="${resolveFileUrl(c.logoUrl)}" alt="Logo" style="height:48px;object-fit:contain;margin-right:12px" />` : ''
+    const totalLines = targetGroups.reduce((sum, group) => sum + group.items.length, 0)
+    const firstInfo = targetGroups[0]?.items[0] ? productInfo(targetGroups[0].items[0]) : null
+    const firstRevision = targetGroups[0]?.items[0]?.revision
+    const singleTitle = firstInfo ? `Bill of Materials — ${firstInfo.productNo}` : 'Bill of Materials'
+    const singleMeta = firstInfo ? `${firstInfo.internalPn !== '-' ? `${firstInfo.internalPn} · ` : ''}${firstInfo.name}${firstRevision ? ` · Rev ${firstRevision}` : ''}` : ''
 
-    const bodyRows = groups.map((group) => {
+    const body = targetGroups.map((group, groupIndex) => {
       const { subs, direct } = groupSections(group.items)
-      const first = group.items[0]
-      const info = productInfo(first)
-      const productRow = `
-        <tr class="product-row">
-          <td colspan="8">${info.productNo} &nbsp;·&nbsp; ${info.internalPn} &nbsp;·&nbsp; ${info.name}${first.revision ? ` &nbsp;·&nbsp; Rev ${first.revision}` : ''}</td>
-        </tr>`
-      const subRows = subs.map((section) => section.items.map((item) => {
-        const qtyPerProduct = section.qtyPerProduct
-        const total = Number(item.quantityRequired) || 0
-        const unitQty = qtyPerProduct > 0 ? total / qtyPerProduct : total
+      const info = productInfo(group.items[0])
+      const revision = group.items[0]?.revision
+      const productBlock = `
+        <div class="product-header">
+          <div>
+            ${scope === 'all' ? `<span class="bom-serial">BOM ${groupIndex + 1}</span>` : ''}
+            <span class="product-no">${info.productNo}</span>
+            ${info.internalPn !== '-' ? `<span class="product-meta"> · ${info.internalPn}</span>` : ''}
+            <span class="product-meta"> · ${info.name}</span>
+            ${revision ? `<span class="product-meta"> · Rev ${revision}</span>` : ''}
+          </div>
+          <div class="product-meta">${group.items.length} BOM line${group.items.length !== 1 ? 's' : ''}</div>
+        </div>`
+
+      const subBlocks = subs.map((section) => {
+        const rows = section.items.map((item, index) => {
+          const qtyPerProduct = section.qtyPerProduct
+          const total = Number(item.quantityRequired) || 0
+          const unitQty = qtyPerProduct > 0 ? total / qtyPerProduct : total
+          return `
+            <tr>
+              <td class="center">${index + 1}</td>
+              <td><span class="part-no">${item.componentPartNo || '-'}</span>${item.componentPartName ? `<span class="part-name">${item.componentPartName}</span>` : ''}</td>
+              <td>${item.componentRevision || '-'}</td>
+              <td class="right">${roundQty(unitQty)}</td>
+              <td class="right">${roundQty(total)}</td>
+              <td>${item.unit || '-'}</td>
+            </tr>`
+        }).join('')
         return `
-          <tr>
-            <td class="indent">${section.code}${section.name ? ` - ${section.name}` : ''}</td>
-            <td>${item.componentPartNo || '-'}</td>
-            <td>${item.componentPartName || ''}</td>
-            <td>${item.componentRevision || '-'}</td>
-            <td class="right">${roundQty(unitQty)}</td>
-            <td class="right">${roundQty(total)}</td>
-            <td>${item.unit || '-'}</td>
-            <td>${fmtDate(item.createdAt)}</td>
-          </tr>`
-      }).join('')).join('')
-      const directRows = direct.map((item) => `
-          <tr>
-            <td class="indent direct">Direct (Product Level)</td>
-            <td>${item.componentPartNo || '-'}</td>
-            <td>${item.componentPartName || ''}</td>
-            <td>${item.componentRevision || '-'}</td>
-            <td class="right">-</td>
-            <td class="right">${item.quantityRequired === null || item.quantityRequired === undefined ? '-' : roundQty(Number(item.quantityRequired))}</td>
-            <td>${item.unit || '-'}</td>
-            <td>${fmtDate(item.createdAt)}</td>
-          </tr>`).join('')
-      return productRow + subRows + directRows
+          <div class="section">
+            <div class="section-title">
+              <span>Sub Assembly: ${section.code}${section.name ? ` - ${section.name}` : ''}</span>
+              <span>Qty / Product: ${section.qtyPerProduct} · ${section.items.length} RM</span>
+            </div>
+            <table>
+              <thead><tr>
+                <th style="width:40px">S.No</th><th>Raw Material</th><th>Material Revision</th>
+                <th style="text-align:right">Qty / Sub Assy</th><th style="text-align:right">Qty / Product</th><th>Unit</th>
+              </tr></thead>
+              <tbody>${rows || '<tr><td colspan="6" class="empty">No raw materials.</td></tr>'}</tbody>
+            </table>
+          </div>`
+      }).join('')
+
+      const directRows = direct.map((item, index) => `
+        <tr>
+          <td class="center">${index + 1}</td>
+          <td><span class="part-no">${item.componentPartNo || '-'}</span>${item.componentPartName ? `<span class="part-name">${item.componentPartName}</span>` : ''}</td>
+          <td>${item.componentRevision || '-'}</td>
+          <td class="right">${toQty(item.quantityRequired) ?? '-'}</td>
+          <td>${item.unit || '-'}</td>
+          <td>${fmtDate(item.createdAt)}</td>
+        </tr>`).join('')
+      const directBlock = `
+        <div class="section direct-section">
+          <div class="section-title">
+            <span>Direct Raw Materials (Product Level)</span>
+            <span>${direct.length} RM</span>
+          </div>
+          <table>
+            <thead><tr>
+              <th style="width:40px">S.No</th><th>Raw Material</th><th>Material Revision</th>
+              <th style="text-align:right">Qty / Product</th><th>Unit</th><th>Created On</th>
+            </tr></thead>
+            <tbody>${directRows || '<tr><td colspan="6" class="empty">No direct raw materials.</td></tr>'}</tbody>
+          </table>
+        </div>`
+
+      return `<div class="product-block">${productBlock}${subBlocks}${directBlock}</div>`
     }).join('')
 
     const printHtml = `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<title>Bill of Materials Report</title>
+<title>${scope === 'single' ? singleTitle : 'Bill of Materials Report'}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; color: #1a1a2e; background: #fff; padding: 24px; }
@@ -758,14 +1088,23 @@ export default function BOMPage() {
   .report-title { text-align: right; }
   .report-title h1 { font-size: 16px; font-weight: 700; color: #0f172a; }
   .report-title p { font-size: 10px; color: #64748b; margin-top: 2px; }
+  .product-block { margin-bottom: 24px; page-break-inside: avoid; }
+  .product-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; margin-bottom: 10px; background: #0f172a; color: #fff; border-radius: 4px; }
+  .product-no { font-size: 12px; font-weight: 700; }
+  .bom-serial { display: inline-block; margin-right: 8px; padding: 1px 7px; border: 1px solid #b8860b; border-radius: 10px; font-size: 9px; font-weight: 700; color: #eab308; }
+  .product-meta { font-size: 10px; color: #cbd5e1; }
+  .section { border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; margin-bottom: 10px; page-break-inside: avoid; }
+  .section-title { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; background: #eef2f7; font-size: 10px; font-weight: 700; color: #0f172a; border-bottom: 1px solid #e2e8f0; }
+  .direct-section .section-title { background: #f8fafc; color: #475569; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; }
-  th { background: #0f172a; color: #fff; padding: 6px 10px; text-align: left; font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
-  td { padding: 5px 10px; font-size: 10px; border-bottom: 1px solid #e2e8f0; }
-  tr:nth-child(even) { background: #f8fafc; }
-  .product-row td { background: #eef2f7; font-weight: 700; font-size: 11px; color: #0f172a; padding-top: 8px; }
+  th { background: #334155; color: #fff; padding: 5px 10px; text-align: left; font-weight: 600; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px; }
+  td { padding: 5px 10px; font-size: 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  .part-no { font-weight: 600; color: #0f172a; }
+  .part-name { display: block; font-size: 9px; color: #64748b; margin-top: 1px; }
   .right { text-align: right; }
-  .indent { padding-left: 18px; }
-  .direct { color: #64748b; }
+  .center { text-align: center; color: #64748b; }
+  .empty { text-align: center; color: #94a3b8; padding: 10px; }
   .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; }
   @media print { body { padding: 0; } .no-print { display: none !important; } }
 </style>
@@ -785,25 +1124,29 @@ export default function BOMPage() {
       </div>
     </div>
     <div class="report-title">
-      <h1>Bill of Materials Report</h1>
+      <h1>${scope === 'single' ? singleTitle : 'Bill of Materials Report'}</h1>
+      ${scope === 'single' ? `<p>${singleMeta}</p>` : ''}
       <p>Generated: ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-      <p>Total: ${filtered.length} BOM line${filtered.length !== 1 ? 's' : ''} across ${groups.length} product${groups.length !== 1 ? 's' : ''}</p>
+      <p>Total: ${totalLines} BOM line${totalLines !== 1 ? 's' : ''} across ${targetGroups.length} product${targetGroups.length !== 1 ? 's' : ''}</p>
     </div>
   </div>
-  <table>
-    <thead><tr>
-      <th>Sub Assembly</th><th>Component Part No</th><th>Component Name</th><th>Component Rev</th><th style="text-align:right">Qty / Sub Assy</th><th style="text-align:right">Qty / Product</th><th>Unit</th><th>Created</th>
-    </tr></thead>
-    <tbody>${bodyRows}</tbody>
-  </table>
+  ${body}
   <div class="footer">
-    <span>Bill of Materials Report — ${c?.name || 'ERP'}</span>
+    <span>${scope === 'single' ? singleTitle : 'Bill of Materials Report'} — ${c?.name || 'ERP'}</span>
     <span>Sub Assembly RMs are managed in Engineering → Sub Assy</span>
   </div>
 ${docNoFooterHtml('engineering.bom')}</body></html>`
 
     const w = window.open('', '_blank')
     if (w) { w.document.write(printHtml); w.document.close() }
+  }
+
+  function handlePrint() {
+    buildBomPrint(groups, 'all')
+  }
+
+  function handlePrintGroup(group: { key: string; items: BOM[] }) {
+    buildBomPrint([group], 'single')
   }
 
   return (
@@ -882,6 +1225,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <button onClick={(e) => { e.stopPropagation(); openGroup(group.items, 'view') }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="View BOM"><Eye className="w-3.5 h-3.5" /></button>
+                              <button onClick={(e) => { e.stopPropagation(); handlePrintGroup(group) }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Export this BOM"><Printer className="w-3.5 h-3.5" /></button>
                               {can('ENGINEERING_BOM_EDIT') && (
                                 <button onClick={(e) => { e.stopPropagation(); openGroup(group.items, 'edit') }} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Edit entire BOM structure"><Pencil className="w-3.5 h-3.5" /></button>
                               )}
@@ -1022,9 +1366,12 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
         title={editId ? (mode === 'view' ? 'View BOM' : 'Edit BOM') : 'Add BOM'}
         width="xl"
         footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            {mode !== 'view' && <Button onClick={handleSave} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
+          <div className="flex items-center justify-end gap-3">
+            {mode === 'create' && !editId && hasDraftContent(form) && (
+              <span className="mr-auto text-[10px] text-text-muted">Draft saved automatically</span>
+            )}
+            <Button variant="secondary" onClick={cancelForm}>Cancel</Button>
+            {mode !== 'view' && <Button onClick={() => handleSave()} loading={saving}>{editId ? 'Update' : 'Create'}</Button>}
           </div>
         }
       >
@@ -1042,6 +1389,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                   onChange={handleProductChange}
                   error={errors.productPartId}
                   maxResults={20}
+                  openOnFocus={false}
                 />
               </div>
               <Input id="bomRevision" label="Revision" placeholder="Auto-fetched from product" value={form.revision} disabled />
@@ -1069,6 +1417,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                     options={availableSubAssyOpts}
                     value={subAssyPick}
                     onChange={addSubAssy}
+                    openOnFocus={false}
                     placeholder={
                       loadingSubAssys
                         ? 'Loading Sub Assemblies...'
@@ -1154,15 +1503,47 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h3 className="text-xs font-semibold text-text-primary">Direct Raw Materials (Product Level)</h3>
                 <p className="text-[11px] text-text-muted mt-0.5">Only product-level raw materials belong here. Sub Assy raw materials are added through the Sub Assy section.</p>
               </div>
               {mode !== 'view' && (
-                <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Raw Material</Button>
+                <div className="flex items-center gap-2">
+                  {mode === 'create' && !editId && (
+                    <>
+                      <Button variant="secondary" size="sm" onClick={downloadSampleCsv}><FileDown className="w-3.5 h-3.5 mr-1" />Sample CSV</Button>
+                      <Button variant="secondary" size="sm" onClick={() => importFileRef.current?.click()} disabled={importing || !form.productPartId}><Upload className="w-3.5 h-3.5 mr-1" />Import CSV</Button>
+                      <input
+                        ref={importFileRef}
+                        type="file"
+                        accept=".csv,text/csv"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0]
+                          if (file) void handleCsvFile(file)
+                          event.currentTarget.value = ''
+                        }}
+                      />
+                    </>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={addLine}><Plus className="w-3.5 h-3.5 mr-1" />Add Raw Material</Button>
+                </div>
               )}
             </div>
+            {bomImportError && <p className="text-xs text-error mb-2">{bomImportError}</p>}
+            {bomImport && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                <div>
+                  <p className="text-xs font-medium text-text-primary">{bomImport.fileName}</p>
+                  <p className="text-[11px] text-text-muted">{bomImport.rows.length} row{bomImport.rows.length !== 1 ? 's' : ''} ready to import: {bomImport.rows.slice(0, 3).map((row) => `${row.partNo} (${row.quantity})`).join(', ')}{bomImport.rows.length > 3 ? `, +${bomImport.rows.length - 3} more` : ''}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => setBomImport(null)}>Cancel</Button>
+                  <Button size="sm" onClick={proceedImport} loading={importing}>Proceed to Import</Button>
+                </div>
+              </div>
+            )}
             {errors.lines && <p className="text-sm text-error mb-2">{errors.lines}</p>}
             {form.lines.length === 0 ? (
               <p className="text-xs text-text-muted py-4 text-center border border-dashed border-border rounded-lg bg-surface-muted">
@@ -1177,6 +1558,12 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                     )}
                     <div className="text-xs text-text-muted mb-2 font-medium">Direct Raw Material #{idx + 1}</div>
                     <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                      {line.importMissing && (
+                        <div className="col-span-2 flex items-start gap-2 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-[11px] text-error">
+                          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                          <span>Imported RM “{line.componentPartNo}” was not found in the RM master. Select a valid RM or it will be skipped after confirmation.</span>
+                        </div>
+                      )}
                       <div className="col-span-2">
                         <SearchableSelect
                           id={`line-part-${line.key}`}
@@ -1186,6 +1573,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                           value={line.componentPartId}
                           onChange={(v) => handlePartChange(line.key, v)}
                           maxResults={20}
+                          openOnFocus={false}
                         />
                       </div>
                       <Input id={`line-desc-${line.key}`} label="Description" placeholder="Auto-fetched from raw material" value={line.componentPartName} disabled />
@@ -1193,7 +1581,7 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
                       <Input id={`line-make-${line.key}`} label="Make" placeholder="Auto-fetched from raw material" value={line.make} disabled />
                       <Input id={`line-mfgno-${line.key}`} label="Manufacturing No" placeholder="Auto-fetched from raw material" value={line.manufacturingNo} disabled />
                       <Input id={`line-qty-${line.key}`} label="Quantity for Assembly *" type="number" placeholder="e.g. 4" value={line.quantityRequired ?? ''} onChange={(e) => updateLine(line.key, 'quantityRequired', e.target.value ? parseFloat(e.target.value) : null)} />
-                      <Select id={`line-unit-${line.key}`} label="Unit" options={units} placeholder="Select unit..." value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
+                      <UnitSelect id={`line-unit-${line.key}`} label="Unit" value={line.unit} onChange={(value) => updateLine(line.key, 'unit', value)} disabled />
                     </div>
                   </div>
                 ))}
@@ -1202,6 +1590,37 @@ ${docNoFooterHtml('engineering.bom')}</body></html>`
           </div>
         </div>
       </SlidePanel>
+
+      <Modal
+        open={!!missingRmConfirm}
+        onClose={() => setMissingRmConfirm(null)}
+        title="Some imported RMs were not found"
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setMissingRmConfirm(null)}>Cancel</Button>
+            <Button onClick={() => { setMissingRmConfirm(null); void handleSave(true) }} loading={saving}>
+              Proceed with {missingRmConfirm?.matched ?? 0}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-text-primary">
+          {missingRmConfirm?.matched ?? 0} imported RM{(missingRmConfirm?.matched ?? 0) !== 1 ? 's' : ''} matched the RM master, and{' '}
+          {missingRmConfirm?.missing.length ?? 0} could not be found.
+        </p>
+        {missingRmConfirm && missingRmConfirm.missing.length > 0 && (
+          <div className="mt-3 rounded-lg border border-error/30 bg-error/5 px-3 py-2">
+            <p className="text-[11px] font-medium text-error mb-1">Not found in RM master:</p>
+            <p className="text-[11px] text-text-muted break-words">
+              {missingRmConfirm.missing.slice(0, 10).join(', ')}
+              {missingRmConfirm.missing.length > 10 ? ` and ${missingRmConfirm.missing.length - 10} more` : ''}
+            </p>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-text-muted">
+          Proceeding will create the BOM using only the matched RM rows. Unmatched rows will be skipped.
+        </p>
+      </Modal>
 
       <Modal open={!!deleteId} onClose={() => setDeleteId(null)} title="Delete BOM Entry" footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setDeleteId(null)}>Cancel</Button><Button variant="danger" onClick={handleDelete}>Delete</Button></div>}>
         <p className="text-xs text-text-muted">Are you sure you want to delete this direct raw material BOM line? This action cannot be undone.</p>

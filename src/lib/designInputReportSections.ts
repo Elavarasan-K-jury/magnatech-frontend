@@ -63,7 +63,7 @@ export const DESIGN_INPUT_SECTIONS: DesignInputSectionConfig[] = [
       { key: 'freq', label: 'Freq', placeholder: '10 kHz' },
       { key: 'unit', label: 'Unit', placeholder: 'µH' },
       { key: 'testCondition', label: 'Test Condition', placeholder: 'All others open' },
-      { key: 'resultStatus', label: 'Result / Status', placeholder: '660.54 µH PASS' },
+      { key: 'remarks', label: 'Remarks', placeholder: '660.54 µH PASS' },
     ],
   },
   {
@@ -94,7 +94,6 @@ export function emptySectionRow(config: DesignInputSectionConfig): DesignInputRo
   }
   return row
 }
-
 export function emptySectionRows(): DesignInputSectionRows {
   return DESIGN_INPUT_SECTIONS.reduce((acc, config) => {
     acc[config.key] = [emptySectionRow(config)]

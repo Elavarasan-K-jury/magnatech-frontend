@@ -26,7 +26,7 @@ import type { BOM, MaterialRequirement, RouteCardLine, WorkOrder } from '@/types
 
 interface FormData {
   customerOrderId: string; customerOrderNumber: string; productId: string; date: string; workOrderBatchNumber: string
-  workOrderDate: string; partNumberName: string; revision: string; quantity: number | null; deliveryDate: string
+  workOrderDate: string; partNumberName: string; unit: string; revision: string; quantity: number | null; deliveryDate: string
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
@@ -48,7 +48,7 @@ const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toS
 
 const emptyForm: FormData = {
   customerOrderId: '', customerOrderNumber: '', productId: '', date: '', workOrderBatchNumber: '',
-  workOrderDate: '', partNumberName: '', revision: '', quantity: null, deliveryDate: '',
+  workOrderDate: '', partNumberName: '', unit: 'pcs', revision: '', quantity: null, deliveryDate: '',
 }
 
 function todayStr() {
@@ -263,6 +263,7 @@ export default function WorkOrderPage() {
       const firstLine = co.lines?.[0]
       setVal('productId', firstLine?.productId || co.productId || '')
       setVal('partNumberName', firstLine?.productNoName || co.partNumberName || '')
+      setVal('unit', firstLine?.unit || 'pcs')
       setVal('revision', co.revision ?? '')
       setVal('deliveryDate', co.deliveryDate || '')
     }
@@ -273,6 +274,7 @@ export default function WorkOrderPage() {
     const line = selectedCo?.lines?.find((l) => l.productNoName === value)
     if (line) {
       setVal('productId', line.productId || '')
+      setVal('unit', line.unit || 'pcs')
     }
   }
 
@@ -355,7 +357,7 @@ export default function WorkOrderPage() {
       customerOrderId: item.customerOrderId, customerOrderNumber: item.customerOrderNumber || '',
       productId: item.productId || '',
       date: item.date || '', workOrderBatchNumber: item.workOrderBatchNumber,
-      workOrderDate: item.workOrderDate || '', partNumberName: item.partNumberName || '',
+      workOrderDate: item.workOrderDate || '', partNumberName: item.partNumberName || '', unit: item.unit || 'pcs',
       revision: item.revision || '', quantity: item.quantity, deliveryDate: item.deliveryDate || '',
     })
     setErrors({})
@@ -371,7 +373,7 @@ function openView(item: WorkOrder) {
       customerOrderId: item.customerOrderId, customerOrderNumber: item.customerOrderNumber || '',
       productId: item.productId || '',
       date: item.date || '', workOrderBatchNumber: item.workOrderBatchNumber,
-      workOrderDate: item.workOrderDate || '', partNumberName: item.partNumberName || '',
+      workOrderDate: item.workOrderDate || '', partNumberName: item.partNumberName || '', unit: item.unit || 'pcs',
       revision: item.revision || '', quantity: item.quantity, deliveryDate: item.deliveryDate || '',
     })
     setErrors({})
@@ -483,6 +485,7 @@ function openView(item: WorkOrder) {
             productId,
             productNo: productNo || null,
             productName: productName || null,
+            unit: createdWo.unit || setupProduct?.unit || 'pcs',
             batchNumber: row.batchNumber.trim(),
             seriesPrefix: row.seriesPrefix.trim() || null,
             seriesStart: row.seriesStart.trim() || null,
@@ -505,6 +508,7 @@ function openView(item: WorkOrder) {
               productId: productId || null,
               workOrderBatchNumber: createdWo.workOrderBatchNumber || null,
               partNumberName: createdWo.partNumberName || null,
+              unit: createdWo.unit || setupProduct?.unit || 'pcs',
               revision: createdWo.revision || null,
               dateCreated: createdWo.workOrderDate || todayStr(),
               totalOperations: setupRouteLines.length,
@@ -622,6 +626,7 @@ function openView(item: WorkOrder) {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">WO Date</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Product Number/Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Quantity</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Delivery Date</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
@@ -642,6 +647,7 @@ function openView(item: WorkOrder) {
                       <td className="px-3 py-2 text-text-muted">{item.workOrderDate || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.partNumberName || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quantity != null ? item.quantity : '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{item.deliveryDate || '-'}</td>
                       <td className="px-3 py-2 text-right">
@@ -719,6 +725,7 @@ function openView(item: WorkOrder) {
             <Select id="woPart" label="Product Number / Name (from Customer Order)" options={productOpts} placeholder={selectedCo ? 'Select product...' : 'Select a customer order first...'} value={form.partNumberName || ''} onChange={(e) => handleProductChange(e.target.value)} />
           </div>
           <Input id="woRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => handleRevisionChange(e.target.value)} error={errors.revision} />
+          <Input id="woUnit" label="Unit" value={form.unit} readOnly />
           <Input id="woQty" label="Quantity" type="number" placeholder={maxQuantity != null ? `Max ${maxQuantity}` : 'e.g. 100'} value={form.quantity ?? ''} onChange={(e) => setVal('quantity', e.target.value ? parseFloat(e.target.value) : null)} error={errors.quantity} />
           <Input id="woDeliveryDate" label="Delivery Date" type="date" value={form.deliveryDate} onChange={(e) => setVal('deliveryDate', e.target.value)} />
         </div>

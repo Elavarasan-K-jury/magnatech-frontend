@@ -24,6 +24,7 @@ interface ReturnRow {
   key: string
   partNumber: string
   description: string
+  unit?: string | null
   quantityIssued: number | null
   noteQty: number
   returnedQty: string
@@ -41,6 +42,7 @@ interface PreviewRecord {
   rows: {
     partNumber: string
     description: string | null
+    unit?: string | null
     quantityIssued: number | null
     quantityReturned: number
   }[]
@@ -58,6 +60,11 @@ const emptyForm: FormData = {
 }
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
 
 export default function MaterialReturnedPage() {
   const can = useAuthStore((s) => s.can)
@@ -170,6 +177,7 @@ export default function MaterialReturnedPage() {
       key: genKey(),
       partNumber: item.partNumber,
       description: item.description || '',
+      unit: item.unit || null,
       quantityIssued: item.quantityIssued != null ? Number(item.quantityIssued) : null,
       noteQty: 0,
       returnedQty: String(item.quantityReturned),
@@ -194,6 +202,7 @@ export default function MaterialReturnedPage() {
       key: genKey(),
       partNumber: item.partNumber,
       description: item.description || '',
+      unit: item.unit || null,
       quantityIssued: item.quantityIssued != null ? Number(item.quantityIssued) : null,
       noteQty: 0,
       returnedQty: String(item.quantityReturned),
@@ -236,7 +245,7 @@ export default function MaterialReturnedPage() {
         returnNoteNo: form.returnNoteNo || null,
         issueNo: null, msIssueId: null,
         mrNumber: form.mrNumber || null,
-        partNumber: row.partNumber, description: row.description || null,
+        partNumber: row.partNumber, description: row.description || null, unit: row.unit || null,
         quantityIssued: row.quantityIssued, quantityReturned: Number(row.returnedQty),
         reason: form.reason || null, remarks: form.remarks || null,
         make: row.make || null, manufacturer: row.manufacturer || null,
@@ -246,8 +255,8 @@ export default function MaterialReturnedPage() {
       fetchStockRegister()
       toast.success('Material return updated')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save material return')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to save material return'))
     } finally {
       setSaving(false)
     }
@@ -258,7 +267,7 @@ export default function MaterialReturnedPage() {
       returnNo: form.returnNo, returnNoteNo: form.returnNoteNo, date: form.date || '', issueNo: '',
       mrNumber: form.mrNumber, reason: form.reason,
       rows: rows.map((r) => ({
-        partNumber: r.partNumber, description: r.description,
+        partNumber: r.partNumber, description: r.description, unit: r.unit || null,
         quantityIssued: r.quantityIssued, quantityReturned: Number(r.returnedQty),
       })),
     }
@@ -282,9 +291,9 @@ export default function MaterialReturnedPage() {
       setShowForm(false)
       if (w) writePrintDoc(w, formPreviewRecord())
       else handlePrint(formPreviewRecord())
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (w) w.close()
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to submit material return')
+      toast.error(errorMessage(err, 'Failed to submit material return'))
     } finally {
       setSaving(false)
     }
@@ -294,6 +303,7 @@ export default function MaterialReturnedPage() {
     const lineRows = r.rows.map((row) => `<tr>
         <td>${row.partNumber}</td>
         <td>${row.description || '-'}</td>
+        <td>${row.unit || '-'}</td>
         <td style="text-align:right">${row.quantityIssued != null ? fmtQty(row.quantityIssued) : '-'}</td>
         <td style="text-align:right">${fmtQty(row.quantityReturned)}</td>
       </tr>`).join('')
@@ -331,6 +341,7 @@ export default function MaterialReturnedPage() {
       <tr>
         <th>Part Number</th>
         <th>Description</th>
+        <th>Unit</th>
         <th style="text-align:right">Issued Qty</th>
         <th style="text-align:right">Returned Qty</th>
       </tr>
@@ -358,8 +369,8 @@ ${docNoFooterHtml('material.material_returned')}</body>
       fetchMaterialReturnedNotes()
       fetchStockRegister()
       toast.success('Material return deleted')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete material return')
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to delete material return'))
     }
   }
 
@@ -448,6 +459,7 @@ ${docNoFooterHtml('material.material_returned')}</body>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Returned Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Balance Stock</th>
@@ -459,6 +471,7 @@ ${docNoFooterHtml('material.material_returned')}</body>
                                       <td className="px-3 py-2 text-text-muted">{r.description || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{r.make || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{r.manufacturer || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{r.unit || '-'}</td>
                                       <td className="px-3 py-2 text-right text-text-muted">{r.quantityIssued != null ? fmtQty(r.quantityIssued) : '-'}</td>
                                       <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(r.quantityReturned)}</td>
                                       <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(`${r.partNumber}|${r.make || ''}|${r.manufacturer || ''}`) ?? '-'}</td>
@@ -529,6 +542,7 @@ ${docNoFooterHtml('material.material_returned')}</body>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Issued Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Note Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Returning Qty</th>
@@ -558,6 +572,7 @@ ${docNoFooterHtml('material.material_returned')}</body>
                             </select>
                           ) : <span className="text-text-muted">-</span>}
                         </td>
+                        <td className="px-3 py-2 text-text-muted">{r.unit || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{r.quantityIssued != null ? fmtQty(r.quantityIssued) : '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{fmtQty(r.noteQty)}</td>
                         <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(Number(r.returnedQty))}</td>

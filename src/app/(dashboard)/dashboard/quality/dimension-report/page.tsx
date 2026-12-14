@@ -22,7 +22,7 @@ type PlanRef = QualityPlan | null
 
 interface ReportRow {
   key: string
-  type: 'In-process' | 'Final'
+  type: 'Incoming' | 'In-process' | 'Final'
   inspectionNo: string
   date: string | null
   productNo: string
@@ -40,16 +40,27 @@ interface ReportRow {
 }
 
 interface ViewTarget {
-  type: 'In-process' | 'Final'
+  type: 'Incoming' | 'In-process' | 'Final'
   insp: any
   plan: PlanRef
 }
 
 const typeOpts = [
   { value: '', label: 'All Types' },
+  { value: 'Incoming', label: 'Incoming' },
   { value: 'In-process', label: 'In-process' },
   { value: 'Final', label: 'Final' },
 ]
+
+function typeBadgeClass(type: 'Incoming' | 'In-process' | 'Final') {
+  if (type === 'Incoming') return 'bg-warning/10 text-warning'
+  if (type === 'In-process') return 'bg-primary/10 text-primary'
+  return 'bg-violet-500/10 text-violet-500'
+}
+
+function checkedQty(insp: { quantityChecked?: number | null; quantityInspected?: number | null }) {
+  return insp.quantityChecked ?? insp.quantityInspected ?? null
+}
 
 const printStyles = `
 #print-root { display: none; }
@@ -67,11 +78,11 @@ const printStyles = `
 `
 
 export default function DimensionReportPage() {
-  const { qualityPlans, inprocessInspections, finalInspections, fetchQualityPlans, fetchInprocessInspections, fetchFinalInspections } = useQualityStore()
+  const { qualityPlans, incomingInspections, inprocessInspections, finalInspections, fetchQualityPlans, fetchIncomingInspections, fetchInprocessInspections, fetchFinalInspections } = useQualityStore()
   const { batches, fetchBatches } = useProductionStore()
   const { products, fetchProducts } = useEngineeringStore()
   const { parts, fetchParts } = useEngineeringStore()
-  useEffect(() => { fetchQualityPlans(); fetchInprocessInspections(); fetchFinalInspections(); fetchBatches(); fetchProducts(); fetchParts() }, [])
+  useEffect(() => { fetchQualityPlans(); fetchIncomingInspections(); fetchInprocessInspections(); fetchFinalInspections(); fetchBatches(); fetchProducts(); fetchParts() }, [])
   const [search, setSearch] = useState('')
   const [inspType, setInspType] = useState('')
   const [selectedProductNo, setSelectedProductNo] = useState('')
@@ -84,7 +95,17 @@ export default function DimensionReportPage() {
     ...products.filter((p) => p.status !== 'Inactive').map((p) => ({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}` })),
     ...parts.map((p) => ({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` })),
   ]
-  const batchOpts = batches.map((b) => ({ value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` }))
+  const batchOpts = useMemo(() => {
+    const seen = new Map<string, { value: string; label: string }>()
+    for (const b of batches) {
+      seen.set(b.batchNumber, { value: b.batchNumber, label: `${b.batchNumber}${b.productNo ? ` - ${b.productNo}` : ''}${b.productName ? ` (${b.productName})` : ''}${b.batchQuantity ? ` | Qty ${b.batchQuantity}` : ''}` })
+    }
+    for (const i of incomingInspections) {
+      if (!i.orderNumber || seen.has(i.orderNumber)) continue
+      seen.set(i.orderNumber, { value: i.orderNumber, label: `[Order] ${i.orderNumber}` })
+    }
+    return [...seen.values()]
+  }, [batches, incomingInspections])
   const filterProcOpts = useMemo(() => {
     const seen = new Map<string, { value: string; label: string }>()
     for (const q of qualityPlans) {
@@ -98,6 +119,18 @@ export default function DimensionReportPage() {
   const reportRows = useMemo(() => {
     const rows: ReportRow[] = []
     const planOf = (qpRef: string | null) => (qpRef ? qualityPlans.find((p) => p.planId === qpRef) || null : null)
+    for (const i of incomingInspections) {
+      const plan = planOf(i.qpRef)
+      const serialCount = new Set((i.readings || []).map((r) => r.serialNumber)).size
+      rows.push({
+        key: `ii-${i.id}`, type: 'Incoming', inspectionNo: i.inspectionNo, date: i.date || null,
+        productNo: i.partNumber || plan?.productPartNo || '', processName: plan?.processName || null,
+        processId: plan?.processId || null, batchNumber: i.orderNumber || null,
+        serialCount, checked: i.quantityInspected ?? 0, accepted: i.quantityAccepted ?? 0,
+        rejected: i.quantityRejected ?? 0, result: i.result || null, inspectedBy: i.inspectedBy || null,
+        insp: i, plan,
+      })
+    }
     for (const i of inprocessInspections) {
       if (i.status !== 'Completed') continue
       const plan = planOf(i.qpRef)
@@ -125,7 +158,7 @@ export default function DimensionReportPage() {
       })
     }
     return rows
-  }, [qualityPlans, inprocessInspections, finalInspections])
+  }, [qualityPlans, incomingInspections, inprocessInspections, finalInspections])
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -171,8 +204,8 @@ export default function DimensionReportPage() {
       ['Inspection No', insp.inspectionNo || '', 'Inspection Type', v.type],
       ['Date', insp.date ? String(insp.date).slice(0, 10) : '', 'Result', result],
       ['Product / Part', insp.partNumber || plan?.productPartNo || '', 'Process', plan?.processName || ''],
-      ['Batch', insp.batchNumber || insp.workOrderBatchNumber || '', 'Quality Plan', plan?.planId || insp.qpRef || ''],
-      ['Inspected By', insp.inspectedBy || '', 'Checked / Accepted / Rejected', `${insp.quantityChecked ?? ''} / ${insp.quantityAccepted ?? ''} / ${insp.quantityRejected ?? ''}`],
+      ['Batch / Order', insp.batchNumber || insp.workOrderBatchNumber || insp.orderNumber || '', 'Quality Plan', plan?.planId || insp.qpRef || ''],
+      ['Inspected By', insp.inspectedBy || '', 'Checked / Accepted / Rejected', `${checkedQty(insp) ?? ''} / ${insp.quantityAccepted ?? ''} / ${insp.quantityRejected ?? ''}`],
       [],
       ['#', 'Balloon', 'Zone', 'Dimn Desc', 'Characteristic', 'Basic', 'Tol Lower', 'Tol Upper', 'Instrument', ...serials],
     ]
@@ -263,8 +296,8 @@ export default function DimensionReportPage() {
               <Select className="w-56" options={[{ value: '', label: 'All Processes' }, ...filterProcOpts]} value={selectedProcessId} onChange={(e) => { setSelectedProcessId(e.target.value); setSelectedBatchNo('') }} />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-text-muted mb-1">Batch</label>
-              <Select className="w-48" options={[{ value: '', label: 'All Batches' }, ...batchOpts]} value={selectedBatchNo} onChange={(e) => setSelectedBatchNo(e.target.value)} />
+              <label className="block text-[11px] font-medium text-text-muted mb-1">Batch / Order</label>
+              <Select className="w-48" options={[{ value: '', label: 'All Batches / Orders' }, ...batchOpts]} value={selectedBatchNo} onChange={(e) => setSelectedBatchNo(e.target.value)} />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-text-muted mb-1">Inspection Type</label>
@@ -273,7 +306,7 @@ export default function DimensionReportPage() {
           </FilterBar>
 
           {filtered.length === 0 ? (
-            <p className="text-xs text-text-muted py-4 text-center">{search || inspType || selectedProductNo || selectedProcessId || selectedBatchNo ? 'No matching completed inspections found' : 'No completed inspections yet. Complete an in-process or final inspection to generate its dimension report.'}</p>
+            <p className="text-xs text-text-muted py-4 text-center">{search || inspType || selectedProductNo || selectedProcessId || selectedBatchNo ? 'No matching completed inspections found' : 'No completed inspections yet. Complete an incoming, in-process, or final inspection to generate its dimension report.'}</p>
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -284,7 +317,7 @@ export default function DimensionReportPage() {
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Date</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Product</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Process</th>
-                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch</th>
+                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch / Order</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Serials</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Checked / Accepted / Rejected</th>
                     <th className="px-3 py-2 text-left font-medium text-text-muted">Result</th>
@@ -294,7 +327,7 @@ export default function DimensionReportPage() {
                     {paged.map((r) => (
                       <tr key={r.key} className="hover:bg-sidebar-hover transition-colors">
                         <td className="px-3 py-2 text-text-primary font-medium">{r.inspectionNo}</td>
-                        <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${r.type === 'In-process' ? 'bg-primary/10 text-primary' : 'bg-violet-500/10 text-violet-500'}`}>{r.type}</span></td>
+                        <td className="px-3 py-2"><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${typeBadgeClass(r.type)}`}>{r.type}</span></td>
                         <td className="px-3 py-2 text-text-muted">{r.date ? r.date.slice(0, 10) : '-'}</td>
                         <td className="px-3 py-2 text-text-primary">{r.productNo || '-'}</td>
                         <td className="px-3 py-2 text-text-muted">{r.processName || '-'}</td>
@@ -327,7 +360,7 @@ export default function DimensionReportPage() {
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-primary" />
                 <h2 className="text-sm font-semibold text-text-primary">Dimension Report — {viewTarget.insp.inspectionNo}</h2>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${viewTarget.type === 'In-process' ? 'bg-primary/10 text-primary' : 'bg-violet-500/10 text-violet-500'}`}>{viewTarget.type}</span>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${typeBadgeClass(viewTarget.type)}`}>{viewTarget.type}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" onClick={() => window.print()}><Printer className="w-3.5 h-3.5 mr-1" />Print</Button>
@@ -429,9 +462,9 @@ function DimensionReportDoc({ target, serials, chunked = false, chunkSize = 5 }:
         <div><span className="text-text-muted">Result</span><div className={`font-semibold ${result === 'Accepted' ? 'text-success' : 'text-error'}`}>{result}</div></div>
         <div><span className="text-text-muted">Product / Part</span><div className="font-semibold">{insp.partNumber || plan?.productPartNo || '-'}</div></div>
         <div><span className="text-text-muted">Process</span><div className="font-semibold">{plan?.processName || '-'}</div></div>
-        <div><span className="text-text-muted">Batch</span><div className="font-semibold">{insp.batchNumber || insp.workOrderBatchNumber || '-'}</div></div>
+        <div><span className="text-text-muted">Batch / Order</span><div className="font-semibold">{insp.batchNumber || insp.workOrderBatchNumber || insp.orderNumber || '-'}</div></div>
         <div><span className="text-text-muted">Quality Plan</span><div className="font-semibold">{plan?.planId || insp.qpRef || '-'}</div></div>
-        <div><span className="text-text-muted">Quantity Checked</span><div className="font-semibold">{insp.quantityChecked ?? '-'}</div></div>
+        <div><span className="text-text-muted">Quantity Checked</span><div className="font-semibold">{checkedQty(insp) ?? '-'}</div></div>
         <div><span className="text-text-muted">Accepted</span><div className="font-semibold">{insp.quantityAccepted ?? '-'}</div></div>
         <div><span className="text-text-muted">Rejected</span><div className="font-semibold">{insp.quantityRejected ?? '-'}</div></div>
         <div><span className="text-text-muted">Inspected By</span><div className="font-semibold">{insp.inspectedBy || '-'}</div></div>

@@ -50,6 +50,7 @@ interface PreviewRow {
   requiredQty: number | null
   issuedQty: number
   heatCode: string
+  unit?: string | null
   unitPrice: number | null
   taxableValue: number
 }
@@ -647,6 +648,7 @@ export default function MaterialIssuePage() {
         <td>${row.partNumber}</td>
         <td>${row.description || '-'}</td>
         <td>${row.heatCode || '-'}</td>
+        <td>${row.unit || '-'}</td>
         <td style="text-align:right">${row.requiredQty != null ? fmtQty(row.requiredQty) : '-'}</td>
         <td style="text-align:right">${fmtQty(row.issuedQty)}</td>
         <td style="text-align:right">${money(row.unitPrice)}</td>
@@ -682,10 +684,10 @@ export default function MaterialIssuePage() {
     <div><b>Remarks:</b> ${r.remarks || '-'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Heat Code</th><th style="text-align:right">Required Qty</th><th style="text-align:right">Issued Qty</th><th style="text-align:right">Rate per Unit</th><th style="text-align:right">Taxable Value</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Heat Code</th><th>Unit</th><th style="text-align:right">Required Qty</th><th style="text-align:right">Issued Qty</th><th style="text-align:right">Rate per Unit</th><th style="text-align:right">Taxable Value</th></tr></thead>
     <tbody>${lineRows}</tbody>
     <tfoot><tr>
-      <td colspan="4" style="text-align:right;font-weight:600">Total</td>
+      <td colspan="5" style="text-align:right;font-weight:600">Total</td>
       <td style="text-align:right;font-weight:600">${fmtQty(totalIssued)}</td>
       <td></td>
       <td style="text-align:right;font-weight:600">${money(totalTaxable)}</td>
@@ -869,6 +871,7 @@ ${docNoFooterHtml('material.material_issue_direct')}</body>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturer</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Required Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
                                   <th className="px-3 py-2 text-right font-medium text-text-muted">Balance Stock</th>
@@ -884,6 +887,7 @@ ${docNoFooterHtml('material.material_issue_direct')}</body>
                                         <td className="px-3 py-2 text-text-muted">{r.make || '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{r.manufacturer || '-'}</td>
                                         <td className="px-3 py-2 text-text-primary">{r.heatCode || '-'}</td>
+                                        <td className="px-3 py-2 text-text-muted">{r.unit || '-'}</td>
                                         <td className="px-3 py-2 text-right text-text-muted">{required != null ? fmtQty(required) : '-'}</td>
                                         <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(r.quantityIssued)}</td>
                                         <td className="px-3 py-2 text-right text-text-muted">{balanceStock.get(`${r.partNumber}|${r.make || ''}|${r.manufacturer || ''}`) ?? '-'}</td>
@@ -1053,6 +1057,7 @@ ${docNoFooterHtml('material.material_issue_direct')}</body>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Heat Code</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Required Qty</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Issued Qty</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Rate per Unit</th>
@@ -1064,6 +1069,7 @@ ${docNoFooterHtml('material.material_issue_direct')}</body>
                       <td className="px-3 py-2 text-text-primary">{row.partNumber}</td>
                       <td className="px-3 py-2 text-text-muted">{row.description || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{row.heatCode || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.unit || '-'}</td>
                       <td className="px-3 py-2 text-right text-text-muted">{row.requiredQty != null ? fmtQty(row.requiredQty) : '-'}</td>
                       <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(row.issuedQty)}</td>
                       <td className="px-3 py-2 text-right text-text-muted">{money(row.unitPrice)}</td>
@@ -1073,7 +1079,7 @@ ${docNoFooterHtml('material.material_issue_direct')}</body>
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-border bg-background/50">
-                    <td colSpan={4} className="px-3 py-2 text-right font-semibold text-text-primary">Total</td>
+                    <td colSpan={5} className="px-3 py-2 text-right font-semibold text-text-primary">Total</td>
                     <td className="px-3 py-2 text-right font-semibold text-text-primary">{fmtQty(preview.rows.reduce((sum, row) => sum + row.issuedQty, 0))}</td>
                     <td />
                     <td className="px-3 py-2 text-right font-semibold text-text-primary">{money(preview.rows.reduce((sum, row) => sum + row.taxableValue, 0))}</td>

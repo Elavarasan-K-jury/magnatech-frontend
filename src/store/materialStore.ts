@@ -20,6 +20,12 @@ function mapPO(po: PurchaseOrder): MaterialPurchaseOrder {
     sgst: (po as any).sgst || null,
     igst: (po as any).igst || null,
     totalPayableAmount: (po as any).totalPayableAmount || null,
+    hasAdvancePayment: Boolean((po as any).hasAdvancePayment),
+    paidAmount: (po as any).paidAmount != null ? Number((po as any).paidAmount) : 0,
+    balanceAmount: (po as any).balanceAmount != null
+      ? Number((po as any).balanceAmount)
+      : Math.max(0, Math.round(((Number((po as any).totalPayableAmount) || 0) - (Number((po as any).paidAmount) || 0)) * 100) / 100),
+    paymentStatus: (po as any).paymentStatus || ((Number((po as any).paidAmount) || 0) > 0 ? 'partially_paid' : 'unpaid'),
     sameBillingShipping: (po as any).sameBillingShipping ?? true,
     shippingAddressLine1: (po as any).shippingAddressLine1 || null,
     shippingAddressLine2: (po as any).shippingAddressLine2 || null,
@@ -74,6 +80,7 @@ function toPO(header: Partial<MaterialPurchaseOrder>, lines: Omit<MaterialPurcha
     sgst: header.sgst ?? 0,
     igst: header.igst ?? 0,
     totalPayableAmount: header.totalPayableAmount ?? 0,
+    hasAdvancePayment: header.hasAdvancePayment ?? false,
     sameBillingShipping: header.sameBillingShipping ?? true,
     shippingAddressLine1: header.shippingAddressLine1 || null,
     shippingAddressLine2: header.shippingAddressLine2 || null,
@@ -134,6 +141,7 @@ interface MaterialStore {
   updatePurchaseOrder: (id: string, data: { header: Partial<MaterialPurchaseOrder>; lines: Omit<MaterialPurchaseOrderLine, 'id' | 'purchaseOrderId'>[]; termIds?: string[] }) => Promise<void>
   deletePurchaseOrder: (id: string) => Promise<void>
   approvePurchaseOrder: (id: string) => Promise<void>
+  recordPurchaseOrderPayment: (id: string, data: api.PurchaseOrderPaymentInput) => Promise<MaterialPurchaseOrder>
 
   addMaterialInward: (data: Omit<MaterialInwardRecord, 'id' | 'createdAt' | 'updatedAt'>) => Promise<MaterialInwardRecord>
   updateMaterialInward: (id: string, data: Partial<MaterialInwardRecord>) => Promise<void>
@@ -315,6 +323,15 @@ export const useMaterialStore = create<MaterialStore>((set) => ({
       purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? mapPO(po) : p)),
       purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== id), ...mapPOLine(po)],
     }))
+  },
+  recordPurchaseOrderPayment: async (id, data) => {
+    const po = await api.recordPurchaseOrderPayment(id, data) as unknown as PurchaseOrder
+    const mapped = mapPO(po)
+    set((s) => ({
+      purchaseOrders: s.purchaseOrders.map((p) => (p.id === id ? mapped : p)),
+      purchaseOrderLines: [...s.purchaseOrderLines.filter((l) => l.purchaseOrderId !== id), ...mapPOLine(po)],
+    }))
+    return mapped
   },
 
   addMaterialInward: async (data) => {

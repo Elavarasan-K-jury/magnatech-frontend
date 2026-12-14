@@ -18,7 +18,7 @@ import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
-import { UNIT_OPTIONS } from '@/lib/units'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import * as api from '@/lib/api'
 import type { Company, LastOutsourcingPurchase, OutsourcingOrder, OutsourcingOrderItem, OutsourcingOrderLineMaterial, POTerm, ProductDetail, SubAssembly, SubAssemblyMaterial } from '@/types'
 import { toast } from '@/components/ui/Toast'
@@ -833,7 +833,7 @@ export default function OutsourcingPage() {
                       <Input id={`outsourcing-desc-${line.key}`} label="Description" value={line.description} onChange={(event) => updateLine(line.key, { description: event.target.value })} />
                       <Input id={`outsourcing-rev-${line.key}`} label="Revision" value={line.revision} onChange={(event) => updateLine(line.key, { revision: event.target.value.toUpperCase() })} />
                       <Input id={`outsourcing-qty-${line.key}`} label="Quantity *" type="number" step="0.0001" min="0" value={line.quantity ?? ''} onChange={(event) => updateLine(line.key, { quantity: event.target.value ? parseFloat(event.target.value) : null })} />
-                      <Select id={`outsourcing-unit-${line.key}`} label="Unit" options={UNIT_OPTIONS} placeholder="Select unit..." value={line.unit} onChange={(event) => updateLine(line.key, { unit: event.target.value })} />
+                      <UnitSelect id={`outsourcing-unit-${line.key}`} label="Unit" value={line.unit} onChange={(value) => updateLine(line.key, { unit: value })} />
                       <Input id={`outsourcing-last-po-${line.key}`} label="Last Outsourcing PO No" placeholder="No previous purchase" value={last?.outsourcingPoNumber || ''} readOnly />
                       <Input id={`outsourcing-last-price-${line.key}`} label="Previous Price" placeholder="No previous purchase" value={previousPrice} readOnly />
                       <Input id={`outsourcing-price-${line.key}`} label="Unit Price" type="number" min="0" value={line.unitPrice ?? ''} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value ? parseFloat(event.target.value) : null })} />

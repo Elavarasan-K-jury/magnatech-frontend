@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, SkillMatrixField } from '@/types'
+import type { SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, Unit, SkillMatrixField } from '@/types'
 import * as api from '@/lib/api'
 
 interface SettingsStore {
@@ -8,6 +8,8 @@ interface SettingsStore {
   nameConfigurations: NameConfiguration[]
   documentSeries: DocumentSeries[]
   machineTypes: MachineType[]
+  units: Unit[]
+  unitsLoaded: boolean
   skillMatrixFields: SkillMatrixField[]
   loading: boolean
 
@@ -25,6 +27,11 @@ interface SettingsStore {
   addMachineType: (data: Partial<MachineType>) => Promise<MachineType>
   updateMachineType: (id: string, data: Partial<MachineType>) => Promise<void>
   deleteMachineType: (id: string) => Promise<void>
+
+  fetchUnits: (params?: Record<string, string>) => Promise<void>
+  addUnit: (data: Partial<Unit>) => Promise<Unit>
+  updateUnit: (id: string, data: Partial<Unit>) => Promise<void>
+  deleteUnit: (id: string) => Promise<void>
 
   fetchSkillMatrixFields: (params?: Record<string, string>) => Promise<void>
   addSkillMatrixField: (data: Partial<SkillMatrixField>) => Promise<SkillMatrixField>
@@ -46,6 +53,8 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   nameConfigurations: [],
   documentSeries: [],
   machineTypes: [],
+  units: [],
+  unitsLoaded: false,
   skillMatrixFields: [],
   loading: false,
 
@@ -101,6 +110,24 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
   deleteMachineType: async (id) => {
     await api.deleteMachineType(id)
     set((s) => ({ machineTypes: s.machineTypes.filter((x) => x.id !== id) }))
+  },
+
+  fetchUnits: async (params) => {
+    const res = await api.getUnits(params)
+    set({ units: res.data as Unit[], unitsLoaded: true })
+  },
+  addUnit: async (data) => {
+    const record = await api.createUnit(data)
+    set((s) => ({ units: [...s.units, record], unitsLoaded: true }))
+    return record
+  },
+  updateUnit: async (id, data) => {
+    const record = await api.updateUnit(id, data)
+    set((s) => ({ units: s.units.map((x) => (x.id === id ? record : x)) }))
+  },
+  deleteUnit: async (id) => {
+    await api.deleteUnit(id)
+    set((s) => ({ units: s.units.filter((x) => x.id !== id) }))
   },
 
   fetchNameConfigurations: async () => {

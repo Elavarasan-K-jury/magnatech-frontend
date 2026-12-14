@@ -219,11 +219,11 @@ export default function WIPPage() {
                             {w.routeCard.revision && <div className="text-[10px] text-text-muted">Rev {w.routeCard.revision}</div>}
                           </td>
                           <td className="px-3 py-2.5 text-text-primary">{w.routeCard.workOrderBatchNumber || '-'}</td>
-                          <td className="px-3 py-2.5 text-text-primary text-right">{w.batch ? fmtQty(Number(w.batch.batchQuantity)) : '-'}</td>
-                          <td className="px-3 py-2.5 text-text-primary text-right font-medium">{w.producedSoFar.toLocaleString()}</td>
+                          <td className="px-3 py-2.5 text-text-primary text-right">{w.batch ? `${fmtQty(Number(w.batch.batchQuantity))}${w.batch.unit ? ` ${w.batch.unit}` : ''}` : '-'}</td>
+                          <td className="px-3 py-2.5 text-text-primary text-right font-medium">{w.producedSoFar.toLocaleString()}{w.batch?.unit ? ` ${w.batch.unit}` : ''}</td>
                           <td className="px-3 py-2.5 text-right">
                             {w.remaining != null ? (
-                              <span className={w.remaining === 0 ? 'text-success font-medium' : 'text-text-primary'}>{w.remaining.toLocaleString()}</span>
+                              <span className={w.remaining === 0 ? 'text-success font-medium' : 'text-text-primary'}>{w.remaining.toLocaleString()}{w.batch?.unit ? ` ${w.batch.unit}` : ''}</span>
                             ) : '-'}
                           </td>
                           <td className="px-3 py-2.5">
@@ -267,6 +267,7 @@ export default function WIPPage() {
                                         <thead><tr className="border-b border-border bg-surface">
                                           <th className="px-3 py-1.5 text-left font-medium text-text-muted">Part Number</th>
                                           <th className="px-3 py-1.5 text-left font-medium text-text-muted">Description</th>
+                                          <th className="px-3 py-1.5 text-left font-medium text-text-muted">Unit</th>
                                           <th className="px-3 py-1.5 text-right font-medium text-text-muted">Required</th>
                                           <th className="px-3 py-1.5 text-right font-medium text-text-muted">Issued</th>
                                           <th className="px-3 py-1.5 text-right font-medium text-text-muted">Returned</th>
@@ -283,12 +284,13 @@ export default function WIPPage() {
                                               <tr key={m.id} className="hover:bg-sidebar-hover">
                                                 <td className="px-3 py-1.5 text-text-primary font-medium">{m.componentPartNo}</td>
                                                 <td className="px-3 py-1.5 text-text-muted max-w-[180px] truncate">{m.componentPartName || '-'}</td>
+                                                <td className="px-3 py-1.5 text-text-muted">{m.unit || '-'}</td>
                                                 <td className="px-3 py-1.5 text-text-primary text-right">{fmtQty(Number(m.quantityRequired))}</td>
-                                                <td className="px-3 py-1.5 text-right text-text-primary">{fmtQty(Number(m.issuedQuantity))}</td>
+                                                <td className="px-3 py-1.5 text-right text-text-primary">{fmtQty(Number(m.issuedQuantity))}{m.unit ? ` ${m.unit}` : ''}</td>
                                                 <td className="px-3 py-1.5 text-right">
-                                                  {totalReturned > 0 ? <span className="text-success">{fmtQty(totalReturned)}</span> : <span className="text-text-muted">0</span>}
+                                                  {totalReturned > 0 ? <span className="text-success">{fmtQty(totalReturned)}{m.unit ? ` ${m.unit}` : ''}</span> : <span className="text-text-muted">0</span>}
                                                 </td>
-                                                <td className="px-3 py-1.5 text-right text-text-primary">{stock ? fmtQty(Number(stock.currentStock)) : '-'}</td>
+                                                <td className="px-3 py-1.5 text-right text-text-primary">{stock ? `${fmtQty(Number(stock.currentStock))}${m.unit ? ` ${m.unit}` : ''}` : '-'}</td>
                                                 <td className="px-3 py-1.5">
                                                   <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                                     m.status === 'Issued' ? 'bg-success/10 text-success' :

@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
-import { Modal } from '@/components/ui/Modal'
 import { useProductionStore } from '@/store/productionStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
@@ -38,11 +37,21 @@ interface FormData {
   productId: string
   productNo: string
   productName: string
+  unit: string
   revision: string
   lines: BatchLine[]
 }
 
 type Errors = Record<string, string>
+
+function errorMessage(err: unknown, fallback: string) {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+    if (message) return message
+  }
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
 
 const emptyLine = (): BatchLine => ({
   key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -62,6 +71,7 @@ const emptyForm: FormData = {
   productId: '',
   productNo: '',
   productName: '',
+  unit: 'pcs',
   revision: '',
   lines: [emptyLine()],
 }
@@ -91,7 +101,7 @@ export default function BatchesPage() {
     const receivedNos = new Set<string>()
     const receivedIds = new Set<string>()
     quotations.forEach((q) => {
-      (q.lines || []).forEach((l: any) => {
+      (q.lines || []).forEach((l) => {
         if (l.orderReceived === true && l.productId) {
           receivedIds.add(l.productId)
         }
@@ -229,6 +239,7 @@ export default function BatchesPage() {
       productId: item.productId,
       productNo: item.productNo || '',
       productName: item.productName || '',
+      unit: item.unit || 'pcs',
       revision: item.revision || '',
       lines: [{
         key: item.id,
@@ -272,7 +283,7 @@ export default function BatchesPage() {
 
   function handleProductChange(id: string) {
     const p = products.find((x) => x.id === id)
-    setForm((prev) => ({ ...prev, productId: id, productNo: p?.productNo || '', productName: p?.name || '', workOrderId: '' }))
+    setForm((prev) => ({ ...prev, productId: id, productNo: p?.productNo || '', productName: p?.name || '', unit: p?.unit || 'pcs', workOrderId: '' }))
     if (errors.productId) { const n = { ...errors }; delete n.productId; setErrors(n) }
   }
 
@@ -333,6 +344,7 @@ export default function BatchesPage() {
           productId: form.productId,
           productNo: form.productNo || null,
           productName: form.productName || null,
+          unit: form.unit || null,
           batchNumber: line.batchNumber,
           seriesPrefix: line.seriesPrefix || null,
           seriesStart: line.seriesStart || null,
@@ -353,8 +365,8 @@ export default function BatchesPage() {
         }
       }
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -422,7 +434,8 @@ export default function BatchesPage() {
                         <tr
                           onClick={() => setExpandedGroups((prev) => {
                             const next = new Set(prev)
-                            next.has(key) ? next.delete(key) : next.add(key)
+                            if (next.has(key)) next.delete(key)
+                            else next.add(key)
                             return next
                           })}
                           className="cursor-pointer"
@@ -449,6 +462,7 @@ export default function BatchesPage() {
                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Number</th>
                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Series</th>
                                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan No</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Challan Qty</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Batch Qty</th>
@@ -463,6 +477,7 @@ export default function BatchesPage() {
                                       <td className="px-3 py-2 text-text-primary font-medium">{b.batchNumber}</td>
                                        <td className="px-3 py-2 text-text-muted">{seriesLabel(b)}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.revision || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{b.unit || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanNumber || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.challanQuantity || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{b.batchQuantity || '-'}</td>

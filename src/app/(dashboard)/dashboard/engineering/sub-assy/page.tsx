@@ -4,8 +4,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -35,18 +35,6 @@ interface FormData {
 }
 
 type Errors = Partial<Record<keyof FormData | 'materials', string>>
-
-const units = [
-  { value: 'pcs', label: 'pcs' },
-  { value: 'kg', label: 'kg' },
-  { value: 'g', label: 'g' },
-  { value: 'mg', label: 'mg' },
-  { value: 'm', label: 'm' },
-  { value: 'mm', label: 'mm' },
-  { value: 'l', label: 'l' },
-  { value: 'ml', label: 'ml' },
-  { value: 'set', label: 'set' },
-]
 
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
@@ -202,6 +190,7 @@ export default function SubAssemblyPage() {
       partId,
       partNo: part?.partNo || '',
       partName: part?.name || '',
+      unit: part?.unit || '',
     })
   }
 
@@ -578,11 +567,12 @@ export default function SubAssemblyPage() {
                       value={row.quantityRequired}
                       onChange={(e) => setMaterial(row.key, { quantityRequired: e.target.value })}
                     />
-                    <Select
+                    <UnitSelect
+                      id={`sub-assy-unit-${row.key}`}
                       label="Unit *"
-                      options={units}
                       value={row.unit}
-                      onChange={(e) => setMaterial(row.key, { unit: e.target.value })}
+                      onChange={(value) => setMaterial(row.key, { unit: value })}
+                      disabled
                     />
                   </div>
                 </div>

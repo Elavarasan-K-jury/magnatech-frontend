@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState, useEffect } from 'react'
+import { useMemo, useRef, useState, useEffect, useId } from 'react'
 import { cn } from '@/lib/utils'
 import { Search } from 'lucide-react'
 
@@ -20,17 +20,19 @@ interface SearchableSelectProps {
   id?: string
   disabled?: boolean
   entity?: string
+  openOnFocus?: boolean
 }
 
 export function SearchableSelect({
   label, error, options, value, onChange,
-  placeholder = 'Type to search...', maxResults = 20, id, disabled, entity = 'customer',
+  placeholder = 'Type to search...', maxResults = 20, id, disabled, entity = 'customer', openOnFocus = true,
 }: SearchableSelectProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; width: number; top: number | null; bottom: number | null } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listboxId = useId()
 
   const selected = options.find((o) => o.value === value)
 
@@ -73,6 +75,21 @@ export function SearchableSelect({
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
 
+  useEffect(() => {
+    function closeDropdown() {
+      setOpen(false)
+    }
+    function onVisibilityChange() {
+      if (document.hidden) setOpen(false)
+    }
+    window.addEventListener('blur', closeDropdown)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('blur', closeDropdown)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
   // keep the menu anchored while open (scroll/resize repositions; closes if input scrolls out of view)
   useEffect(() => {
     if (!open) return
@@ -106,6 +123,7 @@ export function SearchableSelect({
           type="text"
           role="combobox"
           aria-expanded={open}
+          aria-controls={open ? listboxId : undefined}
           autoComplete="off"
           className={cn(
             'block w-full rounded-lg border pl-9 pr-3 py-2 text-sm shadow-sm transition-colors',
@@ -116,7 +134,7 @@ export function SearchableSelect({
           placeholder={placeholder}
           value={open ? query : selected ? selected.label : value}
           disabled={disabled}
-          onFocus={openDropdown}
+          onFocus={openOnFocus ? openDropdown : undefined}
           onClick={openDropdown}
           onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
           onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
@@ -128,6 +146,7 @@ export function SearchableSelect({
         )}
         {open && pos && (
           <ul
+            id={listboxId}
             style={{ position: 'fixed', left: pos.left, width: pos.width, top: pos.top ?? undefined, bottom: pos.bottom ?? undefined }}
             className="z-[100] max-h-60 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface shadow-lg"
           >

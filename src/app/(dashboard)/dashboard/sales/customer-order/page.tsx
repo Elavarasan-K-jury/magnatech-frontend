@@ -26,7 +26,7 @@ import type { CustomerOrder, CustomerOrderAttachment, Quotation } from '@/types'
 interface LineRow {
   _key: number
   orderNumber: string; date: string
-  productId: string; productNoName: string; revision: string
+  productId: string; productNoName: string; unit: string; revision: string
   quantity: number | null; price: number | null
   orderQuantity: number | null; agreedQuantity: number | null
   agreedDate: string; deliveryDate: string; requiredDate: string
@@ -41,7 +41,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 
 let lineKey = 0
 const newLine = (): LineRow => ({
-  _key: ++lineKey, orderNumber: '', date: '', productId: '', productNoName: '', revision: '',
+  _key: ++lineKey, orderNumber: '', date: '', productId: '', productNoName: '', unit: 'pcs', revision: '',
   quantity: null, price: null, orderQuantity: null, agreedQuantity: null,
   agreedDate: '', deliveryDate: '', requiredDate: '', attachments: [],
 })
@@ -183,6 +183,7 @@ export default function CustomerOrderPage() {
             orderNumber: '', date: todayStr(),
             productId: l.productId || l.productNoName,
             productNoName: l.productNoName,
+            unit: l.unit || 'pcs',
             revision: l.revision || '',
             quantity: l.quantity,
             price: l.price != null ? Number(l.price) : null,
@@ -314,6 +315,7 @@ export default function CustomerOrderPage() {
           orderNumber: item.orderNumber, date: item.date || '',
           productId: l.productId || '',
           productNoName: l.productNoName,
+          unit: l.unit || 'pcs',
           revision: l.revision || '',
           quantity: l.quantity,
           price: l.price != null ? Number(l.price) : null,
@@ -326,7 +328,7 @@ export default function CustomerOrderPage() {
         }))
       : [{ _key: ++lineKey, orderNumber: item.orderNumber, date: item.date || '',
           productId: item.productId || '', productNoName: item.partNumberName || '',
-          revision: item.revision || '',
+          unit: item.lines?.[0]?.unit || 'pcs', revision: item.revision || '',
           quantity: item.quantity, price: item.price != null ? Number(item.price) : null,
           orderQuantity: item.orderQuantity, agreedQuantity: item.agreedQuantity,
           agreedDate: item.agreedDate || '', deliveryDate: item.deliveryDate || '', requiredDate: item.requiredDate || '', attachments: [] }]
@@ -364,6 +366,7 @@ export default function CustomerOrderPage() {
           lines: [{
             productId: line.productId || undefined,
             productNoName: line.productNoName,
+            unit: line.unit,
             revision: line.revision || undefined,
             quantity: line.quantity,
             price: line.price != null ? Number(line.price) : null,
@@ -463,7 +466,7 @@ export default function CustomerOrderPage() {
                       <td className="px-3 py-2 text-text-muted">{item.date || '-'}</td>
                       <td className="px-3 py-2 text-text-primary">{item.customerName}</td>
                       <td className="px-3 py-2 text-text-muted">{item.quotationReference || '-'}</td>
-                      <td className="px-3 py-2 text-text-muted">{line?.productNoName || item.partNumberName || '-'}{line?.revision ? ` (Rev ${line.revision})` : ''}</td>
+                      <td className="px-3 py-2 text-text-muted">{line?.productNoName || item.partNumberName || '-'}{line?.revision ? ` (Rev ${line.revision})` : ''}{line?.unit ? ` · ${line.unit}` : ''}</td>
                       <td className="px-3 py-2 text-text-muted">{lineVal > 0 ? lineVal.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '-'}</td>
                       <td className="px-3 py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -617,6 +620,12 @@ export default function CustomerOrderPage() {
                           {line.productNoName || <span className="text-text-muted">Auto-filled from quotation</span>}
                         </div>
                       </div>
+                      <Input
+                        id={`coLineUnit-${line._key}`}
+                        label="Unit"
+                        value={line.unit || ''}
+                        readOnly
+                      />
                       <Input
                         id={`coLineRev-${line._key}`}
                         label="Revision"

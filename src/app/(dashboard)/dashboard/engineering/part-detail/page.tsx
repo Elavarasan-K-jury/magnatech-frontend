@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
@@ -27,7 +28,7 @@ interface MakeMfgRow {
 }
 
 interface FormData {
-  partNo: string; name: string; revision: string; drawingNo: string; drawingRevision: string
+  partNo: string; name: string; revision: string; drawingNo: string; drawingRevision: string; unit: string
   rows: MakeMfgRow[]
 }
 type Errors = Partial<Record<keyof FormData, string>>
@@ -35,7 +36,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 const genKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
 const emptyForm: FormData = {
-  partNo: '', name: '', revision: '', drawingNo: '', drawingRevision: '',
+  partNo: '', name: '', revision: '', drawingNo: '', drawingRevision: '', unit: 'pcs',
   rows: [{ key: genKey(), make: '', manufacturingNo: '' }],
 }
 
@@ -75,6 +76,7 @@ export default function PartDetailPage() {
           p.partNo.toLowerCase().includes(q) ||
           p.name.toLowerCase().includes(q) ||
           (p.drawingNo || '').toLowerCase().includes(q) ||
+          (p.unit || '').toLowerCase().includes(q) ||
           (Array.isArray(p.make) ? p.make.some((m) => m.toLowerCase().includes(q)) : (p.make || '').toLowerCase().includes(q)) ||
           (Array.isArray(p.manufacturingNo) ? p.manufacturingNo.some((m) => m.toLowerCase().includes(q)) : (p.manufacturingNo || '').toLowerCase().includes(q)))
     )
@@ -88,6 +90,7 @@ export default function PartDetailPage() {
     const e: Errors = {}
     if (!form.partNo.trim()) e.partNo = 'Part No is required'
     if (!form.name.trim()) e.name = 'Name is required'
+    if (!form.unit.trim()) e.unit = 'Unit is required'
     return e
   }
 
@@ -109,6 +112,7 @@ export default function PartDetailPage() {
     setForm({
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
+      unit: item.unit || 'pcs',
       rows,
     })
     setErrors({})
@@ -128,6 +132,7 @@ export default function PartDetailPage() {
     setForm({
       partNo: item.partNo, name: item.name, revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
+      unit: item.unit || 'pcs',
       rows,
     })
     setErrors({})
@@ -150,6 +155,7 @@ export default function PartDetailPage() {
       const payload = {
         partNo: form.partNo, name: form.name, revision: form.revision || null,
         drawingNo: form.drawingNo || null, drawingRevision: form.drawingRevision || null,
+        unit: form.unit,
         make: makes.length > 0 ? makes : null,
         manufacturingNo: mfgs.length > 0 ? mfgs : null,
       }
@@ -232,6 +238,7 @@ export default function PartDetailPage() {
           <td class="px-3 py-2 text-gray-700">${item.revision || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.drawingNo || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.drawingRevision || '-'}</td>
+          <td class="px-3 py-2 text-gray-700">${item.unit || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${makeStr}</td>
           <td class="px-3 py-2 text-gray-700">${mfgStr}</td>
         </tr>
@@ -281,7 +288,7 @@ export default function PartDetailPage() {
   </div>
   <table>
     <thead><tr>
-      <th>Part No</th><th>Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Make</th><th>Manufacturing No</th>
+      <th>Part No</th><th>Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Unit</th><th>Make</th><th>Manufacturing No</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>
@@ -337,6 +344,7 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing No</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing Rev</th>
+                   <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Make</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Manufacturing No</th>
                    <th className="px-3 py-2 text-left font-medium text-text-muted">Created</th>
@@ -350,6 +358,7 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
                        <td className="px-3 py-2 text-text-muted">{item.revision || '-'}</td>
                        <td className="px-3 py-2 text-text-muted">{item.drawingNo || '-'}</td>
                        <td className="px-3 py-2 text-text-muted">{item.drawingRevision || '-'}</td>
+                       <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                        <td className="px-3 py-2">{renderPairTags(item.make)}</td>
                       <td className="px-3 py-2">{renderPairTags(item.manufacturingNo)}</td>
                       <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '-'}</td>
@@ -400,6 +409,7 @@ ${docNoFooterHtml('engineering.part_detail')}</body></html>`
             <Input id="revision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} />
             <Input id="drawingNo" label="Drawing No" placeholder="e.g. DWG-001" value={form.drawingNo} onChange={(e) => setVal('drawingNo', e.target.value)} />
             <Input id="drawingRevision" label="Drawing Revision" placeholder="e.g. Rev A" value={form.drawingRevision} onChange={(e) => setVal('drawingRevision', e.target.value)} />
+            <UnitSelect id="unit" label="Unit *" value={form.unit} onChange={(value) => setVal('unit', value)} error={errors.unit} />
           </div>
 
           <div className="border border-border rounded-lg p-3">

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Providers } from '@/components/Providers'
 import { AutofillGuard } from '@/components/AutofillGuard'
+import { NumberInputWheelGuard } from '@/components/NumberInputWheelGuard'
 import { BrandingHead } from '@/components/Branding'
 import './globals.css'
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="h-full bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <AutofillGuard />
+        <NumberInputWheelGuard />
         <BrandingHead />
         <Providers>{children}</Providers>
       </body>

@@ -58,11 +58,12 @@ function reorderMatchesSearch(row: StockShortage, q: string) {
 
 function inspectionText(row: ShortageMaterialSummary | StockShortage) {
   if (Number(row.acceptedQty) > 0 || Number(row.rejectedQty) > 0) {
+    const unit = row.unit ? ` ${row.unit}` : ''
     return (
       <span>
-        <span className="text-success">{fmtQty(row.acceptedQty)} ok</span>
+        <span className="text-success">{fmtQty(row.acceptedQty)}{unit} ok</span>
         {' / '}
-        <span className={Number(row.rejectedQty) > 0 ? 'text-error font-semibold' : 'text-text-muted'}>{fmtQty(row.rejectedQty)} rej</span>
+        <span className={Number(row.rejectedQty) > 0 ? 'text-error font-semibold' : 'text-text-muted'}>{fmtQty(row.rejectedQty)}{unit} rej</span>
       </span>
     )
   }

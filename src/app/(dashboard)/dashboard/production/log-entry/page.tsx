@@ -20,6 +20,15 @@ import type { LogEntry, ProductionBatch, RouteCard, MaterialRequirement } from '
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 
+function errorMessage(err: unknown, fallback: string) {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+    if (message) return message
+  }
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
+
 interface FormData {
   logNo: string; date: string; endDate: string; routeCardNo: string; operationDetail: string
   machine: string; operatorName: string; startTime: string; endTime: string
@@ -117,6 +126,12 @@ export default function LogEntryPage() {
     [batches, selectedRouteCard],
   )
   const targetQty = selectedBatch ? Number(selectedBatch.batchQuantity) : null
+  const unitForRoute = (routeCardNo: string) => {
+    const rc = routeCards.find((r) => r.routeCardNo === routeCardNo)
+    if (rc?.unit) return rc.unit
+    const batch = rc ? batches.find((b) => b.id === rc.batchId || b.batchNumber === rc.workOrderBatchNumber) : null
+    return batch?.unit || ''
+  }
 
   const opOptions = useMemo(() => {
     if (!selectedRouteCard) return []
@@ -319,8 +334,8 @@ export default function LogEntryPage() {
         await fetchLogEntries()
         toast.success('QA details saved')
         setShowForm(false)
-      } catch (err: any) {
-        toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+      } catch (err) {
+        toast.error(errorMessage(err, 'Failed to save'))
       } finally {
         setSaving(false)
       }
@@ -352,8 +367,8 @@ export default function LogEntryPage() {
       await fetchLogEntries()
       toast.success('Log entry created')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -365,8 +380,8 @@ export default function LogEntryPage() {
       await deleteLogEntry(deleteId)
       toast.success('Log entry deleted')
       setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete log entry')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to delete log entry'))
     }
   }
 
@@ -444,8 +459,8 @@ export default function LogEntryPage() {
                           {shiftDur(item.date, item.startTime, item.endDate, item.endTime) && <div className="text-[10px] text-success">{shiftDur(item.date, item.startTime, item.endDate, item.endTime)}</div>}
                         </div>
                       ) : '-'}</td>
-                      <td className="px-3 py-2 text-text-primary font-medium">{item.quantityProduced}</td>
-                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.acceptedQty != null ? `${item.acceptedQty} / ${item.quantityRejected ?? 0}` : '-'}</td>
+                      <td className="px-3 py-2 text-text-primary font-medium">{item.quantityProduced}{unitForRoute(item.routeCardNo) ? ` ${unitForRoute(item.routeCardNo)}` : ''}</td>
+                      <td className="px-3 py-2 text-text-muted whitespace-nowrap">{item.acceptedQty != null ? `${item.acceptedQty} / ${item.quantityRejected ?? 0}${unitForRoute(item.routeCardNo) ? ` ${unitForRoute(item.routeCardNo)}` : ''}` : '-'}</td>
                       <td className="px-3 py-2">
                         {item.qaBy ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-success/10 text-success"><ShieldCheck className="w-3 h-3" />{item.qaBy.split(' ')[0]}</span>
@@ -562,7 +577,7 @@ export default function LogEntryPage() {
                 <input value={form.machine || 'Not assigned'} disabled className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-muted" />
               </div>
               <div className="col-span-2">
-                <Input id="leQtyProd" label="Quantity Produced *" type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
+                <Input id="leQtyProd" label={`Quantity Produced *${selectedBatch?.unit ? ` (${selectedBatch.unit})` : ''}`} type="number" min="1" placeholder={`e.g. ${remaining != null ? Math.min(remaining, 50) : 50}`} value={form.quantityProduced ?? ''} onChange={(e) => setVal('quantityProduced', e.target.value ? parseInt(e.target.value) : null)} error={errors.quantityProduced} />
                 {remaining != null && (
                   <p className="text-[11px] text-text-muted mt-1">Batch target: {targetQty?.toLocaleString()} · Produced so far: {producedSoFar.toLocaleString()} · Remaining: {remaining?.toLocaleString()}</p>
                 )}
@@ -599,7 +614,7 @@ export default function LogEntryPage() {
                         <div key={h.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
                           <div className="min-w-0">
                             <span className="text-text-primary font-medium">{h.operatorName || 'Unknown'}</span>
-                            <span className="text-text-muted"> entered <span className="text-text-primary font-medium">{h.quantityProduced} qty</span>{h.startTime ? <span className="inline-flex items-center gap-1 ml-1.5 align-middle"><span className="px-1.5 py-0.5 rounded bg-surface text-text-muted">{shiftRange(h.date, h.startTime, h.endDate, h.endTime)}</span>{shiftDur(h.date, h.startTime, h.endDate, h.endTime) && <span className="text-[10px] text-success">{shiftDur(h.date, h.startTime, (h as any).endDate, h.endTime)}</span>}</span> : ''} on {fmtDate(h.date)}</span>
+                            <span className="text-text-muted"> entered <span className="text-text-primary font-medium">{h.quantityProduced} qty</span>{h.startTime ? <span className="inline-flex items-center gap-1 ml-1.5 align-middle"><span className="px-1.5 py-0.5 rounded bg-surface text-text-muted">{shiftRange(h.date, h.startTime, h.endDate, h.endTime)}</span>{shiftDur(h.date, h.startTime, h.endDate, h.endTime) && <span className="text-[10px] text-success">{shiftDur(h.date, h.startTime, h.endDate, h.endTime)}</span>}</span> : ''} on {fmtDate(h.date)}</span>
                           </div>
                           <div className="text-text-muted shrink-0">{h.machine || ''}</div>
                         </div>
@@ -667,8 +682,8 @@ export default function LogEntryPage() {
               )}
               <div className="px-4 pt-3 pb-4">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                  <Input id="qaAccepted" label="Accepted Quantity" type="number" min="0" placeholder="e.g. 48" value={form.acceptableQty ?? ''} onChange={(e) => setVal('acceptableQty', e.target.value ? parseInt(e.target.value) : null)} disabled={mode === 'view'} error={mode === 'qa' ? errors.acceptableQty : undefined} />
-                  <Input id="qaRejected" label="Rejected Quantity" type="number" min="0" placeholder="e.g. 2" value={form.rejectedQty ?? ''} onChange={(e) => setVal('rejectedQty', e.target.value ? parseInt(e.target.value) : null)} disabled={mode === 'view'} error={mode === 'qa' ? errors.rejectedQty : undefined} />
+                  <Input id="qaAccepted" label={`Accepted Quantity${selectedBatch?.unit ? ` (${selectedBatch.unit})` : ''}`} type="number" min="0" placeholder="e.g. 48" value={form.acceptableQty ?? ''} onChange={(e) => setVal('acceptableQty', e.target.value ? parseInt(e.target.value) : null)} disabled={mode === 'view'} error={mode === 'qa' ? errors.acceptableQty : undefined} />
+                  <Input id="qaRejected" label={`Rejected Quantity${selectedBatch?.unit ? ` (${selectedBatch.unit})` : ''}`} type="number" min="0" placeholder="e.g. 2" value={form.rejectedQty ?? ''} onChange={(e) => setVal('rejectedQty', e.target.value ? parseInt(e.target.value) : null)} disabled={mode === 'view'} error={mode === 'qa' ? errors.rejectedQty : undefined} />
                   <div className="col-span-2"><Input id="qaReason" label="Rejection Reason" placeholder="e.g. Surface defect" value={form.rejectionReason} onChange={(e) => setVal('rejectionReason', e.target.value)} disabled={mode === 'view'} error={mode === 'qa' ? errors.rejectionReason : undefined} /></div>
                   <div className="col-span-2"><Input id="qaRemarks" label="QA Remarks" placeholder="Inspection notes..." value={form.remarks} onChange={(e) => setVal('remarks', e.target.value)} disabled={mode === 'view'} /></div>
                 </div>

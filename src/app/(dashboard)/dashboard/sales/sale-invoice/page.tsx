@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { Modal } from '@/components/ui/Modal'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { FilterBar } from '@/components/ui/FilterBar'
@@ -17,6 +18,15 @@ import { useAuthStore } from '@/store/authStore'
 import { getFGCredits, updateFGCredit, getCompany } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, CheckCircle, Printer, Minus } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
+
+function errorMessage(err: unknown, fallback: string) {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+    if (message) return message
+  }
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { invoiceableQtyForOrder, unlinkedCreditsForOrder } from '@/lib/fg-invoice'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
@@ -73,7 +83,7 @@ const newLine = (taxRate = 18): LineRow => ({
   _key: ++lineKey,
   description: '',
   hsnSac: '',
-  unit: 'Nos',
+  unit: 'pcs',
   quantity: null,
   unitPrice: null,
   discountPercent: 0,
@@ -157,7 +167,7 @@ function formFromInvoice(item: SaleInvoice): FormData {
     _key: ++lineKey,
     description: l.description || '',
     hsnSac: l.hsnSac || '',
-    unit: l.unit || 'Nos',
+    unit: l.unit || 'pcs',
     quantity: l.quantity,
     unitPrice: l.unitPrice,
     discountPercent: l.discountPercent ?? 0,
@@ -513,8 +523,8 @@ export default function SaleInvoicePage() {
       setShowForm(false)
       setPendingFgId(null)
       setPickedFgIds([])
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save invoice')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to save invoice'))
     } finally {
       setSaving(false)
     }
@@ -525,8 +535,8 @@ export default function SaleInvoicePage() {
     try {
       await deleteSaleInvoice(deleteId)
       setDeleteId(null)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to delete'))
     }
   }
 
@@ -658,7 +668,7 @@ export default function SaleInvoicePage() {
           <td class="center">${i + 1}</td>
           <td>${escapeHtml(l.description)}</td>
           <td class="center">${escapeHtml(l.hsnSac || '—')}</td>
-          <td class="center">${escapeHtml(l.unit || 'Nos')}</td>
+          <td class="center">${escapeHtml(l.unit || 'pcs')}</td>
           <td class="right">${money(l.quantity)}</td>
           <td class="right">${money(l.unitPrice)}</td>
           <td class="right">${l.discountPercent ? `${l.discountPercent}%` : '—'}</td>
@@ -1081,7 +1091,7 @@ ${docNoFooterHtml('sales.sale_invoice')}</body></html>`
                         <Input id={`ld${line._key}`} label="Description" placeholder="Product / service description" value={line.description} onChange={(e) => setLine(line._key, { description: e.target.value })} disabled={readonly} />
                       </div>
                       <Input id={`lh${line._key}`} label="HSN/SAC *" placeholder="e.g. 84713010" value={line.hsnSac} onChange={(e) => setLine(line._key, { hsnSac: e.target.value })} disabled={readonly} />
-                      <Input id={`lu${line._key}`} label="Unit" value={line.unit} onChange={(e) => setLine(line._key, { unit: e.target.value })} disabled={readonly} />
+                      <UnitSelect id={`lu${line._key}`} label="Unit" value={line.unit} onChange={(value) => setLine(line._key, { unit: value })} disabled={readonly} />
                       <Input id={`lq${line._key}`} label="Quantity" type="number" value={line.quantity ?? ''} onChange={(e) => setLine(line._key, { quantity: e.target.value ? Number(e.target.value) : null })} disabled={readonly} />
                       <Input id={`lp${line._key}`} label="Unit Price" type="number" step="0.01" value={line.unitPrice ?? ''} onChange={(e) => setLine(line._key, { unitPrice: e.target.value ? Number(e.target.value) : null })} disabled={readonly} />
                       <Input id={`ldisc${line._key}`} label="Discount %" type="number" step="0.01" value={line.discountPercent ?? ''} onChange={(e) => setLine(line._key, { discountPercent: e.target.value ? Number(e.target.value) : 0 })} disabled={readonly} />

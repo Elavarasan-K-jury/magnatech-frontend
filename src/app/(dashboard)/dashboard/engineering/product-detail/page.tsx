@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSalesStore } from '@/store/salesStore'
@@ -25,7 +26,7 @@ import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { Company, ProductDetail } from '@/types'
 
 interface FormData {
-  productNo: string; internalPn: string; name: string; revision: string; drawingNo: string
+  productNo: string; internalPn: string; name: string; unit: string; revision: string; drawingNo: string
   drawingRevision: string; processSheet: string; processSheetRevision: string
   approvalStatus: string; sourceOrderNumber: string; sourceCustomer: string
   drawingFileUrl: string; drawingFileName: string; processSheetFileUrl: string; processSheetFileName: string
@@ -34,7 +35,7 @@ interface FormData {
 type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
-  productNo: '', internalPn: '', name: '', revision: '', drawingNo: '',
+  productNo: '', internalPn: '', name: '', unit: 'pcs', revision: '', drawingNo: '',
   drawingRevision: '', processSheet: '', processSheetRevision: '',
   approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
   drawingFileUrl: '', drawingFileName: '', processSheetFileUrl: '', processSheetFileName: '',
@@ -159,6 +160,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
     const e: Errors = {}
     if (!form.productNo.trim()) e.productNo = 'Product No is required'
     if (!form.name.trim()) e.name = 'Name is required'
+    if (!form.unit.trim()) e.unit = 'Unit is required'
     if (isAddRevision && !form.revision.trim()) e.revision = 'Revision is required for a new revision'
     return e
   }
@@ -185,7 +187,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
   function openAddRevision(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: nextRevision(item.revision),
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, unit: item.unit || 'pcs', revision: nextRevision(item.revision),
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: 'Pending', sourceOrderNumber: '', sourceCustomer: '',
@@ -205,7 +207,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
   function openEdit(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: item.revision || '',
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, unit: item.unit || 'pcs', revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
@@ -225,7 +227,7 @@ async function handleFile(key: 'drawing' | 'processSheet', file: File) {
 
 function openView(item: ProductDetail) {
     setForm({
-      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, revision: item.revision || '',
+      productNo: item.productNo, internalPn: item.internalPn || '', name: item.name, unit: item.unit || 'pcs', revision: item.revision || '',
       drawingNo: item.drawingNo || '', drawingRevision: item.drawingRevision || '',
       processSheet: item.processSheet || '', processSheetRevision: item.processSheetRevision || '',
       approvalStatus: item.approvalStatus || 'Pending', sourceOrderNumber: item.sourceOrderNumber || '', sourceCustomer: item.sourceCustomer || '',
@@ -284,6 +286,7 @@ function openView(item: ProductDetail) {
           <td class="px-3 py-2 font-medium text-gray-900">${g.productNo}</td>
           <td class="px-3 py-2 text-gray-700">${item.internalPn || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.name}</td>
+          <td class="px-3 py-2 text-gray-700">${item.unit || '-'}</td>
           <td class="px-3 py-2 text-gray-700">Rev ${item.revision || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.drawingNo || '-'}</td>
           <td class="px-3 py-2 text-gray-700">${item.drawingRevision || '-'}</td>
@@ -346,7 +349,7 @@ function openView(item: ProductDetail) {
   </div>
   <table>
     <thead><tr>
-      <th>Product No</th><th>Internal P/N</th><th>Product Name</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Process Sheet</th><th>PS Rev</th><th>RM Weight</th><th>FG Weight</th><th>Scrap Weight</th><th>Approval</th><th>Status</th><th>Created</th>
+      <th>Product No</th><th>Internal P/N</th><th>Product Name</th><th>Unit</th><th>Revision</th><th>Drawing No</th><th>Drawing Rev</th><th>Process Sheet</th><th>PS Rev</th><th>RM Weight</th><th>FG Weight</th><th>Scrap Weight</th><th>Approval</th><th>Status</th><th>Created</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>
@@ -545,6 +548,7 @@ ${docNoFooterHtml('engineering.product_detail')}</body></html>`
                               <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                 <thead><tr className="border-b border-border bg-surface">
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Revision</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing No</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Drawing Rev</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Process Sheet</th>
@@ -560,6 +564,7 @@ ${docNoFooterHtml('engineering.product_detail')}</body></html>`
                                   {group.items.map((item) => (
                                     <tr key={item.id} className="hover:bg-sidebar-hover transition-colors">
                                       <td className="px-3 py-2 text-text-primary font-medium">Rev {item.revision || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{item.unit || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.drawingNo || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.drawingRevision || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{item.processSheet || '-'}</td>
@@ -629,6 +634,7 @@ ${docNoFooterHtml('engineering.product_detail')}</body></html>`
           <Input id="productNo" label="Product No *" placeholder="e.g. PRD-001" value={form.productNo} onChange={(e) => setVal('productNo', e.target.value)} error={errors.productNo} disabled={isAddRevision || mode === 'view'} />
           <Input id="internalPn" label="Internal P/N" placeholder="e.g. MT-PN-001" value={form.internalPn} onChange={(e) => setVal('internalPn', e.target.value)} />
           <Input id="name" label="Name *" placeholder="e.g. Brake Assembly" value={form.name} onChange={(e) => setVal('name', e.target.value)} error={errors.name} disabled={isAddRevision || mode === 'view'} />
+          <UnitSelect id="productUnit" label="Unit" value={form.unit} onChange={(value) => setVal('unit', value)} disabled={mode === 'view'} />
           <Input id="revision" label={isAddRevision ? 'New Revision *' : 'Revision'} placeholder="e.g. Rev A" value={form.revision} onChange={(e) => setVal('revision', e.target.value)} error={errors.revision} />
           <div className="flex items-end gap-2">
             <div className="flex-1">

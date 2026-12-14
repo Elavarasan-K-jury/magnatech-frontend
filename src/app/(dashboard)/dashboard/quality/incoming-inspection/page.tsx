@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useQualityStore } from '@/store/qualityStore'
@@ -786,7 +787,7 @@ function openView(item: typeof incomingInspections[0]) {
             <Input id="iiQpRef" label="Quality Plan Reference" placeholder={form.partNumber ? `No quality plans for ${form.partNumber} yet` : 'Select a part to load quality plans'} disabled value={form.qpRef} />
           )}
           <Input id="iiQtyInsp" label="Quantity Inspected *" type="number" step="0.0001" placeholder="e.g. 100" value={form.quantityInspected} onChange={(e) => setVal('quantityInspected', e.target.value)} error={errors.quantityInspected} />
-          <Input id="iiUnit" label="Unit" placeholder="e.g. kg, pcs" value={form.unit} onChange={(e) => setVal('unit', e.target.value)} />
+          <UnitSelect id="iiUnit" label="Unit" value={form.unit} onChange={(value) => setVal('unit', value)} />
           <Input id="iiInspBy" label="Inspected By" placeholder="e.g. John Doe" value={form.inspectedBy} onChange={(e) => setVal('inspectedBy', e.target.value)} />
           <Select id="iiResult" label="Result" options={resultOpts} value={form.result} onChange={(e) => setVal('result', e.target.value)} />
         </div>

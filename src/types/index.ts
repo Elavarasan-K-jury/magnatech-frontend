@@ -189,6 +189,7 @@ export interface MaterialInwardLine {
   partId: string | null
   materialCode: string | null
   quantity: number
+  unit: string | null
   storageRackNo: string | null
   rmPricePerPiece: number | null
   heatCode: string | null
@@ -254,6 +255,10 @@ export interface PurchaseOrder {
   termSelections?: { id: string; termId: string; isChecked: boolean; term?: POTerm }[]
   status: string
   deliveryStatus?: 'open' | 'partial' | 'complete'
+  hasAdvancePayment?: boolean
+  paidAmount?: number | null
+  balanceAmount?: number | null
+  paymentStatus?: 'unpaid' | 'partially_paid' | 'paid' | string
   revision: number
   createdAt: string
   updatedAt: string
@@ -399,6 +404,7 @@ export interface QuotationLine {
   quotationId: string
   productId: string | null
   productNoName: string
+  unit: string | null
   revision: string | null
   quantity: number | null
   price: number | null
@@ -437,6 +443,7 @@ export interface CustomerOrderLine {
   customerOrderId: string
   productId: string | null
   productNoName: string
+  unit: string | null
   revision: string | null
   quantity: number | null
   price: number | null
@@ -475,6 +482,7 @@ export interface CustomerOrder {
 export interface QuotationLineInput {
   productId?: string
   productNoName: string
+  unit?: string | null
   revision?: string | null
   quantity?: number | null
   price?: number | null
@@ -494,6 +502,7 @@ export interface SaveQuotationPayload {
 export interface CustomerOrderLineInput {
   productId?: string
   productNoName: string
+  unit?: string | null
   revision?: string | null
   quantity?: number | null
   price?: number | null
@@ -524,6 +533,7 @@ export interface WorkOrder {
   workOrderBatchNumber: string
   workOrderDate: string | null
   partNumberName: string | null
+  unit: string | null
   revision: string | null
   quantity: number | null
   deliveryDate: string | null
@@ -594,6 +604,7 @@ export interface ProductDetail {
   productNo: string
   internalPn: string | null
   name: string
+  unit: string
   revision: string | null
   drawingNo: string | null
   drawingRevision: string | null
@@ -1032,6 +1043,7 @@ export interface PartDetail {
   drawingRevision: string | null
   make: string[] | null
   manufacturingNo: string[] | null
+  unit: string
   createdAt: string
   updatedAt: string
 }
@@ -1271,6 +1283,10 @@ export interface MaterialPurchaseOrder {
   sgst: number | null
   igst: number | null
   totalPayableAmount: number | null
+  hasAdvancePayment?: boolean
+  paidAmount?: number | null
+  balanceAmount?: number | null
+  paymentStatus?: 'unpaid' | 'partially_paid' | 'paid' | string
   sameBillingShipping?: boolean | null
   shippingAddressLine1?: string | null
   shippingAddressLine2?: string | null
@@ -1711,6 +1727,7 @@ export interface MaterialReturn {
   mrNumber?: string | null
   partNumber: string
   description: string | null
+  unit?: string | null
   quantityIssued?: number | null
   quantityReturned: number
   reason?: string | null
@@ -1794,6 +1811,7 @@ export interface RejectionReturn {
   dcReference?: string | null
   partNumber: string
   description?: string | null
+  unit?: string | null
   quantityRejected: number
   reason: string | null
   purchaseInwardLineId?: string | null
@@ -1835,6 +1853,7 @@ export interface RouteCard {
   productId: string | null
   workOrderBatchNumber: string | null
   partNumberName: string | null
+  unit: string | null
   revision: string | null
   dateCreated: string | null
   totalOperations: number
@@ -1868,6 +1887,7 @@ export interface ProductionBatch {
   productId: string
   productNo: string | null
   productName: string | null
+  unit: string | null
   batchNumber: string
   seriesPrefix: string | null
   seriesStart: string | null
@@ -1889,6 +1909,7 @@ export interface ProductionBatchInput {
   productId: string
   productNo: string | null
   productName: string | null
+  unit: string | null
   batchNumber: string
   seriesPrefix: string | null
   seriesStart: string | null
@@ -2519,6 +2540,19 @@ export interface MachineType {
   name: string
   description: string | null
   isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Unit {
+  id: string
+  code: string
+  name: string
+  symbol: string | null
+  category: string
+  sortOrder: number
+  isActive: boolean
+  isSystem: boolean
   createdAt: string
   updatedAt: string
 }

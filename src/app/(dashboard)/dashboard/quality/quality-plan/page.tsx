@@ -13,7 +13,10 @@ import { CascadingSearch } from '@/components/ui/CascadingSearch'
 import type { CascadingFilters } from '@/components/ui/CascadingSearch'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import { useAuthStore } from '@/store/authStore'
+import { normalizeUnitValue } from '@/lib/units'
+import { getPartOptions } from '@/lib/api'
 import { Eye, Plus, Pencil, Trash2, Copy, Upload, FileDown, Info, ChevronDown, X, Check, Search } from 'lucide-react'
 import { toast } from '@/components/ui/Toast'
 import { inDateRange } from '@/lib/utils'
@@ -63,41 +66,6 @@ function errorMessage(err: unknown, fallback: string) {
   const error = err as { response?: { data?: { message?: string } }; message?: string }
   return error?.response?.data?.message || error?.message || fallback
 }
-
-const UNITS = [
-  { value: '', label: 'Select...' },
-  { value: 'mm', label: 'mm (Millimeter)' },
-  { value: 'cm', label: 'cm (Centimeter)' },
-  { value: 'm', label: 'm (Meter)' },
-  { value: 'in', label: 'in (Inch)' },
-  { value: 'ft', label: 'ft (Foot)' },
-  { value: 'um', label: 'um (Micrometer)' },
-  { value: 'nm', label: 'nm (Nanometer)' },
-  { value: 'deg', label: 'deg (Degree)' },
-  { value: 'rad', label: 'rad (Radian)' },
-  { value: 'g', label: 'g (Gram)' },
-  { value: 'kg', label: 'kg (Kilogram)' },
-  { value: 'mg', label: 'mg (Milligram)' },
-  { value: 'ml', label: 'ml (Milliliter)' },
-  { value: 'ton', label: 'ton (Metric Ton)' },
-  { value: 'N', label: 'N (Newton)' },
-  { value: 'kN', label: 'kN (Kilonewton)' },
-  { value: 'lb', label: 'lb (Pound)' },
-  { value: 'oz', label: 'oz (Ounce)' },
-  { value: 'MPa', label: 'MPa (Megapascal)' },
-  { value: 'GPa', label: 'GPa (Gigapascal)' },
-  { value: 'psi', label: 'psi (Pounds per sq inch)' },
-  { value: 'bar', label: 'bar (Bar)' },
-  { value: 'C', label: 'C (Celsius)' },
-  { value: 'F', label: 'F (Fahrenheit)' },
-  { value: 'K', label: 'K (Kelvin)' },
-  { value: 'ohm', label: 'ohm (Ohm)' },
-  { value: 'V', label: 'V (Volt)' },
-  { value: 'A', label: 'A (Ampere)' },
-  { value: 'Hz', label: 'Hz (Hertz)' },
-  { value: 'RMS', label: 'RMS (Root Mean Square)' },
-  { value: 'no unit', label: 'No Unit (Dimensionless)' },
-]
 
 const SAMPLE_CSV = [
   CSV_HEADERS.join(','),
@@ -233,8 +201,14 @@ function InstrumentPicker({ options, value, onChange, disabled = false }: { opti
 export default function QualityPlanPage() {
   const can = useAuthStore((s) => s.can)
   const { qualityPlans, instruments, addQualityPlan, updateQualityPlan, deleteQualityPlan, fetchQualityPlans, fetchInstruments, fetchNextQualityPlanId } = useQualityStore()
-  const { products, parts, processDetails, fetchProducts, fetchParts, fetchProcessDetails } = useEngineeringStore()
-  useEffect(() => { fetchProducts(); fetchParts(); fetchProcessDetails(); fetchQualityPlans({ limit: '200' }); fetchInstruments() }, [])
+  const { products, processDetails, fetchProducts, fetchProcessDetails } = useEngineeringStore()
+  const [allParts, setAllParts] = useState<{ id: string; partNo: string; name: string; revision?: string | null }[]>([])
+  const { units: unitMaster, fetchUnits } = useSettingsStore()
+  useEffect(() => {
+    fetchProducts(); fetchProcessDetails(); fetchQualityPlans({ limit: '200' }); fetchInstruments()
+    getPartOptions().then(setAllParts).catch(() => setAllParts([]))
+  }, [])
+  useEffect(() => { fetchUnits() }, [fetchUnits])
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -249,18 +223,31 @@ export default function QualityPlanPage() {
   const [saving, setSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const isPart = parts.some((p) => p.partNo === form.productPartNo)
+  const isPart = allParts.some((p) => p.partNo === form.productPartNo)
 
   const { getName } = useFeatureNames()
 
   const instOpts = instruments.map((i) => ({ value: i.instrumentId, label: `${i.instrumentName}${i.instrumentId ? ` (${i.instrumentId})` : ''}` }))
 
+  const unitOptions = useMemo(() => unitMaster
+    .filter((unit) => unit.isActive)
+    .slice()
+    .sort((a, b) => a.category.localeCompare(b.category) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+    .map((unit) => ({ value: unit.code, label: `${unit.code} (${unit.name})` })), [unitMaster])
+
+  function unitOptionsFor(current: string) {
+    if (current && !unitOptions.some((option) => option.value === current)) {
+      return [...unitOptions, { value: current, label: `${current} (not configured)` }]
+    }
+    return unitOptions
+  }
+
   const productOpts = useMemo(() => {
     const opts: { value: string; label: string }[] = []
     products.filter((p) => p.status !== 'Inactive').forEach((p) => opts.push({ value: p.productNo, label: `[Product] ${p.productNo} - ${p.name}${p.revision ? ` (Rev ${p.revision})` : ''}` }))
-    parts.forEach((p) => opts.push({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` }))
+    allParts.forEach((p) => opts.push({ value: p.partNo, label: `[Part] ${p.partNo} - ${p.name}` }))
     return opts
-  }, [products, parts])
+  }, [products, allParts])
 
   function getProcessOptionsFor(productNo: string) {
     if (!productNo) return []
@@ -315,7 +302,7 @@ export default function QualityPlanPage() {
       return
     }
     const product = products.find((p) => p.productNo === partNo)
-    const part = parts.find((p) => p.partNo === partNo)
+    const part = allParts.find((p) => p.partNo === partNo)
     const name = product ? product.name : part ? part.name : ''
     const revision = product ? (product.revision || '') : part ? (part.revision || '') : ''
     setForm((prev) => ({ ...prev, productPartNo: partNo, productName: name, revision, processId: '', processName: '' }))
@@ -385,6 +372,7 @@ export default function QualityPlanPage() {
           const instName = line.instrumentRequired.toLowerCase().trim()
           const match = instruments.find((i) => i.instrumentId.toLowerCase() === instName || i.instrumentName.toLowerCase() === instName)
           if (match) line.instrumentRequired = match.instrumentId
+          line.unit = normalizeUnitValue(line.unit)
           parsed.push(line)
         }
       }
@@ -586,7 +574,7 @@ export default function QualityPlanPage() {
               onApply={setApplied}
               onClear={() => setApplied({ product: '', process: '', batch: '' })}
               productLabel="Product/Part"
-              isPart={(v) => parts.some((p) => p.partNo === v)}
+              isPart={(v) => allParts.some((p) => p.partNo === v)}
             />
           </FilterBar>
 
@@ -796,8 +784,9 @@ export default function QualityPlanPage() {
                               value={line.unit}
                               onChange={(e) => setLine(idx, 'unit', e.target.value)}
                             >
-                              {UNITS.map((u) => (
-                                <option key={u.value} value={u.value}>{u.label}</option>
+                              <option value="">Select...</option>
+                              {unitOptionsFor(line.unit).map((unit) => (
+                                <option key={unit.value} value={unit.value}>{unit.label}</option>
                               ))}
                             </select>
                           )}
@@ -916,8 +905,9 @@ export default function QualityPlanPage() {
                               value={l.unit}
                               onChange={(e) => setViewLine(i, 'unit', e.target.value)}
                             >
-                              {UNITS.map((u) => (
-                                <option key={u.value} value={u.value}>{u.label}</option>
+                              <option value="">Select...</option>
+                              {unitOptionsFor(l.unit).map((unit) => (
+                                <option key={unit.value} value={unit.value}>{unit.label}</option>
                               ))}
                             </select>
                           ) : (

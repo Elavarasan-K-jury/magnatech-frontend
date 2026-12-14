@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, RmPicklistIssueDetails, RmPicklistIssueRowInput, RmPicklistDeliveryChallan, RmPicklistDeliveryChallanInput, SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups, OutsourcingOrder, OutsourcingInward, LastOutsourcingPurchase, VendorStockGroup, VendorStockVendor, DesignInputReport, DesignInputReportInput, DesignPlanReview, DesignPlanReviewInput, DesignOutputDocument, DesignOutputDocumentInput } from '@/types'
+import type { Vendor, OrderRegister, PurchaseOrder, MaterialInward, QuarantineReview, Batch, BatchTraceability, DeliveryChallan, Customer, DispatchDetail, ClosedChallanDetail, ProcessInventoryItem, POTerm, InventoryAllocation, ApiResponse, SalesCustomer, PurchaseInward, Quotation, CustomerOrder, WorkOrder, SaleInvoice, SaleInvoiceLine, ProductDetail, Project, ProjectInput, PartDetail, BOM, SubAssembly, SubAssemblyInput, EngineeringChangeNote, EngineeringChangeNoteInput, ProcessDetail, ProcessMachineMapping, RouteCard, RouteCardLine, MachineSchedule, LogEntry, FixtureDetail, ProductionBatch, Tool, MachineDetail, PlannedMaintenance, MaintenanceDetail, SparesManagement, QualityPlan, QualityPlanLine, IncomingInspection, InprocessInspection, FinalInspection, FGCredit, TraceabilityReport, FAIReport, FAIIndexPart, FAIMaterialProcess, FAILine, DimensionReport, DimensionLine, Instrument, CalibrationPlan, CalibrationHistory, NonConformanceReport, CustomerComplaint, PreventiveAction, EightDReport, StockRegister, Location, MaterialIssue, MaterialReturn, MaterialReturnedNote, MaterialRequirement, RejectionReturn, RmPicklistIssueDetails, RmPicklistIssueRowInput, RmPicklistDeliveryChallan, RmPicklistDeliveryChallanInput, SupplierScope, CustomerSegment, NameConfiguration, DocumentSeries, MachineType, Unit, MaterialStats, SalesStats, EngineeringStats, ProductionStats, QualityStats, TrainingCategory, TrainingItem, TrainingPlan, TrainingAssignment, TrainingRecord, TrainingStats, ExternalTraining, SaveQuotationPayload, SaveCustomerOrderPayload, NotificationPreference, InAppNotificationFeed, DataWipeInfo, BackupConfigInfo, BackupInfo, StockShortage, LastPurchase, Company, CompanyBranding, SkillMatrixField, SkillMatrix, Competency, StockShortageGroups, OutsourcingOrder, OutsourcingInward, LastOutsourcingPurchase, VendorStockGroup, VendorStockVendor, DesignInputReport, DesignInputReportInput, DesignPlanReview, DesignPlanReviewInput, DesignOutputDocument, DesignOutputDocumentInput } from '@/types'
 
 export interface UserOption {
   id: string
@@ -579,6 +579,24 @@ export async function updatePurchaseOrder(id: string, payload: Partial<PurchaseO
 export async function approvePurchaseOrder(id: string) {
   const { data } = await api.patch(`/materials/purchase-orders/${id}/approve`)
   return data.data as PurchaseOrder
+}
+
+export interface PurchaseOrderPaymentInput {
+  paymentType: 'advance' | 'full' | 'balance'
+  amount: number
+  paymentDate?: string | null
+  reference?: string | null
+  notes?: string | null
+}
+
+export async function recordPurchaseOrderPayment(id: string, payload: PurchaseOrderPaymentInput) {
+  const { data } = await api.post(`/materials/purchase-orders/${id}/payments`, payload)
+  return data.data as PurchaseOrder
+}
+
+export async function getPurchaseOrderPayments(id: string) {
+  const { data } = await api.get(`/materials/purchase-orders/${id}/payments`)
+  return data.data as Array<Record<string, unknown>>
 }
 
 export async function amendPurchaseOrder(id: string, payload: Partial<PurchaseOrder>) {
@@ -2336,6 +2354,32 @@ export async function deleteMachineType(id: string) {
   await api.delete(`/settings/machine-types/${id}`)
 }
 
+/* ─────────── SETTINGS - UNITS ─────────── */
+
+export async function getUnits(params?: Record<string, string>) {
+  const { data } = await api.get('/settings/units', { params })
+  return data as ApiResponse<Unit[]>
+}
+
+export async function getUnit(id: string) {
+  const { data } = await api.get(`/settings/units/${id}`)
+  return data.data as Unit
+}
+
+export async function createUnit(payload: Partial<Unit>) {
+  const { data } = await api.post('/settings/units', payload)
+  return data.data as Unit
+}
+
+export async function updateUnit(id: string, payload: Partial<Unit>) {
+  const { data } = await api.put(`/settings/units/${id}`, payload)
+  return data.data as Unit
+}
+
+export async function deleteUnit(id: string) {
+  await api.delete(`/settings/units/${id}`)
+}
+
 export async function getMaterialStats(params?: Record<string, string>) {
   const { data } = await api.get('/materials/stats', { params })
   return data.data as MaterialStats
@@ -2958,7 +3002,7 @@ export async function getPartOptions() {
   const { data } = await api.get('/engineering/parts/options')
   return data.data as {
     id: string; partNo: string; name: string; revision?: string | null
-    make?: string[] | null; manufacturingNo?: string[] | null
+    make?: string[] | null; manufacturingNo?: string[] | null; unit?: string | null
   }[]
 }
 

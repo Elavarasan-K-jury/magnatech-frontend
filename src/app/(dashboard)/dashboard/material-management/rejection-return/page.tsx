@@ -59,6 +59,11 @@ const statusOpts = [
 const fmtDate = (d: string) => new Date(d).toLocaleDateString()
 const genDenote = () => `RD-${Date.now().toString().slice(-6)}`
 
+function errorMessage(err: unknown, fallback: string) {
+  const error = err as { response?: { data?: { message?: string } }; message?: string }
+  return error?.response?.data?.message || error?.message || fallback
+}
+
 function getReturnDate(g: GroupRow) {
   const returnedRows = g.rows.filter((r) => r.returned)
   if (returnedRows.length === 0) return '-'
@@ -230,9 +235,9 @@ export default function RejectionReturnPage() {
       await executeReturns(panel, v.entries)
       toast.success('Rejection return submitted successfully')
       setPanel(null)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to submit rejection return:', err)
-      toast.error('Failed to submit rejection return. Please try again.')
+      toast.error(errorMessage(err, 'Failed to submit rejection return. Please try again.'))
     } finally {
       setSaving(false)
     }
@@ -283,9 +288,9 @@ export default function RejectionReturnPage() {
       toast.success('Rejection return processed successfully')
       setPreview(null)
       setPanel(null)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to process rejection return:', err)
-      toast.error('Failed to process rejection return. Please try again.')
+      toast.error(errorMessage(err, 'Failed to process rejection return. Please try again.'))
     } finally {
       setSaving(false)
     }
@@ -304,6 +309,7 @@ export default function RejectionReturnPage() {
         <td>${row.line.partNumber || '-'}</td>
         <td>${row.line.description || '-'}</td>
         <td>${row.line.revision || '-'}</td>
+        <td>${row.line.unit || '-'}</td>
         <td style="text-align:right">${fmtQty(row.quantityRejected)}</td>
         <td style="text-align:right">${fmtQty(qty)}</td>
         <td>${row.reason || '-'}</td>
@@ -338,7 +344,7 @@ export default function RejectionReturnPage() {
     <div><b>DC Reference:</b> ${g.dcRefs.join(', ') || '-'}</div>
   </div>
   <table>
-    <thead><tr><th>Part Number</th><th>Description</th><th>Revision</th><th style="text-align:right">Rejected Qty</th><th style="text-align:right">Returning Qty</th><th>Reason</th></tr></thead>
+    <thead><tr><th>Part Number</th><th>Description</th><th>Revision</th><th>Unit</th><th style="text-align:right">Rejected Qty</th><th style="text-align:right">Returning Qty</th><th>Reason</th></tr></thead>
     <tbody>${lineRows}</tbody>
   </table>
   <div class="sign">
@@ -447,6 +453,7 @@ ${docNoFooterHtml('material.rejection_return')}</body>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
+                                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rejected Qty</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Returned Qty</th>
                                   <th className="px-3 py-2 text-left font-medium text-text-muted">Returned Date</th>
@@ -459,6 +466,7 @@ ${docNoFooterHtml('material.rejection_return')}</body>
                                       <td className="px-3 py-2 text-text-primary font-medium">{r.line.partNumber || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted max-w-[180px] truncate" title={r.line.description || ''}>{r.line.description || '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">{r.line.revision || '-'}</td>
+                                      <td className="px-3 py-2 text-text-muted">{r.line.unit || '-'}</td>
                                       <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(r.quantityRejected)}</td>
                                       <td className="px-3 py-2 text-text-muted">{r.quantityReturned > 0 ? fmtQty(r.quantityReturned) : '-'}</td>
                                       <td className="px-3 py-2 text-text-muted">
@@ -593,6 +601,7 @@ ${docNoFooterHtml('material.rejection_return')}</body>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Part Number</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Description</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Rev</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Unit</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Rejected Qty</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Returning Qty</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Reason</th>
@@ -603,6 +612,7 @@ ${docNoFooterHtml('material.rejection_return')}</body>
                       <td className="px-3 py-2 text-text-primary">{row.line.partNumber || '-'}</td>
                       <td className="px-3 py-2 text-text-muted max-w-[180px] truncate" title={row.line.description || ''}>{row.line.description || '-'}</td>
                       <td className="px-3 py-2 text-text-muted">{row.line.revision || '-'}</td>
+                      <td className="px-3 py-2 text-text-muted">{row.line.unit || '-'}</td>
                       <td className="px-3 py-2 text-right text-text-muted">{fmtQty(row.quantityRejected)}</td>
                       <td className="px-3 py-2 text-right text-text-primary font-medium">{fmtQty(qty)}</td>
                       <td className="px-3 py-2 text-text-muted max-w-[180px] truncate" title={row.reason || ''}>{row.reason || '-'}</td>

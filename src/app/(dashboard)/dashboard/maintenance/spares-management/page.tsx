@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { Modal } from '@/components/ui/Modal'
 import { useMaintenanceStore } from '@/store/maintenanceStore'
@@ -26,7 +27,7 @@ type Errors = Partial<Record<keyof FormData, string>>
 
 const emptyForm: FormData = {
   sparePartId: '', sparePartName: '', linkedMachineId: '', linkedMachineName: '',
-  quantityInStock: '', unit: 'Nos', reorderLevel: '', supplierName: '',
+  quantityInStock: '', unit: 'pcs', reorderLevel: '', supplierName: '',
   lastPurchaseDate: '', storageLocation: '', remarks: '',
 }
 
@@ -34,17 +35,6 @@ function errorMessage(err: unknown, fallback: string) {
   const error = err as { response?: { data?: { message?: string } }; message?: string }
   return error?.response?.data?.message || error?.message || fallback
 }
-
-const unitOpts = [
-  { value: 'Nos', label: 'Nos' },
-  { value: 'Set', label: 'Set' },
-  { value: 'Meter', label: 'Meter' },
-  { value: 'Liter', label: 'Liter' },
-  { value: 'Kg', label: 'Kg' },
-  { value: 'mg', label: 'mg' },
-  { value: 'ml', label: 'ml' },
-  { value: 'Other', label: 'Other' },
-]
 
 export default function SparesManagementPage() {
   const can = useAuthStore((s) => s.can)
@@ -264,7 +254,7 @@ function openView(item: typeof spares[0]) {
             <Input id="spLinkedMachine" label="Linked Machine" placeholder="No machines yet" disabled value={form.linkedMachineName} />
           )}
           <Input id="spQtyStock" label="Quantity In Stock" type="number" placeholder="e.g. 50" value={form.quantityInStock} onChange={(e) => setVal('quantityInStock', e.target.value)} />
-          <Select id="spUnit" label="Unit" options={unitOpts} value={form.unit} onChange={(e) => setVal('unit', e.target.value)} />
+          <UnitSelect id="spUnit" label="Unit" value={form.unit} onChange={(value) => setVal('unit', value)} />
           <Input id="spReorder" label="Reorder Level" type="number" placeholder="e.g. 10" value={form.reorderLevel} onChange={(e) => setVal('reorderLevel', e.target.value)} />
           <div className="col-span-2">
             <SearchableSelect

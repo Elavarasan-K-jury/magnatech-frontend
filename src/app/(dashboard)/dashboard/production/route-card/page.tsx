@@ -17,7 +17,7 @@ import { useSalesStore } from '@/store/salesStore'
 import { useAuthStore } from '@/store/authStore'
 import { DocumentViewer } from '@/components/ui/DocumentViewer'
 import { FilterBar } from '@/components/ui/FilterBar'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, ChevronDown, Printer } from 'lucide-react'
 import { inDateRange, resolveFileUrl } from '@/lib/utils'
 import { useFeatureNames } from '@/hooks/useFeatureNames'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
@@ -25,6 +25,15 @@ import { useDeleteConfirmation } from '@/hooks/useDeleteConfirmation'
 import type { RouteCard, RouteCardLine, LogEntry, SaleInvoice, Company } from '@/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
+
+function errorMessage(err: unknown, fallback: string) {
+  if (typeof err === 'object' && err !== null && 'response' in err) {
+    const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
+    if (message) return message
+  }
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
 import { updateRouteCardLine, getInprocessInspections, getFinalInspections, getLogEntries, getSaleInvoices, getCompany } from '@/lib/api'
 import type { InprocessInspection, InspectionReading, FinalInspection } from '@/types'
 
@@ -33,7 +42,7 @@ interface LineForm {
 }
 
 interface FormData {
-  routeCardNo: string; workOrderId: string; batchId: string; productId: string; workOrderBatchNumber: string; partNumberName: string; revision: string; dateCreated: string; lines: LineForm[]
+  routeCardNo: string; workOrderId: string; batchId: string; productId: string; workOrderBatchNumber: string; partNumberName: string; unit: string; revision: string; dateCreated: string; lines: LineForm[]
 }
 
 type Errors = Record<string, string>
@@ -47,7 +56,7 @@ const emptyLine = (): LineForm => ({
 })
 
 const emptyForm: FormData = {
-  routeCardNo: '', workOrderId: '', batchId: '', productId: '', workOrderBatchNumber: '', partNumberName: '',
+  routeCardNo: '', workOrderId: '', batchId: '', productId: '', workOrderBatchNumber: '', partNumberName: '', unit: 'pcs',
   revision: '', dateCreated: new Date().toISOString().slice(0, 10), lines: [],
 }
 
@@ -148,7 +157,7 @@ export default function RouteCardPage() {
     const receivedNos = new Set<string>()
     const receivedIds = new Set<string>()
     quotations.forEach((q) => {
-      (q.lines || []).forEach((l: any) => {
+      (q.lines || []).forEach((l) => {
         if (l.orderReceived === true && l.productId) {
           receivedIds.add(l.productId)
         }
@@ -257,7 +266,8 @@ export default function RouteCardPage() {
 
   function handleProductChange(id: string) {
     if (mode === 'view') {
-      setForm((prev) => ({ ...prev, productId: id }))
+      const unit = products.find((p) => p.id === id)?.unit || 'pcs'
+      setForm((prev) => ({ ...prev, productId: id, unit }))
       return
     }
     setForm((prev) => ({
@@ -476,7 +486,7 @@ function openEdit(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       routeCardNo: item.routeCardNo, workOrderId: item.workOrderId, batchId: item.batchId || '',
       productId: item.productId || '',
       workOrderBatchNumber: item.workOrderBatchNumber || '',
-      partNumberName: item.partNumberName || '', revision: item.revision || '',
+      partNumberName: item.partNumberName || '', unit: item.unit || 'pcs', revision: item.revision || '',
       dateCreated: item.dateCreated || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
@@ -504,7 +514,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       routeCardNo: item.routeCardNo, workOrderId: item.workOrderId, batchId: item.batchId || '',
       productId: item.productId || '',
       workOrderBatchNumber: item.workOrderBatchNumber || '',
-      partNumberName: item.partNumberName || '', revision: item.revision || '',
+      partNumberName: item.partNumberName || '', unit: item.unit || 'pcs', revision: item.revision || '',
       dateCreated: item.dateCreated || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
@@ -542,7 +552,7 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
         routeCardNo: form.routeCardNo, workOrderId: form.workOrderId,
         batchId: form.batchId || null, productId: form.productId || null,
         workOrderBatchNumber: form.workOrderBatchNumber || null,
-        partNumberName: form.partNumberName || null, revision: form.revision || null,
+        partNumberName: form.partNumberName || null, unit: form.unit || null, revision: form.revision || null,
         dateCreated: form.dateCreated || null, totalOperations: form.lines.length,
         status: headerStatus,
       }
@@ -580,8 +590,8 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
       }
       toast.success(editId ? 'Route card updated' : 'Route card created')
       setShowForm(false)
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to save')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to save'))
     } finally {
       setSaving(false)
     }
@@ -592,8 +602,8 @@ function openView(item: RouteCard & { line?: typeof routeCardLines[0] | null }) 
     try {
       await del.confirmDelete(async (id) => { await deleteRouteCard(id) })
       toast.success('Route card deleted')
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to delete route card')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to delete route card'))
     }
   }
 
@@ -993,8 +1003,8 @@ ${docNoFooterHtml('production.route_card')}</body></html>`
       toast.success('Operation updated')
       setEditingLine(null)
       fetchRouteCards()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || 'Failed to update')
+    } catch (err) {
+      toast.error(errorMessage(err, 'Failed to update'))
     } finally {
       setLineSaving(false)
     }
@@ -1074,7 +1084,7 @@ ${docNoFooterHtml('production.route_card')}</body></html>`
                           </td>
                           <td className="px-3 py-2 text-text-primary font-medium">{r.routeCardNo}</td>
                           <td className="px-3 py-2 text-text-muted">{r.workOrderBatchNumber || '-'}</td>
-                          <td className="px-3 py-2 text-text-primary">{r.partNumberName || '-'}</td>
+                          <td className="px-3 py-2 text-text-primary">{r.partNumberName || '-'}{r.unit ? ` · ${r.unit}` : ''}</td>
                           <td className="px-3 py-2 text-text-muted">{batches.find((b) => b.id === r.batchId)?.batchNumber || r.batchId?.slice(0, 8) || '-'}</td>
                           <td className="px-3 py-2 text-text-muted">{r.revision || '-'}</td>
                           <td className="px-3 py-2 text-text-muted">{completedLines}/{r.lines.length}</td>
@@ -1222,6 +1232,7 @@ ${docNoFooterHtml('production.route_card')}</body></html>`
                 <Select id="rcBatch" label="Batch (select)" placeholder="Select batch..." options={woBatches.map((b) => ({ value: b.id, label: `${b.batchNumber}  —  Qty: ${b.batchQuantity ?? '-'}` }))} value={form.batchId} onChange={(e) => setVal('batchId', e.target.value)} disabled={mode === 'view'} />
               )}
               <Input id="rcRevision" label="Revision" placeholder="e.g. Rev A" value={form.revision} onChange={(e) => handleRevisionChange(e.target.value)} error={errors.revision} />
+              <Input id="rcUnit" label="Unit" value={form.unit} readOnly />
             </div>
             {selectedBatch && (
               <p className="text-[11px] text-text-muted mt-2">

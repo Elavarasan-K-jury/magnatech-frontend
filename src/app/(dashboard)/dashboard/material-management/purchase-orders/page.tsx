@@ -10,14 +10,15 @@ import { Select } from '@/components/ui/Select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { SlidePanel } from '@/components/ui/SlidePanel'
 import { DeleteConfirmModal } from '@/components/ui/DeleteConfirmModal'
+import { Modal } from '@/components/ui/Modal'
 import { useMaterialStore } from '@/store/materialStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useAuthStore } from '@/store/authStore'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
-import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check } from 'lucide-react'
+import { Eye, Plus, Pencil, Trash2, X, ChevronDown, Printer, Check, CreditCard } from 'lucide-react'
 import { inDateRange, fmtQty } from '@/lib/utils'
-import { UNIT_OPTIONS } from '@/lib/units'
+import { UnitSelect } from '@/components/ui/UnitSelect'
 import * as api from '@/lib/api'
 import { getCompany } from '@/lib/api'
 import type { BOM, LastPurchase, MaterialPurchaseOrder, POTerm } from '@/types'
@@ -36,10 +37,11 @@ interface FormData {
   supplierReference: string; supplierReferenceDate: string; currency: string
   selectedTermIds: string[]; lines: LineForm[]
   cgst: number | null; sgst: number | null; igst: number | null; totalPayableAmount: number | null
+  hasAdvancePayment: boolean
   sameBillingShipping: boolean
   shippingAddressLine1: string; shippingAddressLine2: string; shippingAddressLine3: string; shippingAddressLine4: string
   shippingState: string; shippingStateCode: string; shippingGstin: string
-  deliveryNote: string; transportMode: string; paymentTerms: string
+  deliveryNote: string; transportMode: string
 }
 type Errors = Record<string, string>
 
@@ -57,10 +59,11 @@ const emptyForm: FormData = {
   supplierReference: '', supplierReferenceDate: '', currency: '',
   selectedTermIds: [], lines: [emptyLine()],
   cgst: null, sgst: null, igst: null, totalPayableAmount: null,
+  hasAdvancePayment: false,
   sameBillingShipping: true,
   shippingAddressLine1: '', shippingAddressLine2: '', shippingAddressLine3: '', shippingAddressLine4: '',
   shippingState: '', shippingStateCode: '', shippingGstin: '',
-  deliveryNote: '', transportMode: '', paymentTerms: '',
+  deliveryNote: '', transportMode: '',
 }
 
 const currencies = [
@@ -73,7 +76,7 @@ const currencies = [
 export default function PurchaseOrderPage() {
   const can = useAuthStore((s) => s.can)
   const { getName } = useFeatureNames()
-  const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, approvePurchaseOrder, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
+  const { suppliers, purchaseOrders, purchaseOrderLines, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, approvePurchaseOrder, recordPurchaseOrderPayment, fetchSuppliers, fetchPurchaseOrders } = useMaterialStore()
   const { parts, fetchParts } = useEngineeringStore()
   const [poTerms, setPoTerms] = useState<POTerm[]>([])
   const [companyData, setCompanyData] = useState<any>(null)
@@ -97,6 +100,13 @@ export default function PurchaseOrderPage() {
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
   const [lastPurchases, setLastPurchases] = useState<Record<string, LastPurchase>>({})
+  const [paymentPo, setPaymentPo] = useState<MaterialPurchaseOrder | null>(null)
+  const [paymentType, setPaymentType] = useState<'advance' | 'full' | 'balance'>('full')
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentDate, setPaymentDate] = useState(today())
+  const [paymentReference, setPaymentReference] = useState('')
+  const [paymentNotes, setPaymentNotes] = useState('')
+  const [paymentSaving, setPaymentSaving] = useState(false)
 
   const linePartSignature = useMemo(
     () => [...new Set(form.lines.map((line) => line.partNumber.trim().toLowerCase()).filter(Boolean))].sort().join('|'),
@@ -172,7 +182,8 @@ export default function PurchaseOrderPage() {
   }
 
   function calcTaxable(qty: number, unitPrice: number, discountPct: number): number {
-    return (qty * unitPrice) * (1 - discountPct / 100)
+    const value = (qty * unitPrice) * (1 - discountPct / 100)
+    return Math.round(value * 100) / 100
   }
 
   function validate(): Errors {
@@ -222,6 +233,7 @@ export default function PurchaseOrderPage() {
       currency: po.currency || '',
       selectedTermIds: po.selectedTermIds || [],
       cgst: po.cgst != null ? Number(po.cgst) : null, sgst: po.sgst != null ? Number(po.sgst) : null, igst: po.igst != null ? Number(po.igst) : null, totalPayableAmount: po.totalPayableAmount != null ? Number(po.totalPayableAmount) : null,
+      hasAdvancePayment: Boolean(po.hasAdvancePayment),
       sameBillingShipping: (po as any).sameBillingShipping ?? true,
       shippingAddressLine1: (po as any).shippingAddressLine1 || '',
       shippingAddressLine2: (po as any).shippingAddressLine2 || '',
@@ -232,7 +244,6 @@ export default function PurchaseOrderPage() {
       shippingGstin: (po as any).shippingGstin || '',
       deliveryNote: (po as any).deliveryNote || '',
       transportMode: (po as any).transportMode || '',
-      paymentTerms: (po as any).paymentTerms || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
@@ -258,6 +269,7 @@ export default function PurchaseOrderPage() {
       currency: po.currency || '',
       selectedTermIds: po.selectedTermIds || [],
       cgst: po.cgst != null ? Number(po.cgst) : null, sgst: po.sgst != null ? Number(po.sgst) : null, igst: po.igst != null ? Number(po.igst) : null, totalPayableAmount: po.totalPayableAmount != null ? Number(po.totalPayableAmount) : null,
+      hasAdvancePayment: Boolean(po.hasAdvancePayment),
       sameBillingShipping: (po as any).sameBillingShipping ?? true,
       shippingAddressLine1: (po as any).shippingAddressLine1 || '',
       shippingAddressLine2: (po as any).shippingAddressLine2 || '',
@@ -268,7 +280,6 @@ export default function PurchaseOrderPage() {
       shippingGstin: (po as any).shippingGstin || '',
       deliveryNote: (po as any).deliveryNote || '',
       transportMode: (po as any).transportMode || '',
-      paymentTerms: (po as any).paymentTerms || '',
       lines: lines.length > 0
         ? lines.map((l) => ({
             key: l.id, partNumber: l.partNumber, description: l.description || '',
@@ -297,6 +308,7 @@ export default function PurchaseOrderPage() {
         currency: form.currency || null, notes: null,
         cgst: form.cgst ?? 0, sgst: form.sgst ?? 0, igst: form.igst ?? 0,
         totalPayableAmount: form.totalPayableAmount ?? 0,
+        hasAdvancePayment: form.hasAdvancePayment,
         selectedTermIds: form.selectedTermIds,
         sameBillingShipping: form.sameBillingShipping,
         shippingAddressLine1: form.shippingAddressLine1 || null,
@@ -308,7 +320,6 @@ export default function PurchaseOrderPage() {
         shippingGstin: form.shippingGstin || null,
         deliveryNote: form.deliveryNote || null,
         transportMode: form.transportMode || null,
-        paymentTerms: form.paymentTerms || null,
         status: status || 'approved',
       }
       const lines = form.lines.map((l) => ({
@@ -470,7 +481,6 @@ export default function PurchaseOrderPage() {
     }
     const deliveryNote = (po as any).deliveryNote || form.deliveryNote || ''
     const transportMode = (po as any).transportMode || form.transportMode || 'Road Transport'
-    const paymentTermsText = (po as any).paymentTerms || form.paymentTerms || 'Net 30 Days'
     const isInterState = (po.igst || 0) > 0
     const win = window.open('', '_blank')
     if (!win) return
@@ -536,7 +546,6 @@ export default function PurchaseOrderPage() {
         <div class="po-meta">
           <div class="item"><span class="label">PO Number:</span><span class="value"><b>${po.poNumber}</b></span></div>
           <div class="item"><span class="label">PO Date:</span><span class="value">${po.date || '-'}</span></div>
-          <div class="item"><span class="label">Payment Terms:</span><span class="value">${paymentTermsText}</span></div>
           <div class="item"><span class="label">Supplier Ref:</span><span class="value">${po.supplierReference || '-'}</span></div>
           <div class="item"><span class="label">Delivery Date:</span><span class="value">${lines[0]?.requiredDate || '-'}</span></div>
           <div class="item"><span class="label">Mode of Dispatch:</span><span class="value">${transportMode}</span></div>
@@ -563,7 +572,6 @@ export default function PurchaseOrderPage() {
             ${shipAddr4 ? `<p>${shipAddr4}</p>` : ''}
             ${shipGstin ? `<p>GSTIN: ${shipGstin}</p>` : ''}
             ${shipState ? `<p>State: ${shipState} ${shipStateCode ? `(State Code: ${shipStateCode})` : ''}</p>` : ''}
-            ${deliveryNote ? `<p style="margin-top:6px;font-style:italic">${deliveryNote}</p>` : ''}
           </div>
         </div>
 
@@ -594,7 +602,7 @@ export default function PurchaseOrderPage() {
               const lineTotal = taxable + igstA + cgstA + sgstA
               return `<tr>
                 <td class="center">${i + 1}</td>
-                <td><b>${l.partNumber}</b>${l.description ? `<br/><span style="color:#555;font-size:9px">${l.description}</span>` : ''}${l.revision ? `<br/><span style="font-size:9px;color:#777">Rev: ${l.revision}</span>` : ''}</td>
+                <td><b>${l.partNumber}</b>${l.description ? `<br/><span style="color:#555;font-size:9px">${l.description}</span>` : ''}${l.note ? `<br/><span style="color:#555;font-size:9px">${l.note}</span>` : ''}</td>
                 <td style="font-size:9px">${(l as any).make || '-'}</td>
                 <td style="font-size:9px">${(l as any).manufacturer || '-'}</td>
                 <td class="right">${fmtQty(l.quantity)}</td>
@@ -620,6 +628,9 @@ export default function PurchaseOrderPage() {
             <div class="row total"><span>Grand Total (${cur}):</span><span>${cur} ${fmtClean(grandTotal)}</span></div>
           </div>
         </div>
+
+        ${deliveryNote ? `
+        <div class="amount-words"><span>Delivery Note:</span> ${deliveryNote}</div>` : ''}
 
         ${terms.length > 0 ? `
         <div class="terms-section">
@@ -648,6 +659,88 @@ export default function PurchaseOrderPage() {
     win.document.close()
     win.print()
   }
+
+  function paymentBalanceFor(po: MaterialPurchaseOrder): number {
+    const total = Number(po.totalPayableAmount) || 0
+    const paid = Number(po.paidAmount) || 0
+    return Math.max(0, Math.round((total - paid) * 100) / 100)
+  }
+
+  function openPaymentModal(po: MaterialPurchaseOrder) {
+    const balance = paymentBalanceFor(po)
+    if (balance <= 0) {
+      toast.info('This purchase order is already fully paid')
+      return
+    }
+    const paid = Number(po.paidAmount) || 0
+    const nextType: 'advance' | 'full' | 'balance' = paid > 0
+      ? 'balance'
+      : po.hasAdvancePayment ? 'advance' : 'full'
+    setPaymentPo(po)
+    setPaymentType(nextType)
+    setPaymentAmount(nextType === 'advance' ? '' : balance.toFixed(2))
+    setPaymentDate(today())
+    setPaymentReference('')
+    setPaymentNotes('')
+  }
+
+  function changePaymentType(type: 'advance' | 'full' | 'balance') {
+    setPaymentType(type)
+    const balance = paymentPo ? paymentBalanceFor(paymentPo) : 0
+    setPaymentAmount(type === 'advance' ? '' : balance.toFixed(2))
+  }
+
+  async function submitPayment() {
+    if (!paymentPo) return
+    const balance = paymentBalanceFor(paymentPo)
+    const paid = Number(paymentPo.paidAmount) || 0
+    const amount = Number(paymentAmount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('Enter a valid payment amount')
+      return
+    }
+    if (paymentType === 'advance' && amount >= balance) {
+      toast.error('Advance amount must be less than the balance. Use Full Payment instead.')
+      return
+    }
+    if (paymentType !== 'advance' && Math.abs(amount - balance) > 0.01) {
+      toast.error('Payment amount must equal the balance')
+      return
+    }
+    if (paymentType === 'balance' && paymentPo.deliveryStatus !== 'complete') {
+      toast.error('All items must be received before paying the balance')
+      return
+    }
+    if (paymentType !== 'advance' && paid > 0 && paymentPo.deliveryStatus !== 'complete') {
+      toast.error('All items must be received before paying the balance')
+      return
+    }
+    setPaymentSaving(true)
+    try {
+      await recordPurchaseOrderPayment(paymentPo.id, {
+        paymentType,
+        amount,
+        paymentDate: paymentDate || null,
+        reference: paymentReference || null,
+        notes: paymentNotes || null,
+      })
+      toast.success(paymentType === 'advance' ? 'Advance payment recorded' : 'Payment recorded')
+      setPaymentPo(null)
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(e.response?.data?.message || e.message || 'Failed to record payment')
+    } finally {
+      setPaymentSaving(false)
+    }
+  }
+
+  const paymentTotal = Number(paymentPo?.totalPayableAmount) || 0
+  const paymentPaid = Number(paymentPo?.paidAmount) || 0
+  const paymentBalance = Math.max(0, Math.round((paymentTotal - paymentPaid) * 100) / 100)
+  const paymentDeliveryComplete = paymentPo?.deliveryStatus === 'complete'
+  const paymentOptions: Array<'advance' | 'full' | 'balance'> = paymentPaid > 0
+    ? ['balance']
+    : paymentPo?.hasAdvancePayment ? ['advance', 'full'] : ['full']
 
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -694,6 +787,7 @@ export default function PurchaseOrderPage() {
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Supplier Name</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Items</th>
                   <th className="px-3 py-2 text-left font-medium text-text-muted">Status</th>
+                  <th className="px-3 py-2 text-left font-medium text-text-muted">Payment</th>
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Actions</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
@@ -702,6 +796,8 @@ export default function PurchaseOrderPage() {
                     const latest = group.items[0]
                     const allLines = group.items.flatMap((po) => purchaseOrderLines.filter((l) => l.purchaseOrderId === po.id))
                     const status = latest.deliveryStatus || 'open'
+                    const paymentStatus = latest.paymentStatus || 'unpaid'
+                    const paymentBalance = Math.max(0, Math.round(((Number(latest.totalPayableAmount) || 0) - (Number(latest.paidAmount) || 0)) * 100) / 100)
                     const totalOrdered = allLines.reduce((s, l) => s + (Number(l.quantity) || 0), 0)
                     const totalReceived = allLines.reduce((s, l) => s + (Number(l.received) || 0), 0)
                     const totalRejected = allLines.reduce((s, l) => s + (Number(l.rejected) || 0), 0)
@@ -734,6 +830,15 @@ export default function PurchaseOrderPage() {
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-text-muted/10 text-text-muted">Open</span>
                             )}
                           </td>
+                          <td className="px-3 py-2">
+                            {paymentStatus === 'paid' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success/10 text-success">Paid</span>
+                            ) : paymentStatus === 'partially_paid' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning/10 text-warning">Partially Paid</span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-text-muted/10 text-text-muted">Unpaid</span>
+                            )}
+                          </td>
                           <td className="px-3 py-2 text-right">
                             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => openView(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover"><Eye className="w-3.5 h-3.5" /></button>
@@ -745,6 +850,9 @@ export default function PurchaseOrderPage() {
                                   <button onClick={async () => { try { await approvePurchaseOrder(latest.id); toast.success('PO approved') } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed') } }} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover"><Check className="w-3.5 h-3.5" /></button>
                                 </>
                               )}
+                              {latest.status !== 'draft' && paymentBalance > 0 && can('PURCHASE_ORDERS_EDIT') && (
+                                <button onClick={() => openPaymentModal(latest)} className="p-1.5 text-text-muted hover:text-success rounded-lg hover:bg-sidebar-hover" title="Record Payment"><CreditCard className="w-3.5 h-3.5" /></button>
+                              )}
                               <button onClick={() => handlePrint(latest)} className="p-1.5 text-text-muted hover:text-primary rounded-lg hover:bg-sidebar-hover" title="Print"><Printer className="w-3.5 h-3.5" /></button>
                               {can('PURCHASE_ORDERS_DELETE') && (
                                 <button onClick={() => del.openDeleteModal(latest.id, latest.poNumber)} className="p-1.5 text-text-muted hover:text-error rounded-lg hover:bg-sidebar-hover"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -754,7 +862,7 @@ export default function PurchaseOrderPage() {
                         </tr>
                         {open && (
                           <tr>
-                            <td colSpan={7} className="px-6 py-3 bg-surface-muted">
+                            <td colSpan={8} className="px-6 py-3 bg-surface-muted">
                               {allLines.length > 0 ? (
                                 <table className="w-full text-xs border border-border rounded-lg overflow-hidden">
                                    <thead><tr className="border-b border-border bg-surface">
@@ -782,7 +890,7 @@ export default function PurchaseOrderPage() {
                                         <td className="px-3 py-2 text-text-muted">{fmtQty(line.quantity)}{line.unit ? ` ${line.unit}` : ''}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.unitPrice != null ? `${latest.currency || 'Rs'} ${Number(line.unitPrice).toFixed(2)}` : '-'}</td>
                                         <td className="px-3 py-2 text-text-muted">{line.discount != null && line.discount > 0 ? `${line.discount}%` : '-'}</td>
-                                        <td className="px-3 py-2 text-text-primary font-medium">{line.taxableAmount != null ? `${latest.currency || 'Rs'} ${Number(line.taxableAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '-'}</td>
+                                        <td className="px-3 py-2 text-text-primary font-medium">{line.taxableAmount != null ? `${latest.currency || 'Rs'} ${Number(line.taxableAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}</td>
                                         <td className="px-3 py-2 text-text-primary font-medium">{fmtQty(line.received) || '-'}</td>
                                         <td className="px-3 py-2">
                                           {line.rejected != null && line.rejected > 0 ? (
@@ -805,7 +913,7 @@ export default function PurchaseOrderPage() {
                                      <td colSpan={4} className="px-3 py-2 text-right font-medium text-text-muted">Totals</td>
                                      <td className="px-3 py-2 text-text-primary font-bold">{fmtQty(totalOrdered)}</td>
                                      <td colSpan={2}></td>
-                                     <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                     <td className="px-3 py-2 text-text-primary font-bold">{latest.currency || 'Rs'} {allLines.reduce((s, l) => s + (Number(l.taxableAmount) || 0), 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                      <td className="px-3 py-2 text-text-primary font-bold">{fmtQty(totalReceived)}</td>
                                      <td className={`px-3 py-2 font-bold ${totalRejected > 0 ? 'text-error' : 'text-text-muted'}`}>{fmtQty(totalRejected)}</td>
                                      <td className={`px-3 py-2 font-bold ${totalPending > 0 ? 'text-error' : 'text-text-muted'}`}>{fmtQty(totalPending)}</td>
@@ -910,7 +1018,7 @@ export default function PurchaseOrderPage() {
                   <Input id="poShipAddr4" label="Shipping Address Line 4" placeholder="Address line 4" value={form.shippingAddressLine4} onChange={(e) => setVal('shippingAddressLine4', e.target.value)} />
                   <Input id="poShipState" label="State" placeholder="e.g. Karnataka" value={form.shippingState} onChange={(e) => setVal('shippingState', e.target.value)} />
                   <Input id="poShipStateCode" label="State Code" placeholder="e.g. 29" value={form.shippingStateCode} onChange={(e) => setVal('shippingStateCode', e.target.value)} />
-                  <Input id="poShipGstin" label="GSTIN" placeholder="GSTIN number" value={form.shippingGstin} onChange={(e) => setVal('shippingGstin', e.target.value)} />
+                  <Input id="poShipGstin" label="GSTIN" placeholder="GSTIN number" maxLength={50} value={form.shippingGstin} onChange={(e) => setVal('shippingGstin', e.target.value)} />
                 </>
               ) : null}
             </div>
@@ -920,11 +1028,29 @@ export default function PurchaseOrderPage() {
             <h3 className="text-xs font-semibold text-text-primary mb-3">Shipping & Delivery</h3>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Input id="poTransportMode" label="Mode of Dispatch" placeholder="e.g. Road Transport" value={form.transportMode} onChange={(e) => setVal('transportMode', e.target.value)} />
-              <Input id="poPaymentTerms" label="Payment Terms" placeholder="e.g. Net 30 Days" value={form.paymentTerms} onChange={(e) => setVal('paymentTerms', e.target.value)} />
               <div className="col-span-2">
                 <Input id="poDeliveryNote" label="Delivery Note" placeholder="e.g. Notify Store Manager on arrival" value={form.deliveryNote} onChange={(e) => setVal('deliveryNote', e.target.value)} />
               </div>
             </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold text-text-primary mb-3">Payment</h3>
+            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-surface cursor-pointer hover:bg-sidebar-hover transition-colors">
+              <input
+                type="checkbox"
+                checked={form.hasAdvancePayment}
+                disabled={mode === 'view'}
+                onChange={(e) => setVal('hasAdvancePayment', e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[var(--color-primary)]"
+              />
+              <span>
+                <span className="block text-sm font-medium text-text-primary">This PO has advance payment</span>
+                <span className="block text-xs text-text-muted mt-0.5">
+                  Enables recording an advance payment first, with the balance payable after all items are received.
+                </span>
+              </span>
+            </label>
           </div>
 
           <div>
@@ -1015,7 +1141,7 @@ export default function PurchaseOrderPage() {
                       }
                       setTimeout(recalcTotal, 0)
                     }} />
-                    <Select id={`line-unit-${line.key}`} label="Unit" options={UNIT_OPTIONS} placeholder="Select unit..." value={line.unit} onChange={(e) => updateLine(line.key, 'unit', e.target.value)} />
+                    <UnitSelect id={`line-unit-${line.key}`} label="Unit" value={line.unit} onChange={(value) => updateLine(line.key, 'unit', value)} />
                     <Input id={`line-unitprice-${line.key}`} label="Unit Price" type="number" placeholder="e.g. 10.00" value={line.unitPrice ?? ''} onChange={(e) => {
                       const up = e.target.value ? parseFloat(e.target.value) : null
                       updateLine(line.key, 'unitPrice', up)
@@ -1102,6 +1228,118 @@ export default function PurchaseOrderPage() {
           )}
         </div>
       </SlidePanel>
+
+      <Modal
+        open={Boolean(paymentPo)}
+        onClose={() => { if (!paymentSaving) setPaymentPo(null) }}
+        title={`Record Payment${paymentPo ? ` - ${paymentPo.poNumber}` : ''}`}
+        size="md"
+        footer={(
+          <div className="flex items-center justify-end gap-2">
+            <button onClick={() => setPaymentPo(null)} disabled={paymentSaving} className="px-3 py-2 text-xs font-medium border border-border rounded-lg text-text-primary hover:bg-sidebar-hover disabled:opacity-50">Cancel</button>
+            <button onClick={submitPayment} disabled={paymentSaving || (paymentPaid > 0 && !paymentDeliveryComplete)} className="px-3 py-2 text-xs font-semibold bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50">
+              {paymentSaving ? 'Saving...' : 'Record Payment'}
+            </button>
+          </div>
+        )}
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 p-3 rounded-lg border border-border bg-surface-muted">
+            <div>
+              <p className="text-[10px] text-text-muted uppercase tracking-wide">PO Total</p>
+              <p className="text-sm font-semibold text-text-primary">Rs {paymentTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-text-muted uppercase tracking-wide">Paid</p>
+              <p className="text-sm font-semibold text-text-primary">Rs {paymentPaid.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-text-muted uppercase tracking-wide">Balance</p>
+              <p className="text-sm font-semibold text-success">Rs {paymentBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold text-text-primary mb-2">Payment Type</p>
+            <div className="grid grid-cols-2 gap-2">
+              {paymentOptions.map((type) => (
+                <label key={type} className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${paymentType === type ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:bg-sidebar-hover'}`}>
+                  <input
+                    type="radio"
+                    name="payment-type"
+                    checked={paymentType === type}
+                    onChange={() => changePaymentType(type)}
+                    className="mt-0.5 w-4 h-4 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-text-primary">
+                      {type === 'advance' ? 'Advance Payment' : type === 'balance' ? 'Remaining Balance' : 'Full Payment'}
+                    </span>
+                    <span className="block text-[11px] text-text-muted mt-0.5">
+                      {type === 'advance'
+                        ? 'Pay part of the amount now'
+                        : type === 'balance'
+                          ? 'Pay the outstanding balance'
+                          : 'Pay the full PO amount'}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {paymentPaid > 0 && !paymentDeliveryComplete && (
+            <div className="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning">
+              All items must be received before the remaining balance can be paid.
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              id="payment-amount"
+              label={paymentType === 'advance' ? 'Advance Amount *' : paymentType === 'balance' ? 'Remaining Balance *' : 'Full Payment *'}
+              type="number"
+              step="0.01"
+              min="0"
+              max={paymentType === 'advance' ? paymentBalance : undefined}
+              value={paymentAmount}
+              readOnly={paymentType !== 'advance'}
+              onChange={(e) => setPaymentAmount(e.target.value)}
+            />
+            <Input
+              id="payment-date"
+              label="Payment Date"
+              type="date"
+              value={paymentDate}
+              onChange={(e) => setPaymentDate(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              id="payment-reference"
+              label="Reference / UTR"
+              placeholder="Optional"
+              value={paymentReference}
+              onChange={(e) => setPaymentReference(e.target.value)}
+            />
+            <div>
+              <label htmlFor="payment-notes" className="block text-xs font-medium text-text-muted mb-1">Notes</label>
+              <textarea
+                id="payment-notes"
+                rows={2}
+                placeholder="Optional"
+                value={paymentNotes}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background text-text-primary resize-none"
+              />
+            </div>
+          </div>
+
+          {paymentType === 'balance' && paymentDeliveryComplete && (
+            <p className="text-[11px] text-text-muted">Delivery is complete. The remaining balance can now be recorded.</p>
+          )}
+        </div>
+      </Modal>
 
       <DeleteConfirmModal
         open={del.showDeleteModal}
