@@ -69,8 +69,9 @@ export default function IncomingInspectionPage() {
   const { getName } = useFeatureNames()
   const authUser = useAuthStore((s) => s.user)
   const authName = authUser ? `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() : ''
-  useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards(); fetchQualityPlans({ limit: '200' }); fetchIncomingInspections() }, [])
+  useEffect(() => { fetchParts(); fetchSuppliers(); fetchMaterialInwards({ limit: '500' }); fetchQualityPlans({ limit: '200' }); fetchIncomingInspections() }, [])
   const [search, setSearch] = useState('')
+  const [pendingSearch, setPendingSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [dateFrom, setDateFrom] = useState('')
@@ -147,6 +148,21 @@ export default function IncomingInspectionPage() {
     return [...purchaseRows, ...outsourcingRows]
   }, [inwards, outsourcingInwards])
   const pendingCount = pendingRows.length
+  const filteredPendingRows = useMemo(() => {
+    const q = pendingSearch.toLowerCase().trim()
+    if (!q) return pendingRows
+    return pendingRows.filter((row) => [
+      row.source === 'outsourcing' ? 'outsourcing' : 'purchase',
+      row.supplierName,
+      row.orderNumber,
+      row.dcReference,
+      row.partNumber,
+      row.description,
+      row.make,
+      row.manufacturer,
+      row.revision,
+    ].some((value) => String(value ?? '').toLowerCase().includes(q)))
+  }, [pendingRows, pendingSearch])
 
   interface InspectionRow {
     key: string
@@ -609,6 +625,18 @@ function openView(item: typeof incomingInspections[0]) {
           {pendingCount === 0 ? (
             <p className="text-xs text-text-muted py-4 text-center">No receipts pending inspection. New material and outsourcing inwards appear here automatically.</p>
           ) : (
+            <>
+              <FilterBar
+                searchPlaceholder="Search pending inspections..."
+                searchValue={pendingSearch}
+                onSearchChange={setPendingSearch}
+                onReset={() => setPendingSearch('')}
+                count={filteredPendingRows.length}
+                countLabel="pending inspection"
+              />
+              {filteredPendingRows.length === 0 ? (
+                <p className="text-xs text-text-muted py-4 text-center">No pending inspections match &quot;{pendingSearch.trim()}&quot;.</p>
+              ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="border-b border-border">
@@ -625,7 +653,7 @@ function openView(item: typeof incomingInspections[0]) {
                   <th className="px-3 py-2 text-right font-medium text-text-muted">Action</th>
                 </tr></thead>
                 <tbody className="divide-y divide-border">
-                  {pendingRows.map((row) => (
+                  {filteredPendingRows.map((row) => (
                     <tr key={row.key} className="hover:bg-sidebar-hover transition-colors">
                       <td className="px-3 py-2">
                         <span className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium ${row.source === 'outsourcing' ? 'bg-secondary/10 text-secondary' : 'bg-primary/10 text-primary'}`}>
@@ -651,6 +679,8 @@ function openView(item: typeof incomingInspections[0]) {
                 </tbody>
               </table>
             </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
