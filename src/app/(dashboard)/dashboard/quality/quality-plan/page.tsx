@@ -11,6 +11,7 @@ import { FilterBar } from '@/components/ui/FilterBar'
 import { Pagination } from '@/components/ui/Pagination'
 import { CascadingSearch } from '@/components/ui/CascadingSearch'
 import type { CascadingFilters } from '@/components/ui/CascadingSearch'
+import type { QualityPlanLine } from '@/types'
 import { useQualityStore } from '@/store/qualityStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -67,7 +68,7 @@ function errorMessage(err: unknown, fallback: string) {
   return error?.response?.data?.message || error?.message || fallback
 }
 
-function orderedPlanLines<T extends { sequenceNo?: number; createdAt?: string; id?: string }>(lines: T[] | null | undefined) {
+function orderedPlanLines<T extends { sequenceNo?: number; createdAt?: string; id?: string; characteristic?: string }>(lines: T[] | null | undefined) {
   return [...(lines || [])].sort((a, b) => {
     const sequence = (a.sequenceNo ?? 0) - (b.sequenceNo ?? 0)
     if (sequence) return sequence
@@ -417,7 +418,7 @@ export default function QualityPlanPage() {
       processName: item.processName || '',
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       finalInspection: item.finalInspection === true,
-      lines: orderedPlanLines(item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
+      lines: orderedPlanLines<LineForm | QualityPlanLine>(item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
         tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
