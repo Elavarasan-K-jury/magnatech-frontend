@@ -63,6 +63,11 @@ function formatFileSize(bytes?: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function uploadErrorMessage(error: unknown) {
+  const err = error as { response?: { data?: { message?: string } }; message?: string }
+  return err?.response?.data?.message || err?.message || 'Upload failed'
+}
+
 export default function CustomerOrderPage() {
   const can = useAuthStore((s) => s.can)
   const { customerOrders, addCustomerOrder, updateCustomerOrder, deleteCustomerOrder, customers, quotations, fetchCustomers, fetchQuotations, fetchCustomerOrders } = useSalesStore()
@@ -231,7 +236,7 @@ export default function CustomerOrderPage() {
     if (files.length === 0) return
     setUploadingLineKeys((prev) => new Set(prev).add(key))
     const uploaded: CustomerOrderAttachment[] = []
-    let failed = 0
+    const failures: string[] = []
     for (const file of files) {
       try {
         const result = await uploadFile(file)
@@ -240,10 +245,10 @@ export default function CustomerOrderPage() {
           url: result.url,
           key: result.key,
           mimetype: result.mimetype,
-          size: result.size,
+          size: Number(result.size),
         })
-      } catch {
-        failed += 1
+      } catch (error) {
+        failures.push(`${file.name}: ${uploadErrorMessage(error)}`)
       }
     }
     if (uploaded.length > 0) {
@@ -255,7 +260,9 @@ export default function CustomerOrderPage() {
       }))
       toast.success(`${uploaded.length} file${uploaded.length === 1 ? '' : 's'} uploaded`)
     }
-    if (failed > 0) toast.error(`${failed} file${failed === 1 ? '' : 's'} failed to upload`)
+    if (failures.length > 0) {
+      toast.error(failures.length === 1 ? failures[0] : `${failures.length} files failed: ${failures.join('; ')}`)
+    }
     setUploadingLineKeys((prev) => {
       const next = new Set(prev)
       next.delete(key)

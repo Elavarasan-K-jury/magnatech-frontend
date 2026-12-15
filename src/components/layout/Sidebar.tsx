@@ -59,6 +59,7 @@ const adminItems = [
   { href: '/dashboard/plants', label: 'Plants', icon: Factory, modulePrefix: 'PLANTS', featureKey: '' },
   { href: '/dashboard/roles', label: 'Roles', icon: ShieldCheck, modulePrefix: 'ROLES', featureKey: '' },
   { href: '/dashboard/permissions', label: 'Permissions', icon: KeyRound, modulePrefix: 'PERMISSIONS', featureKey: '' },
+  { href: '/dashboard/activity-logs', label: 'Activity Logs', icon: Activity, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
   { href: '/dashboard/audit-logs', label: 'Login Logs', icon: Shield, modulePrefix: 'AUDIT_LOGS', featureKey: '' },
 ]
 

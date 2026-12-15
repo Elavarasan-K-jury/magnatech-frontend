@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap, CreditCard, FolderOpen } from 'lucide-react'
+import { Search, ArrowRight, Calendar, Users, Package, Cpu, Shield, Settings, GraduationCap, CreditCard, FolderOpen, Activity } from 'lucide-react'
 import { useSalesStore } from '@/store/salesStore'
 import { useEngineeringStore } from '@/store/engineeringStore'
 import { useMaterialStore } from '@/store/materialStore'
@@ -93,6 +93,7 @@ const MODULES: ModuleDef[] = [
   { key: 'departments', label: 'Departments', href: '/dashboard/departments', icon: Users, section: 'Administration', keywords: ['departments', 'department'] },
   { key: 'roles', label: 'Roles', href: '/dashboard/roles', icon: Shield, section: 'Administration', keywords: ['roles', 'user roles', 'access roles'] },
   { key: 'permissions', label: 'Permissions', href: '/dashboard/permissions', icon: Shield, section: 'Administration', keywords: ['permissions', 'access control', 'authorization'] },
+  { key: 'activity-logs', label: 'Activity Logs', href: '/dashboard/activity-logs', icon: Activity, section: 'Administration', keywords: ['activity', 'activity log', 'audit', 'audit log', 'operations', 'user activity'] },
   { key: 'audit-logs', label: 'Login Logs', href: '/dashboard/audit-logs', icon: Shield, section: 'Administration', keywords: ['audit', 'audit log', 'login log', 'login history'] },
   { key: 'company', label: 'Company', href: '/dashboard/settings/company', icon: Settings, section: 'Settings', keywords: ['company', 'company settings', 'organization'] },
   { key: 'name-configuration', label: 'Name Configuration', href: '/dashboard/settings/name-configuration', icon: Settings, section: 'Settings', keywords: ['name configuration', 'naming', 'display name'] },

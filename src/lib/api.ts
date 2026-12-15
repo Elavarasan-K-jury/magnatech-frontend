@@ -205,7 +205,8 @@ export async function uploadFile(file: File) {
   const { data } = await api.post('/files/upload', formData, {
     headers: { 'Content-Type': undefined },
   })
-  return data.data as { id: string; originalName: string; key: string; mimetype: string; size: number; url: string }
+  const uploaded = data.data as { id: string; originalName: string; key: string; mimetype: string; size: number | string; url: string }
+  return { ...uploaded, size: Number(uploaded.size) }
 }
 
 export async function getUsers(params?: Record<string, string>) {
@@ -447,6 +448,58 @@ export async function getLoginLogs(params?: { date?: string; departmentId?: stri
     userAgent: string | null; loginMethod: string; createdAt: string; logoutAt: string | null;
     user: { firstName: string; lastName: string; email: string; employeeCode: string | null; department: { id: string; name: string; slug: string } | null } | null
   }[]
+}
+
+export interface ActivityLogUser {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  employeeCode: string | null
+  isActive: boolean
+  department: { id: string; name: string; slug: string } | null
+  role: { id: string; name: string; slug: string } | null
+}
+
+export interface ActivityLogRow {
+  id: string
+  userId: string | null
+  roleSlug: string | null
+  departmentId: string | null
+  plantId: string | null
+  service: string
+  module: string
+  action: string
+  method: string
+  path: string
+  statusCode: number | null
+  success: boolean
+  durationMs: number | null
+  ipAddress: string | null
+  userAgent: string | null
+  sessionId: string | null
+  requestId: string | null
+  details: { query?: Record<string, string> } | null
+  occurredAt: string
+  user: { id: string; firstName: string; lastName: string; email: string; employeeCode: string | null; department: { id: string; name: string; slug: string } | null; role: { id: string; name: string; slug: string } | null } | null
+}
+
+export async function getActivityLogs(params?: {
+  userId?: string; dateFrom?: string; dateTo?: string; module?: string;
+  action?: string; result?: string; search?: string; page?: number; limit?: number
+}) {
+  const { data } = await api.get('/auth/activity-logs', { params })
+  return {
+    logs: (data.data ?? []) as ActivityLogRow[],
+    total: Number(data.meta?.total ?? 0),
+    page: Number(data.meta?.page ?? params?.page ?? 1),
+    limit: Number(data.meta?.limit ?? params?.limit ?? 25),
+  }
+}
+
+export async function getActivityLogUsers() {
+  const { data } = await api.get('/auth/activity-logs/users')
+  return (data.data ?? []) as ActivityLogUser[]
 }
 
 export async function resetUserPassword(id: string, password?: string) {

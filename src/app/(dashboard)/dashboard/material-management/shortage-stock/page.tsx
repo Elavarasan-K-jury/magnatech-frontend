@@ -14,7 +14,7 @@ type DisplayStatus = ShortageMaterialSummary['status'] | StockShortageGroup['sta
 const STATUS_META: Record<DisplayStatus, { label: string; className: string }> = {
   open: { label: 'PO Required', className: 'bg-error/15 text-error' },
   po_created: { label: 'PO Created', className: 'bg-primary/15 text-primary' },
-  inward_created: { label: 'Inward Pending', className: 'bg-warning/15 text-warning' },
+  inward_created: { label: 'Inward Completed', className: 'bg-warning/15 text-warning' },
   closed: { label: 'Closed', className: 'bg-success/15 text-success' },
   covered: { label: 'Covered', className: 'bg-success/15 text-success' },
 }
@@ -67,7 +67,6 @@ function inspectionText(row: ShortageMaterialSummary | StockShortage) {
       </span>
     )
   }
-  if (row.status === 'inward_created') return 'Pending'
   return '—'
 }
 

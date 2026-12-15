@@ -62,6 +62,16 @@ function checkedQty(insp: { quantityChecked?: number | null; quantityInspected?:
   return insp.quantityChecked ?? insp.quantityInspected ?? null
 }
 
+function orderedPlanLines<T extends { sequenceNo?: number; createdAt?: string; id?: string }>(lines: T[] | null | undefined) {
+  return [...(lines || [])].sort((a, b) => {
+    const sequence = (a.sequenceNo ?? 0) - (b.sequenceNo ?? 0)
+    if (sequence) return sequence
+    const created = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    if (created) return created
+    return String(a.id || '').localeCompare(String(b.id || ''))
+  })
+}
+
 const printStyles = `
 #print-root { display: none; }
 @media print {
@@ -181,11 +191,12 @@ export default function DimensionReportPage() {
   const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
-  const serialsOf = (v: ViewTarget) => [...new Set((v.insp.readings || []).map((r: any) => r.serialNumber))] as string[]
+  const serialsOf = (v: ViewTarget) => [...new Set((v.insp.readings || []).map((r: any) => r.serialNumber))]
+    .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })) as string[]
 
   const buildSheet = (v: ViewTarget) => {
     const { insp, plan } = v
-    const lines = plan?.lines || []
+    const lines = orderedPlanLines(plan?.lines)
     const readings: any[] = insp.readings || []
     const serials = serialsOf(v)
     const result = insp.result || (insp.quantityRejected > 0 ? 'Rejected' : 'Accepted')
@@ -390,7 +401,7 @@ export default function DimensionReportPage() {
 
 function DimensionReportDoc({ target, serials, chunked = false, chunkSize = 5 }: { target: ViewTarget; serials: string[]; chunked?: boolean; chunkSize?: number }) {
   const { insp, plan } = target
-  const lines = plan?.lines || []
+  const lines = orderedPlanLines(plan?.lines)
   const readings: any[] = insp.readings || []
   const fails = readings.filter((r) => r.result === 'Fail')
   const getReading = (serial: string, lineId: string) => readings.find((r) => r.serialNumber === serial && r.qualityPlanLineId === lineId)

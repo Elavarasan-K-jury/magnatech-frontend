@@ -67,6 +67,16 @@ function errorMessage(err: unknown, fallback: string) {
   return error?.response?.data?.message || error?.message || fallback
 }
 
+function orderedPlanLines<T extends { sequenceNo?: number; createdAt?: string; id?: string }>(lines: T[] | null | undefined) {
+  return [...(lines || [])].sort((a, b) => {
+    const sequence = (a.sequenceNo ?? 0) - (b.sequenceNo ?? 0)
+    if (sequence) return sequence
+    const created = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    if (created) return created
+    return String(a.id || '').localeCompare(String(b.id || ''))
+  })
+}
+
 const SAMPLE_CSV = [
   CSV_HEADERS.join(','),
   '1,A,Outer Diameter,Diameter,25.40,mm,-0.05,+0.05,Vernier Caliper',
@@ -407,7 +417,7 @@ export default function QualityPlanPage() {
       processName: item.processName || '',
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       finalInspection: item.finalInspection === true,
-      lines: (item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
+      lines: orderedPlanLines(item.lines && item.lines.length ? item.lines : [{ ...emptyLine(), characteristic: '' }]).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
         tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
@@ -429,7 +439,7 @@ export default function QualityPlanPage() {
       processName: item.processName || '',
       samplesRequired: item.samplesRequired != null ? item.samplesRequired.toString() : '',
       finalInspection: item.finalInspection === true,
-      lines: (item.lines || []).map((l) => ({
+      lines: orderedPlanLines(item.lines).map((l) => ({
         balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
         characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
         tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',
@@ -495,7 +505,7 @@ export default function QualityPlanPage() {
   const viewPlan = viewPlanId ? qualityPlans.find((p) => p.id === viewPlanId) : null
 
   function openLinesViewer(item: typeof qualityPlans[0]) {
-    setViewLines((item.lines || []).map((l) => ({
+    setViewLines(orderedPlanLines(item.lines).map((l) => ({
       balloonNo: l.balloonNo || '', zone: l.zone || '', dimnDesc: l.dimnDesc || '',
       characteristic: l.characteristic, basicDimn: l.basicDimn || '', unit: l.unit || '',
       tolLower: l.tolLower || '', tolUpper: l.tolUpper || '', instrumentRequired: l.instrumentRequired || '',

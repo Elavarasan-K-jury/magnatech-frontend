@@ -2108,6 +2108,7 @@ export interface SparesManagement {
 export interface QualityPlanLine {
   id: string
   qualityPlanId: string
+  sequenceNo?: number
   balloonNo: string
   zone: string
   dimnDesc: string
